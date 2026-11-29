@@ -6,7 +6,8 @@
     "test": "node --test tests/",
     "lint": "oxlint",
     "format": "oxfmt --write .",
-    "format:check": "oxfmt --check ."
+    "format:check": "oxfmt --check .",
+    "setup:development": "node scripts/setup-development.mjs"
   },
   "dependencies": {
     "@dietrichgebert/ponytail": "5.3.3",

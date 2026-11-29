@@ -33,7 +33,7 @@ describe("environment configuration", () => {
   it("provides an example with the task-completion preference", async () => {
     const config = await readFile(new URL("../cruzness.yml.example", import.meta.url), "utf8");
     assert.match(config, /^notifications:\r?\n  task_complete: (?:true|false)\r?$/m);
-    assert.match(config, /^frontend: (?:true|false)\r?$/m);
+    assert.match(config, /^frontend:\r?\n  enabled: (?:true|false)\r?$/m);
     assert.ok(!config.includes("frontend_mcp"), "no legacy frontend_mcp key");
   });
 

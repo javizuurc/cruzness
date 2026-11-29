@@ -63,6 +63,7 @@ export async function readCruznessConfig(directory) {
         notifications: { task_complete: false },
         frontend: false,
         frontendTools: {},
+        development: null,
       };
     }
     throw error;
@@ -83,21 +84,38 @@ export async function readCruznessConfig(directory) {
     throw new TypeError("notifications.task_complete must be a boolean");
   }
 
-  const frontend = config.frontend ?? false;
-  if (typeof frontend !== "boolean") {
-    throw new TypeError("frontend must be a boolean");
+  const frontendConfig = config.frontend ?? {};
+  if (typeof frontendConfig !== "object" || Array.isArray(frontendConfig)) {
+    throw new TypeError("frontend must be a YAML mapping");
   }
 
-  // Optional role overrides: solo con sentido cuando frontend es true.
+  const frontend = frontendConfig.enabled ?? false;
+  if (typeof frontend !== "boolean") {
+    throw new TypeError("frontend.enabled must be a boolean");
+  }
+
   if (config.frontend_mcp !== undefined) {
     throw new TypeError("frontend_mcp was replaced by frontendTools (rol -> servidor/definicion)");
   }
-  const frontendTools = normalizeFrontendTools(config.frontendTools ?? {}, Object.keys(mcpServers));
+  if (config.frontendTools !== undefined) {
+    throw new TypeError("frontendTools moved to frontend.tools");
+  }
+  const frontendTools = normalizeFrontendTools(frontendConfig.tools ?? {}, Object.keys(mcpServers));
+  const development = config.development ?? null;
+  if (development !== null) {
+    if (typeof development !== "object" || Array.isArray(development)) {
+      throw new TypeError("development must be a YAML mapping");
+    }
+    if (development.method !== "sdd" || development.tool !== "spec-kit") {
+      throw new TypeError("development must select method sdd with tool spec-kit");
+    }
+  }
 
   return {
     notifications: { task_complete: taskComplete },
     frontend,
     frontendTools,
+    development,
   };
 }
 

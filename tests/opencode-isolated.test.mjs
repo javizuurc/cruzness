@@ -112,7 +112,7 @@ export default Plugin.define({
           await rm(mcpProbe, { force: true });
           await writeFile(
             path.join(root, "cruzness.yml"),
-            JSON.stringify({ frontend, frontendTools }),
+            JSON.stringify({ frontend: { enabled: frontend, tools: frontendTools } }),
           );
           execFileSync(process.execPath, [path.join(root, "frontend", "scripts", "sync-frontend.mjs")], {
             cwd: root,

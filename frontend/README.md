@@ -23,23 +23,24 @@ node frontend/scripts/sync-frontend.mjs --dry-run   # solo muestra qué haría
 ```
 
 El script es idempotente: copia los agentes y las skills vendored a
-`.opencode/` (ignorado por Git) cuando `frontend: true`, y los borra cuando es
+`.opencode/` (ignorado por Git) cuando `frontend.enabled: true`, y los borra cuando es
 `false`. Es la única forma de ocultarlos: OpenCode registra los agentes y las
 skills de fichero **después** de cada `setup` de plugin, así que un plugin no
 puede verlos, añadirlos ni quitarlos en V2.
 
-### Por rol (frontendTools)
+### Por rol (`frontend.tools`)
 
-Sin `frontendTools` se registran `browse`, `imagetooling` y `storybook`.
+Sin `frontend.tools` se registran `browse`, `imagetooling` y `storybook`.
 Para añadir MCPs de SEO, analytics o UI, decláralos bajo el rol correspondiente:
 
 ```yaml
-frontend: true
-frontendTools:
-  seo:
-    name: my-seo
-    type: remote
-    url: https://example.test/mcp
+frontend:
+  enabled: true
+  tools:
+    seo:
+      name: my-seo
+      type: remote
+      url: https://example.test/mcp
   analytics:
     - name: my-analytics
       type: remote
@@ -73,8 +74,8 @@ y no más: un cuarto quedaría solapando a UI.
 | Agente | Fichero | MCPs | Skills |
 | ------ | ------- | ---- | ------ |
 | UI | `frontend/agents/ui.md` | `browse`, `imagetooling` y `storybook`, más los MCPs que declares bajo `ui` | `frontend-design`, `design-taste-frontend`, `impeccable`, `make-interfaces-feel-better`, `transitions-dev`, `transitions-polish`, GSAP x8 |
-| SEO | `frontend/agents/seo.md` | herramientas del rol `seo` que definas en `frontendTools` | (sin skills propias en origen; MCP + web guidance) |
-| Analytics | `frontend/agents/analytics.md` | herramientas del rol `analytics` que definas en `frontendTools` | (sin skills propias en origen; MCPs + web guidance) |
+| SEO | `frontend/agents/seo.md` | herramientas del rol `seo` que definas en `frontend.tools` | (sin skills propias en origen; MCP + web guidance) |
+| Analytics | `frontend/agents/analytics.md` | herramientas del rol `analytics` que definas en `frontend.tools` | (sin skills propias en origen; MCPs + web guidance) |
 
 `modern-web-guidance` es la única skill compartida por los tres (estándares
 web y CWV: obligatoria primero en cualquier tarea HTML/CSS o JS de
@@ -82,7 +83,7 @@ cliente).
 
 ## MCPs
 
-Los MCPs integrados se cargan sin declararlos en `frontendTools`.
+Los MCPs integrados se cargan sin declararlos en `frontend.tools`.
 
 | Servidor | Rol | Notas |
 | -------- | --- | ----- |
