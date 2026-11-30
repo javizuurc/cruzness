@@ -9,22 +9,22 @@
  *                        frontmatter) and the vendored skills into `.opencode/`.
  *   - frontend: false -> removes what it wrote.
  *
- * Sources live in `frontend/agents/` and `frontend/skills/`. Re-run it after
+ * Sources live in `extensions/frontend/agents/` and `extensions/frontend/skills/`. Re-run it after
  * editing `cruzness.yml`; the plugin only registers MCP servers at runtime.
  *
  * Usage:
- *   node frontend/scripts/sync-frontend.mjs              # apply
- *   node frontend/scripts/sync-frontend.mjs --dry-run    # print only
- *   node frontend/scripts/sync-frontend.mjs --project .  # other project root
+ *   node extensions/frontend/scripts/sync-frontend.mjs              # apply
+ *   node extensions/frontend/scripts/sync-frontend.mjs --dry-run    # print only
+ *   node extensions/frontend/scripts/sync-frontend.mjs --project .  # other project root
  */
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse, stringify } from "yaml";
-import { frontendAgentPermissions, frontendSkillIds, readCruznessConfig } from "../../src/cruzness-config.mjs";
+import { frontendAgentPermissions, frontendSkillIds, readCruznessConfig } from "../../../src/cruzness-config.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const source = path.join(root, "frontend");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const source = path.join(root, "extensions", "frontend");
 const agentRoles = ["ui", "seo", "analytics"];
 
 export async function vendoredSkills(directory = source) {

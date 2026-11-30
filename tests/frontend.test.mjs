@@ -26,22 +26,22 @@ describe("CruzNess frontend package", () => {
 
     assert.deepEqual(registered.get("open-pencil"), {
       type: "local",
-      command: ["npx", "-y", "@open-pencil/mcp"],
+      command: ["npx", "-y", "-p", "@open-pencil/mcp", "openpencil-mcp"],
       disabled: false,
     });
   });
 
   it("ships UI, SEO and analytics agents with agnostic user-provided tools", async () => {
     const ui = await readFile(
-      new URL("../frontend/agents/ui.md", import.meta.url),
+      new URL("../extensions/frontend/agents/ui.md", import.meta.url),
       "utf8",
     );
     const seo = await readFile(
-      new URL("../frontend/agents/seo.md", import.meta.url),
+      new URL("../extensions/frontend/agents/seo.md", import.meta.url),
       "utf8",
     );
     const analytics = await readFile(
-      new URL("../frontend/agents/analytics.md", import.meta.url),
+      new URL("../extensions/frontend/agents/analytics.md", import.meta.url),
       "utf8",
     );
 
@@ -60,15 +60,15 @@ describe("CruzNess frontend package", () => {
 
   it("gives each agent its own skills, sharing only web guidance", async () => {
     const ui = await readFile(
-      new URL("../frontend/agents/ui.md", import.meta.url),
+      new URL("../extensions/frontend/agents/ui.md", import.meta.url),
       "utf8",
     );
     const seo = await readFile(
-      new URL("../frontend/agents/seo.md", import.meta.url),
+      new URL("../extensions/frontend/agents/seo.md", import.meta.url),
       "utf8",
     );
     const analytics = await readFile(
-      new URL("../frontend/agents/analytics.md", import.meta.url),
+      new URL("../extensions/frontend/agents/analytics.md", import.meta.url),
       "utf8",
     );
 
@@ -112,7 +112,7 @@ describe("CruzNess frontend package", () => {
   it("vendors the small skill wrappers and indexes the rest", async () => {
     for (const skill of ["frontend-design", "design-taste-frontend"]) {
       const wrapper = await readFile(
-        new URL(`../frontend/skills/${skill}/SKILL.md`, import.meta.url),
+        new URL(`../extensions/frontend/skills/${skill}/SKILL.md`, import.meta.url),
         "utf8",
       );
       assert.match(wrapper, /^name: /m);
@@ -120,7 +120,7 @@ describe("CruzNess frontend package", () => {
     }
 
     const registry = await readFile(
-      new URL("../frontend/skills/REGISTRY.md", import.meta.url),
+      new URL("../extensions/frontend/skills/REGISTRY.md", import.meta.url),
       "utf8",
     );
     for (const skill of [
@@ -135,7 +135,7 @@ describe("CruzNess frontend package", () => {
     }
 
     const lock = JSON.parse(
-      await readFile(new URL("../frontend/skills-lock.json", import.meta.url), "utf8"),
+      await readFile(new URL("../extensions/frontend/skills-lock.json", import.meta.url), "utf8"),
     );
     for (const skill of ["gsap-core", "modern-web-guidance", "transitions-dev"]) {
       assert.ok(lock.skills[skill], `skills-lock must pin ${skill}`);
@@ -153,12 +153,11 @@ describe("CruzNess frontend package", () => {
 
   it("shows real frontendTools usage with no commented examples", async () => {
     const example = await readFile(new URL("../cruzness.yml.example", import.meta.url), "utf8");
-    assert.match(example, /^frontend: false\r?$/m);
+    assert.match(example, /^frontend:\r?\n  enabled: false\r?$/m);
     assert.match(example, /^notifications:\r?\n  task_complete: true\r?$/m);
-    assert.ok(!example.includes("enabled"), "no nested enabled key");
     assert.ok(!example.includes("frontend_mcp"), "no legacy frontend_mcp key");
     assert.ok(!example.includes("#"), "no commented examples");
-    assert.match(example, /^frontendTools:\r?$/m);
+    assert.match(example, /^  tools:\r?$/m);
     assert.ok(example.includes("my-seo"), "example uses a custom seo definition");
     assert.ok(example.includes("my-analytics"), "example uses custom analytics definitions");
     assert.ok(example.includes("my-traffic"), "analytics shows more than one MCP");
@@ -176,7 +175,7 @@ describe("CruzNess frontend package", () => {
   });
 
   it("materializes the package from cruzness.yml and removes it when disabled", async () => {
-    const { syncFrontend } = await import("../frontend/scripts/sync-frontend.mjs");
+    const { syncFrontend } = await import("../extensions/frontend/scripts/sync-frontend.mjs");
     const parent = path.join(os.tmpdir(), "opencode");
     await mkdir(parent, { recursive: true });
     const directory = await mkdtemp(path.join(parent, "cruzness-frontend-"));
@@ -267,7 +266,7 @@ describe("CruzNess frontend package", () => {
 
   it("updates external skills from their origin repos via the lock", async () => {
     const { buildInstallCommands, readSkillsLock } =
-      await import("../frontend/scripts/sync-skills.mjs");
+      await import("../extensions/frontend/scripts/sync-skills.mjs");
     const skills = await readSkillsLock();
     const commands = buildInstallCommands(skills);
 
@@ -291,7 +290,7 @@ describe("CruzNess frontend package", () => {
     const names = commands.map(({ name }) => name);
     const dryRun = execFileSync(
       process.execPath,
-      [fileURLToPath(new URL("../frontend/scripts/sync-skills.mjs", import.meta.url)), "--dry-run"],
+      [fileURLToPath(new URL("../extensions/frontend/scripts/sync-skills.mjs", import.meta.url)), "--dry-run"],
       { encoding: "utf8" },
     );
     assert.match(dryRun, new RegExp(`done: ${names.length} skills`));
@@ -307,7 +306,7 @@ describe("CruzNess frontend package", () => {
   });
 
   it("copies locked skill installs into the directory OpenCode scans", async () => {
-    const { copyInstalledSkills } = await import("../frontend/scripts/sync-skills.mjs");
+    const { copyInstalledSkills } = await import("../extensions/frontend/scripts/sync-skills.mjs");
     const parent = path.join(os.tmpdir(), "opencode");
     await mkdir(parent, { recursive: true });
     const directory = await mkdtemp(path.join(parent, "cruzness-skills-"));

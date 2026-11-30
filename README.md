@@ -77,31 +77,50 @@ The local CruzNess OpenCode plugin reads this file from its TUI part and listens
 The plugin also registers CruzNess's MCP servers, so projects only need to load the plugin; server definitions stay with the harness.
 The GitHub MCP reads `GITHUB_PERSONAL_ACCESS_TOKEN` from the OpenCode process environment and remains disabled when it is unset.
 
-### Frontend package (optional)
+### Development methodology (optional)
 
-`frontend: true` enables UI, SEO and analytics agents and starts the bundled
-`browse`, `imagetooling` and Storybook MCPs. It is off by default. Run
-`node frontend/scripts/sync-frontend.mjs` after changing the flag to copy the
-agents and vendored skills into `.opencode/` (or remove them). Use
-`frontendTools` to add one SEO MCP and one or more analytics or UI MCPs:
+Select SDD with GitHub Spec Kit in `cruzness.yml`:
 
 ```yaml
-frontend: true
-frontendTools:
-  seo:
-    name: my-seo
-    type: remote
-    url: https://example.test/mcp
-  analytics:
-    - name: my-analytics
-      type: remote
-      url: https://example.test/mcp
-    - name: my-traffic
-      type: remote
-      url: https://example.test/mcp
+development:
+  method: sdd
+  tool: spec-kit
 ```
 
-See the [frontend guide](frontend/README.md) for Storybook prerequisites, role
+If `development` is omitted, no methodology is selected. To initialize Spec
+Kit's OpenCode integration explicitly, run `npm run setup:development` from the
+project root. This uses `uvx` and may add `.specify/` and `.opencode/commands/`
+files; review the resulting diff. For a non-empty repository, opt in to
+Spec Kit's overwrite behavior only after committing or stashing your work:
+`npm run setup:development -- --force`. CruzNess never runs the setup
+automatically.
+
+### Frontend package (optional)
+
+`frontend.enabled: true` enables UI, SEO and analytics agents and starts the bundled
+`browse`, `imagetooling` and Storybook MCPs. It is off by default. Run
+`node extensions/frontend/scripts/sync-frontend.mjs` after changing the flag to copy the
+agents and vendored skills into `.opencode/` (or remove them). Configure
+additional SEO, analytics or UI MCPs under `frontend.tools`:
+
+```yaml
+frontend:
+  enabled: true
+  tools:
+    seo:
+      name: my-seo
+      type: remote
+      url: https://example.test/mcp
+    analytics:
+      - name: my-analytics
+        type: remote
+        url: https://example.test/mcp
+      - name: my-traffic
+        type: remote
+        url: https://example.test/mcp
+```
+
+See the [frontend guide](extensions/frontend/README.md) for Storybook prerequisites, role
 permissions, and how to provide credentials without committing them.
 
 ## Vision

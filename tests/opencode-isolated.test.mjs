@@ -29,7 +29,7 @@ it(
       await mkdir(globalConfig, { recursive: true });
       await mkdir(path.join(root, ".opencode", "fixtures"));
       execFileSync("git", ["init", "--quiet"], { cwd: root });
-      for (const dir of ["frontend", "src"]) {
+      for (const dir of ["extensions/frontend", "src"]) {
         await cp(new URL(`../${dir}/`, import.meta.url), path.join(root, dir), { recursive: true });
       }
       await cp(
@@ -112,9 +112,9 @@ export default Plugin.define({
           await rm(mcpProbe, { force: true });
           await writeFile(
             path.join(root, "cruzness.yml"),
-            JSON.stringify({ frontend, frontendTools }),
+            JSON.stringify({ frontend: { enabled: frontend, tools: frontendTools } }),
           );
-          execFileSync(process.execPath, [path.join(root, "frontend", "scripts", "sync-frontend.mjs")], {
+          execFileSync(process.execPath, [path.join(root, "extensions", "frontend", "scripts", "sync-frontend.mjs")], {
             cwd: root,
             env,
             encoding: "utf8",

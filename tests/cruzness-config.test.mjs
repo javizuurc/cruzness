@@ -72,6 +72,7 @@ describe("CruzNess project configuration", () => {
         notifications: { task_complete: false },
         frontend: false,
         frontendTools: {},
+        development: null,
       });
     } finally {
       await rm(directory, { recursive: true, force: true });
@@ -94,6 +95,7 @@ describe("CruzNess project configuration", () => {
             { name: "my-traffic", type: "remote", url: "https://example.test/mcp" },
           ],
         },
+        development: { method: "sdd", tool: "spec-kit" },
       });
     } finally {
       await rm(directory, { recursive: true, force: true });
@@ -105,14 +107,49 @@ describe("CruzNess project configuration", () => {
     try {
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: false\nfrontend: true\n",
+        "notifications:\n  task_complete: false\nfrontend:\n  enabled: true\n",
       );
 
       assert.deepEqual(await readCruznessConfig(directory), {
         notifications: { task_complete: false },
         frontend: true,
         frontendTools: {},
+        development: null,
       });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("reads the selected SDD development profile", async () => {
+    const directory = await scratchDirectory();
+    try {
+      await writeFile(
+        path.join(directory, "cruzness.yml"),
+        "development:\n  method: sdd\n  tool: spec-kit\n",
+      );
+      assert.deepEqual(await readCruznessConfig(directory), {
+        notifications: { task_complete: false },
+        frontend: false,
+        frontendTools: {},
+        development: { method: "sdd", tool: "spec-kit" },
+      });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects unsupported development profiles", async () => {
+    const directory = await scratchDirectory();
+    try {
+      await writeFile(
+        path.join(directory, "cruzness.yml"),
+        "development:\n  method: tdd\n  tool: spec-kit\n",
+      );
+      await assert.rejects(
+        readCruznessConfig(directory),
+        /development must select method sdd with tool spec-kit/,
+      );
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -139,9 +176,9 @@ describe("CruzNess project configuration", () => {
     try {
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\nfrontend: yes\n",
+        "notifications:\n  task_complete: true\nfrontend:\n  enabled: yes\n",
       );
-      await assert.rejects(readCruznessConfig(directory), /frontend must be a boolean/);
+      await assert.rejects(readCruznessConfig(directory), /frontend\.enabled must be a boolean/);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -189,9 +226,10 @@ describe("CruzNess project configuration", () => {
     });
     assert.equal(servers.get("imagetooling").disabled, false);
     assert.ok(servers.get("imagetooling").command.includes("type=bind,src=C:/proj,dst=/workspace"));
+    assert.equal(servers.get("imagetooling").protocol, "2026-07-28");
     assert.deepEqual(servers.get("open-pencil"), {
       type: "local",
-      command: ["npx", "-y", "@open-pencil/mcp"],
+      command: ["npx", "-y", "-p", "@open-pencil/mcp", "openpencil-mcp"],
       disabled: false,
     });
   });
@@ -249,13 +287,14 @@ describe("CruzNess project configuration", () => {
     try {
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\nfrontend: true\nfrontendTools:\n  seo:\n    name: my-seo\n    type: remote\n    url: https://example.test/mcp\n",
+        "notifications:\n  task_complete: true\nfrontend:\n  enabled: true\n  tools:\n    seo:\n      name: my-seo\n      type: remote\n      url: https://example.test/mcp\n",
       );
 
       assert.deepEqual(await readCruznessConfig(directory), {
         notifications: { task_complete: true },
         frontend: true,
         frontendTools: { seo: { name: "my-seo", type: "remote", url: "https://example.test/mcp" } },
+        development: null,
       });
     } finally {
       await rm(directory, { recursive: true, force: true });
@@ -267,13 +306,13 @@ describe("CruzNess project configuration", () => {
     try {
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\nfrontend: true\nfrontend_mcp:\n  openseo: false\n",
+        "notifications:\n  task_complete: true\nfrontend:\n  enabled: true\nfrontend_mcp:\n  openseo: false\n",
       );
       await assert.rejects(readCruznessConfig(directory), /replaced by frontendTools/);
 
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\nfrontend: true\nfrontendTools:\n  unknown-role: openseo\n",
+        "notifications:\n  task_complete: true\nfrontend:\n  enabled: true\n  tools:\n    unknown-role: openseo\n",
       );
       await assert.rejects(
         readCruznessConfig(directory),
@@ -282,13 +321,13 @@ describe("CruzNess project configuration", () => {
 
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\nfrontend: true\nfrontendTools:\n  seo: 42\n",
+        "notifications:\n  task_complete: true\nfrontend:\n  enabled: true\n  tools:\n    seo: 42\n",
       );
       await assert.rejects(readCruznessConfig(directory), /frontendTools\.seo must be/);
 
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\nfrontend: true\nfrontendTools:\n  - seo\n",
+        "notifications:\n  task_complete: true\nfrontend:\n  enabled: true\n  tools:\n    - seo\n",
       );
       await assert.rejects(readCruznessConfig(directory), /frontendTools must be a YAML mapping/);
     } finally {
@@ -318,7 +357,7 @@ describe("CruzNess project configuration", () => {
       ]) {
         await writeFile(
           path.join(directory, "cruzness.yml"),
-          JSON.stringify({ frontend: true, frontendTools: tools }),
+          JSON.stringify({ frontend: { enabled: true, tools } }),
         );
         await assert.rejects(readCruznessConfig(directory), message);
       }

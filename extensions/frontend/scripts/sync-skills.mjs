@@ -2,7 +2,7 @@
 /**
  * Install or update the frontend external skills from their origin repos.
  *
- * Source of truth: `frontend/skills-lock.json` (same shape as the lock file
+ * Source of truth: `extensions/frontend/skills-lock.json` (same shape as the lock file
  * in the origin project). Each entry re-runs the documented
  * `npx skills add <repo-url> --skill <name>`, so every run converges to the
  * repos' current HEAD. The CLI installs under `.agents/skills/`; OpenCode only
@@ -11,8 +11,8 @@
  * `sync-frontend.mjs` and are never touched here.
  *
  * Usage:
- *   node frontend/scripts/sync-skills.mjs            # install/update all
- *   node frontend/scripts/sync-skills.mjs --dry-run  # print only
+ *   node extensions/frontend/scripts/sync-skills.mjs            # install/update all
+ *   node extensions/frontend/scripts/sync-skills.mjs --dry-run  # print only
  */
 import { execFile } from "node:child_process";
 import { cp, readFile, rename, rm } from "node:fs/promises";
@@ -21,9 +21,9 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
-export async function readSkillsLock(lockPath = path.join(root, "frontend", "skills-lock.json")) {
+export async function readSkillsLock(lockPath = path.join(root, "extensions", "frontend", "skills-lock.json")) {
   const lock = JSON.parse(await readFile(lockPath, "utf8"));
   return lock.skills ?? {};
 }

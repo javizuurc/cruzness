@@ -9,6 +9,7 @@ const browseBase = {
 
 const imagetoolingBase = {
   type: "local",
+  protocol: "2026-07-28",
   command: [
     "docker",
     "run",
@@ -31,7 +32,7 @@ const storybook = {
 };
 const openPencil = {
   type: "local",
-  command: ["npx", "-y", "@open-pencil/mcp"],
+  command: ["npx", "-y", "-p", "@open-pencil/mcp", "openpencil-mcp"],
   disabled: false,
 };
 
@@ -147,7 +148,7 @@ export function frontendAgentPermissions(tools = {}) {
 export const frontendAgentIds = ["frontend/ui", "frontend/seo", "frontend/analytics"];
 
 // Vendored + on-demand frontend skills. Keep in sync with
-// frontend/skills/REGISTRY.md, frontend/skills-lock.json and `impeccable`
+// extensions/frontend/skills/REGISTRY.md, extensions/frontend/skills-lock.json and `impeccable`
 // (copied manually on demand, outside the lock).
 export const frontendSkillIds = [
   "frontend-design",
