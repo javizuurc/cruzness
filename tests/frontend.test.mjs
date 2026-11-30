@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -259,6 +259,100 @@ describe("CruzNess frontend package", () => {
         await readFile(path.join(directory, ".opencode/skills/unrelated/SKILL.md"), "utf8"),
         "keep me",
       );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves project-owned and locally edited files when syncing frontend", async () => {
+    const { syncFrontend } = await import("../extensions/frontend/scripts/sync-frontend.mjs");
+    const directory = await mkdtemp(path.join(os.tmpdir(), "cruzness-ownership-"));
+    const options = { directory, log: () => {} };
+    const agent = path.join(directory, ".opencode/agents/frontend/ui.md");
+    const skill = path.join(directory, ".opencode/skills/gsap-core/SKILL.md");
+    try {
+      for (const file of [agent, skill]) {
+        await mkdir(path.dirname(file), { recursive: true });
+        await writeFile(file, "project content");
+      }
+      await assert.rejects(syncFrontend({ ...options, enabled: true }), /conflict/i);
+      const seo = path.join(path.dirname(agent), "seo.md");
+      await assert.rejects(readFile(seo), { code: "ENOENT" });
+      await syncFrontend({ ...options, enabled: false });
+      for (const file of [agent, skill]) {
+        assert.equal(await readFile(file, "utf8"), "project content");
+      }
+
+      await rm(agent);
+      await syncFrontend({ ...options, enabled: true });
+      await writeFile(agent, "locally edited agent");
+      await assert.rejects(syncFrontend({ ...options, enabled: true }), /conflict/i);
+      await syncFrontend({ ...options, enabled: false });
+      assert.equal(await readFile(agent, "utf8"), "locally edited agent");
+      assert.equal(await readFile(skill, "utf8"), "project content");
+      await assert.rejects(readFile(seo), { code: "ENOENT" });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("does not claim an unrelated JSON file at the ownership path", async () => {
+    const { syncFrontend } = await import("../extensions/frontend/scripts/sync-frontend.mjs");
+    const directory = await mkdtemp(path.join(os.tmpdir(), "cruzness-ownership-"));
+    const manifest = path.join(directory, ".opencode/.cruzness-frontend.json");
+    const original = '{"note":"project-owned JSON"}\n';
+    try {
+      await mkdir(path.dirname(manifest));
+      await writeFile(manifest, original);
+      for (const enabled of [false, true]) {
+        await assert.rejects(syncFrontend({ directory, enabled, log: () => {} }), /manifest/i);
+        assert.equal(await readFile(manifest, "utf8"), original);
+      }
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("can retry a blocked update on Windows without claiming partial writes as local edits", {
+    skip: process.platform !== "win32",
+  }, async () => {
+    const { syncFrontend } = await import("../extensions/frontend/scripts/sync-frontend.mjs");
+    const directory = await mkdtemp(path.join(os.tmpdir(), "cruzness-ownership-"));
+    const options = { directory, enabled: true, log: () => {} };
+    const analytics = path.join(directory, ".opencode/agents/frontend/analytics.md");
+    const ui = path.join(directory, ".opencode/agents/frontend/ui.md");
+    const tools = { seo: { name: "reports", type: "local", command: ["node"] } };
+    try {
+      await syncFrontend(options);
+      const original = await readFile(ui, "utf8");
+      await chmod(analytics, 0o444);
+      try {
+        await assert.rejects(syncFrontend({ ...options, tools }));
+      } finally {
+        await chmod(analytics, 0o666);
+      }
+      assert.equal(await readFile(ui, "utf8"), original);
+      await syncFrontend({ ...options, tools });
+      assert.match(await readFile(ui, "utf8"), /reports_\*/);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("accepts both YAML examples from the frontend guide", async () => {
+    const { readCruznessConfig } = await import("../src/cruzness-config.mjs");
+    const guide = await readFile(new URL("../extensions/frontend/README.md", import.meta.url), "utf8");
+    const examples = [...guide.matchAll(/```yaml\r?\n([\s\S]*?)\r?\n```/g)];
+    assert.equal(examples.length, 2);
+    const directory = await mkdtemp(path.join(os.tmpdir(), "cruzness-frontend-guide-"));
+    try {
+      for (const [, source] of examples) {
+        await writeFile(path.join(directory, "cruzness.yml"), source);
+        const config = await readCruznessConfig(directory);
+        assert.equal(config.frontend, true);
+      }
+      const { frontendTools } = await readCruznessConfig(directory);
+      assert.deepEqual(frontendTools.analytics.map(({ name }) => name), ["my-analytics", "my-traffic"]);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

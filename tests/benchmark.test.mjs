@@ -13,6 +13,45 @@ const cli = (script, ...args) =>
     { encoding: "utf8" },
   );
 
+test("imports paired OpenCode exports and reports the token delta without masking failed tasks", async (t) => {
+  const file = await workspace(t);
+  const runs = await file("runs.json");
+  const model = { providerID: "fixture", id: "model" };
+  for (const [setup, input, success] of [
+    ["vanilla", 100, "true"],
+    ["cruzness", 70, "false"],
+  ]) {
+    const session = await file(`${setup}.json`, {
+      messages: [
+        { type: "user", time: { created: 1000 } },
+        { type: "assistant", model, time: { completed: 2000 }, tokens: { input, output: 10 } },
+      ],
+    });
+    const result = cli(
+      "metrics-import",
+      session,
+      runs,
+      "--task",
+      "pilot",
+      "--prompt-hash",
+      "sha256:fixture",
+      "--setup",
+      setup,
+      "--success",
+      success,
+    );
+    assert.equal(result.status, 0, result.stderr);
+  }
+
+  const result = cli("metrics", runs, "--setups", "vanilla,cruzness");
+  assert.equal(result.status, 0, result.stderr);
+  const { pilot } = JSON.parse(result.stdout).tasks;
+  assert.equal(pilot.vanilla.tokens, 110);
+  assert.equal(pilot.cruzness.tokens, 80);
+  assert.equal(pilot.vsVanilla.cruzness.tokens, -30);
+  assert.equal(pilot.vsVanilla.cruzness.successRate, -1);
+});
+
 async function workspace(t) {
   const dir = await mkdtemp(join(tmpdir(), "cruzness-benchmark-"));
   t.after(() => rm(dir, { recursive: true, force: true }));

@@ -7,14 +7,14 @@ Paquete frontend de CruzNess, independiente del core.
 En `cruzness.yml`:
 
 ```yaml
-frontend: true
+frontend:
+  enabled: true
 ```
 
-Un único booleano para todo el paquete: `true` lo carga, `false` (valor del
-`.example`) no registra ningún MCP frontend ni deja agentes ni skills en el
-proyecto.
+`frontend.enabled` es el único interruptor: `true` carga el paquete y `false`
+(valor del `.example`) desactiva sus MCPs.
 
-Después de cambiar `frontend` (o `frontendTools`), materializa el paquete y
+Después de cambiar `frontend.enabled` o `frontend.tools`, materializa el paquete y
 reinicia OpenCode si hace falta:
 
 ```sh
@@ -23,14 +23,18 @@ node extensions/frontend/scripts/sync-frontend.mjs --dry-run   # solo muestra qu
 ```
 
 El script es idempotente: copia los agentes y las skills vendored a
-`.opencode/` (ignorado por Git) cuando `frontend.enabled: true`, y los borra cuando es
-`false`. Es la única forma de ocultarlos: OpenCode registra los agentes y las
+`.opencode/` cuando `frontend.enabled: true`. Con `false`, solo elimina los
+archivos sin cambios que registró en `.opencode/.cruzness-frontend.json`. No toca
+las skills externas instaladas aparte, ni adopta archivos de versiones anteriores
+sin registro. Si la activación detecta un archivo existente sin registrar o
+editado, se detiene: revisa y mueve el archivo antes de reintentar. OpenCode
+registra los agentes y las
 skills de fichero **después** de cada `setup` de plugin, así que un plugin no
 puede verlos, añadirlos ni quitarlos en V2.
 
 ### Por rol (`frontend.tools`)
 
-Sin `frontend.tools` se registran `browse`, `imagetooling` y `storybook`.
+Sin `frontend.tools` se registran `browse`, `imagetooling`, `storybook` y `open-pencil`.
 Para añadir MCPs de SEO, analytics o UI, decláralos bajo el rol correspondiente:
 
 ```yaml
@@ -41,13 +45,13 @@ frontend:
       name: my-seo
       type: remote
       url: https://example.test/mcp
-  analytics:
-    - name: my-analytics
-      type: remote
-      url: https://example.test/mcp
-    - name: my-traffic
-      type: remote
-      url: https://example.test/mcp
+    analytics:
+      - name: my-analytics
+        type: remote
+        url: https://example.test/mcp
+      - name: my-traffic
+        type: remote
+        url: https://example.test/mcp
 ```
 
 SEO admite una sola definición. Analytics y UI admiten una definición o una
@@ -114,12 +118,11 @@ entorno y no se commitea:
 
 - Vendored (wrappers pequeños): `extensions/frontend/skills/frontend-design` y
   `extensions/frontend/skills/design-taste-frontend`. `sync-frontend` los copia a
-  `.opencode/skills/` cuando `frontend` es `true` y los borra cuando es
-  `false`.
+  `.opencode/skills/` cuando `frontend.enabled` es `true`. Al desactivar,
+  elimina solo las copias que registró y que siguen sin cambios.
 - Externas bajo demanda: `extensions/frontend/skills/REGISTRY.md` +
   `extensions/frontend/skills-lock.json` (GSAP x8, transitions x2,
-  make-interfaces-feel-better, modern-web-guidance). `extensions/frontend/skills/` no
-  contiene ningún `SKILL.md`, es solo el índice. Se instalan y
+  make-interfaces-feel-better, modern-web-guidance). Se instalan y
   actualizan desde sus repos de origen con:
 
 ```sh
