@@ -4,10 +4,10 @@ Run `npm test` for deterministic, offline checks. The original live matrix is th
 
 ## Six-session pilot
 
-Start with [Explain the pipeline](#explain-the-pipeline-metrics-pipeline-explanation) if you want to test the process before running the full matrix. Unlike the two implementation tasks, this task can use a frozen snapshot of the current code.
+Start with the exact prompt from [Explain the pipeline](#explain-the-pipeline-metrics-pipeline-explanation). Unlike the two implementation tasks, this pilot uses a frozen snapshot of the current code.
 
-1. Run the exact prompt three times on each setup with the same OpenCode version, model, tool permissions and time budget. Follow the isolation checks below. Alternate run order: vanilla first, CruzNess first, vanilla first.
-2. Score each answer against the same rubric. Report all six attempts and use the [evidence report](benchmark-evidence.md) for matched deltas, failures and session-tree tokens.
+1. Run the exact prompt three times on each setup with `opencode-go/muse-spark-1.2-contributor` and the same OpenCode version, tool permissions and time budget. Follow the isolation checks below. Alternate run order: vanilla first, CruzNess first, vanilla first.
+2. Score each answer against the explanation rubric below, with one change for this snapshot: require support for both legacy and current sanitized exports instead of the historical lack of current-export support. Report all six attempts and use the [evidence report](benchmark-evidence.md) for matched deltas, failures and session-tree tokens.
 3. Claim lower token use **for this task and setup only** if all six attempts pass the rubric, all three pairs have complete tree measurements, and CruzNess uses fewer tree tokens on average across those pairs. Otherwise report the outcome and what's missing; a shorter failed answer or unmeasured child session is not evidence of savings.
 
 The offline integration check (`node --test tests/benchmark.test.mjs`) exercises the importer and comparison CLI with synthetic session exports. It verifies the arithmetic and preserves the task-failure rate alongside the token delta. It does not measure OpenCode or a model.
