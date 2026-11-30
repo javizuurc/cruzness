@@ -226,9 +226,10 @@ describe("CruzNess project configuration", () => {
     });
     assert.equal(servers.get("imagetooling").disabled, false);
     assert.ok(servers.get("imagetooling").command.includes("type=bind,src=C:/proj,dst=/workspace"));
+    assert.equal(servers.get("imagetooling").protocol, "2026-07-28");
     assert.deepEqual(servers.get("open-pencil"), {
       type: "local",
-      command: ["npx", "-y", "@open-pencil/mcp"],
+      command: ["npx", "-y", "-p", "@open-pencil/mcp", "openpencil-mcp"],
       disabled: false,
     });
   });

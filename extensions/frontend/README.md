@@ -18,8 +18,8 @@ Después de cambiar `frontend` (o `frontendTools`), materializa el paquete y
 reinicia OpenCode si hace falta:
 
 ```sh
-node frontend/scripts/sync-frontend.mjs            # aplica lo que dice cruzness.yml
-node frontend/scripts/sync-frontend.mjs --dry-run   # solo muestra qué haría
+node extensions/frontend/scripts/sync-frontend.mjs            # aplica lo que dice cruzness.yml
+node extensions/frontend/scripts/sync-frontend.mjs --dry-run   # solo muestra qué haría
 ```
 
 El script es idempotente: copia los agentes y las skills vendored a
@@ -62,8 +62,8 @@ ninguno. Los agentes y las skills los pone o los quita el script
 `sync-frontend`. El core (`cruzness` + `cruzness.notifications`) no depende de
 este paquete ni este paquete del core.
 
-Los fuentes viven en `frontend/`: `frontend/agents/*.md` y las skills
-vendored en `frontend/skills/`. `scripts/sync-frontend.mjs` los materializa en
+Los fuentes viven en `extensions/frontend/`: `extensions/frontend/agents/*.md` y las skills
+vendored en `extensions/frontend/skills/`. `extensions/frontend/scripts/sync-frontend.mjs` los materializa en
 las rutas estándar de OpenCode.
 
 ## Agentes y división de herramientas
@@ -73,9 +73,9 @@ y no más: un cuarto quedaría solapando a UI.
 
 | Agente | Fichero | MCPs | Skills |
 | ------ | ------- | ---- | ------ |
-| UI | `frontend/agents/ui.md` | `browse`, `imagetooling` y `storybook`, más los MCPs que declares bajo `ui` | `frontend-design`, `design-taste-frontend`, `impeccable`, `make-interfaces-feel-better`, `transitions-dev`, `transitions-polish`, GSAP x8 |
-| SEO | `frontend/agents/seo.md` | herramientas del rol `seo` que definas en `frontend.tools` | (sin skills propias en origen; MCP + web guidance) |
-| Analytics | `frontend/agents/analytics.md` | herramientas del rol `analytics` que definas en `frontend.tools` | (sin skills propias en origen; MCPs + web guidance) |
+| UI | `extensions/frontend/agents/ui.md` | `browse`, `imagetooling` y `storybook`, más los MCPs que declares bajo `ui` | `frontend-design`, `design-taste-frontend`, `impeccable`, `make-interfaces-feel-better`, `transitions-dev`, `transitions-polish`, GSAP x8 |
+| SEO | `extensions/frontend/agents/seo.md` | herramientas del rol `seo` que definas en `frontend.tools` | (sin skills propias en origen; MCP + web guidance) |
+| Analytics | `extensions/frontend/agents/analytics.md` | herramientas del rol `analytics` que definas en `frontend.tools` | (sin skills propias en origen; MCPs + web guidance) |
 
 `modern-web-guidance` es la única skill compartida por los tres (estándares
 web y CWV: obligatoria primero en cualquier tarea HTML/CSS o JS de
@@ -112,19 +112,19 @@ entorno y no se commitea:
 
 ## Skills
 
-- Vendored (wrappers pequeños): `frontend/skills/frontend-design` y
-  `frontend/skills/design-taste-frontend`. `sync-frontend` los copia a
+- Vendored (wrappers pequeños): `extensions/frontend/skills/frontend-design` y
+  `extensions/frontend/skills/design-taste-frontend`. `sync-frontend` los copia a
   `.opencode/skills/` cuando `frontend` es `true` y los borra cuando es
   `false`.
-- Externas bajo demanda: `frontend/skills/REGISTRY.md` +
-  `frontend/skills-lock.json` (GSAP x8, transitions x2,
-  make-interfaces-feel-better, modern-web-guidance). `frontend/skills/` no
+- Externas bajo demanda: `extensions/frontend/skills/REGISTRY.md` +
+  `extensions/frontend/skills-lock.json` (GSAP x8, transitions x2,
+  make-interfaces-feel-better, modern-web-guidance). `extensions/frontend/skills/` no
   contiene ningún `SKILL.md`, es solo el índice. Se instalan y
   actualizan desde sus repos de origen con:
 
 ```sh
-node frontend/scripts/sync-skills.mjs       # instala/actualiza todo el lock
-node frontend/scripts/sync-skills.mjs --dry-run  # solo muestra qué haría
+node extensions/frontend/scripts/sync-skills.mjs       # instala/actualiza todo el lock
+node extensions/frontend/scripts/sync-skills.mjs --dry-run  # solo muestra qué haría
 ```
 
 El CLI instala copias en `.agents/skills/` y el sync las copia a

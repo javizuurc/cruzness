@@ -99,7 +99,7 @@ automatically.
 
 `frontend.enabled: true` enables UI, SEO and analytics agents and starts the bundled
 `browse`, `imagetooling` and Storybook MCPs. It is off by default. Run
-`node frontend/scripts/sync-frontend.mjs` after changing the flag to copy the
+`node extensions/frontend/scripts/sync-frontend.mjs` after changing the flag to copy the
 agents and vendored skills into `.opencode/` (or remove them). Configure
 additional SEO, analytics or UI MCPs under `frontend.tools`:
 
@@ -120,7 +120,7 @@ frontend:
         url: https://example.test/mcp
 ```
 
-See the [frontend guide](frontend/README.md) for Storybook prerequisites, role
+See the [frontend guide](extensions/frontend/README.md) for Storybook prerequisites, role
 permissions, and how to provide credentials without committing them.
 
 ## Vision

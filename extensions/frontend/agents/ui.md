@@ -33,8 +33,8 @@ Never uses SEO or analytics tools (whichever the user configured).
 - `modern-web-guidance` (shared with SEO and analytics) — mandatory first
   for HTML/CSS and client-side JS best practices.
 
-Skill sources and install commands: `frontend/skills/REGISTRY.md`.
-External skills install on demand via `frontend/skills-lock.json`; nothing
+Skill sources and install commands: `extensions/frontend/skills/REGISTRY.md`.
+External skills install on demand via `extensions/frontend/skills-lock.json`; nothing
 heavy is vendored in the baseline.
 
 ## Workflow

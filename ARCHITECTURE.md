@@ -56,9 +56,9 @@ A simplified view of the folder structure.
   cruzness.yml.example # tracked project preference template
   agents/           # base agents, one line purpose each (FR-003)
   skills/           # base skills (find-skills, doc-design, work-unit-commits, skill-*)
-  frontend/         # optional frontend package (UI + SEO + analytics), independent of core
-  frontend/agents/  # ui + seo + analytics specialists, disjoint MCP allowlists
-  frontend/skills/  # REGISTRY.md, skills-lock.json, sync scripts, vendored wrappers
+  extensions/frontend/         # optional frontend package (UI + SEO + analytics), independent of core
+  extensions/frontend/agents/  # ui + seo + analytics specialists, disjoint MCP allowlists
+  extensions/frontend/skills/  # REGISTRY.md, skills-lock.json, sync scripts, vendored wrappers
   .opencode/skills/ # vendored frontend-design + design-taste-frontend (+ on-demand externals)
 ```
 
@@ -66,8 +66,8 @@ A simplified view of the folder structure.
 - [`PRD.md`](PRD.md): frozen v1 scope and acceptance criteria.
 - `ARCHITECTURE.md`: this overview, kept in sync with the two above.
 - `.opencode/plugins/` + `agents/`: auto-discovered harness plugins and agents.
-- `frontend/`: optional UI/SEO package; `cruzness.frontend` registers its MCPs
-  only when `frontend` is true, and `frontend/scripts/sync-frontend.mjs`
+- `extensions/frontend/`: optional UI/SEO package; `cruzness.frontend` registers its MCPs
+  only when `frontend` is true, and `extensions/frontend/scripts/sync-frontend.mjs`
   materializes or removes its agents and skills. OpenCode registers file-based
   agents and skills after every plugin setup, so a plugin cannot see, add, or
   remove them in V2.
@@ -80,7 +80,7 @@ CruzNess has no standalone runtime. Execution behaviour belongs to opencode; its
 
 1. Developer copies the baseline into a target project, installs npm dependencies, and copies `cruzness.yml.example` to `cruzness.yml`.
 2. OpenCode loads its project config and CruzNess plugin; the plugin registers its MCP servers and reads the local YAML.
-3. `frontend/scripts/sync-frontend.mjs` copies the frontend agents and vendored
+3. `extensions/frontend/scripts/sync-frontend.mjs` copies the frontend agents and vendored
    skills into `.opencode/` when `frontend` is true, or removes them when it is
    false. The `cruzness.frontend` plugin registers the frontend MCPs only when
    `frontend` is true; otherwise the package costs nothing.
