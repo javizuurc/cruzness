@@ -5,9 +5,9 @@
  * OpenCode registers file-based agents and skills after every plugin setup, and
  * `ctx.agent.transform` can neither add nor see them. So `cruzness.yml` cannot
  * add or hide them from a plugin; this script owns that:
- *   - frontend: true  -> copies the agents (with per-role MCP denials in their
+ *   - frontend.enabled: true  -> copies the agents (with per-role MCP denials in their
  *                        frontmatter) and the vendored skills into `.opencode/`.
- *   - frontend: false -> removes what it wrote.
+ *   - frontend.enabled: false -> removes unchanged files it recorded.
  *
  * Sources live in `extensions/frontend/agents/` and `extensions/frontend/skills/`. Re-run it after
  * editing `cruzness.yml`; the plugin only registers MCP servers at runtime.
@@ -17,11 +17,13 @@
  *   node extensions/frontend/scripts/sync-frontend.mjs --dry-run    # print only
  *   node extensions/frontend/scripts/sync-frontend.mjs --project .  # other project root
  */
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { constants } from "node:fs";
+import { access, lstat, mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse, stringify } from "yaml";
-import { frontendAgentPermissions, frontendSkillIds, readCruznessConfig } from "../../../src/cruzness-config.mjs";
+import { frontendAgentPermissions, readCruznessConfig } from "../../../src/cruzness-config.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const source = path.join(root, "extensions", "frontend");
@@ -43,13 +45,37 @@ function withPermissions(markdown, permissions) {
   return `---\n${stringify(data)}---\n\n${body}`;
 }
 
-async function writeIfChanged(target, content, { dryRun, directory, log }) {
-  const current = await readFile(target, "utf8").catch(() => undefined);
-  const action = current === content ? "unchanged" : current === undefined ? "created" : "updated";
-  log(`${dryRun ? "[dry-run] " : ""}${action}: ${path.relative(directory, target)}`);
-  if (dryRun || action === "unchanged") return;
-  await mkdir(path.dirname(target), { recursive: true });
-  await writeFile(target, content);
+function digest(content) {
+  return createHash("sha256").update(content).digest("hex");
+}
+
+async function replaceFile(target, content) {
+  const temporary = `${target}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temporary, content, { flag: "wx" });
+    await rename(temporary, target);
+  } finally {
+    await unlink(temporary).catch((error) => {
+      if (error.code !== "ENOENT") throw error;
+    });
+  }
+}
+
+async function readLocalFile(directory, relative) {
+  const parts = relative.split("/");
+  let target = directory;
+  try {
+    for (const [index, part] of parts.entries()) {
+      target = path.join(target, part);
+      const stat = await lstat(target);
+      const safe = index === parts.length - 1 ? stat.isFile() && stat.nlink === 1 : stat.isDirectory();
+      if (!safe) throw new Error(`Frontend path conflict: ${relative}`);
+    }
+    return await readFile(target);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    return undefined;
+  }
 }
 
 export async function syncFrontend({
@@ -60,38 +86,91 @@ export async function syncFrontend({
   log = console.log,
 } = {}) {
   const skills = await vendoredSkills();
-  const targets = [
-    path.join(directory, ".opencode", "agents", "frontend"),
-    ...frontendSkillIds.map((id) => path.join(directory, ".opencode", "skills", id)),
-  ];
-
-  if (!enabled) {
-    for (const target of targets) {
-      log(`${dryRun ? "[dry-run] " : ""}removed: ${path.relative(directory, target)}`);
-      if (!dryRun) await rm(target, { recursive: true, force: true });
-    }
-    return { enabled: false, files: 0 };
+  const manifest = ".opencode/.cruzness-frontend.json";
+  const schema = "cruzness.frontend-ownership/v1";
+  const previous = await readLocalFile(directory, manifest);
+  const record = previous === undefined ? { schema, files: {} } : JSON.parse(previous);
+  const owned = record?.files;
+  if (
+    record?.schema !== schema || !owned || typeof owned !== "object" || Array.isArray(owned) ||
+    Object.values(owned).some((hashes) =>
+      !Array.isArray(hashes) || hashes.length < 1 || hashes.length > 2 ||
+      hashes.some((hash) => typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash))
+    )
+  ) {
+    throw new Error(`Invalid frontend manifest: ${manifest}`);
   }
-
   const permissions = frontendAgentPermissions(tools);
-  let files = 0;
+  const outputs = new Map();
   for (const role of agentRoles) {
-    const target = path.join(directory, ".opencode", "agents", "frontend", `${role}.md`);
-    const markdown = await readFile(path.join(source, "agents", `${role}.md`), "utf8");
-    await writeIfChanged(target, withPermissions(markdown, permissions[role] ?? []), {
-      dryRun,
-      directory,
-      log,
-    });
-    files += 1;
+    outputs.set(
+      `.opencode/agents/frontend/${role}.md`,
+      enabled
+        ? withPermissions(
+          await readFile(path.join(source, "agents", `${role}.md`), "utf8"),
+          permissions[role] ?? [],
+        )
+        : undefined,
+    );
   }
   for (const id of skills) {
-    const target = path.join(directory, ".opencode", "skills", id, "SKILL.md");
-    const markdown = await readFile(path.join(source, "skills", id, "SKILL.md"), "utf8");
-    await writeIfChanged(target, markdown, { dryRun, directory, log });
-    files += 1;
+    outputs.set(
+      `.opencode/skills/${id}/SKILL.md`,
+      enabled ? await readFile(path.join(source, "skills", id, "SKILL.md"), "utf8") : undefined,
+    );
   }
-  return { enabled: true, files };
+
+  const next = {};
+  const pending = {};
+  const actions = [];
+  for (const [relative, content] of outputs) {
+    if (!enabled && !Object.hasOwn(owned, relative)) continue;
+    const current = await readLocalFile(directory, relative);
+    const hash = current === undefined ? undefined : digest(current);
+    const managed = hash !== undefined && owned[relative]?.includes(hash);
+    const target = path.join(directory, relative);
+    if (!enabled) {
+      if (managed) actions.push(["removed", target, () => unlink(target)]);
+      else if (current !== undefined) actions.push(["preserved", target]);
+      continue;
+    }
+    if (current !== undefined && !managed) throw new Error(`Frontend file conflict: ${relative}`);
+    const desired = digest(content);
+    next[relative] = [desired];
+    pending[relative] = managed && hash !== desired ? [hash, desired] : [desired];
+    if (hash === desired) actions.push(["unchanged", target]);
+    else {
+      if (managed && !dryRun) await access(target, constants.W_OK);
+      actions.push([managed ? "updated" : "created", target, async () => {
+        await mkdir(path.dirname(target), { recursive: true });
+        if (managed) await replaceFile(target, content);
+        else await writeFile(target, content, { flag: "wx" });
+      }]);
+    }
+  }
+
+  const manifestPath = path.join(directory, manifest);
+  const serialize = (files) => `${JSON.stringify({ schema, files }, null, 2)}\n`;
+  const journal = serialize(pending);
+  if (!dryRun && enabled && journal !== previous?.toString()) {
+    // Keep both hashes until the update finishes so a retry can recognise either version.
+    await mkdir(path.dirname(manifestPath), { recursive: true });
+    if (previous === undefined) await writeFile(manifestPath, journal, { flag: "wx" });
+    else await replaceFile(manifestPath, journal);
+  }
+  for (const [action, target, apply] of actions) {
+    log(`${dryRun ? "[dry-run] " : ""}${action}: ${path.relative(directory, target)}`);
+    if (!dryRun && apply) await apply();
+  }
+  if (!dryRun) {
+    const content = serialize(next);
+    if (enabled && journal !== content) {
+      await replaceFile(manifestPath, content);
+    } else if (!enabled && previous !== undefined) {
+      await unlink(manifestPath);
+    }
+  }
+  return { enabled: Boolean(enabled), files: enabled ? outputs.size : 0 };
 }
 
 async function main() {
@@ -109,7 +188,7 @@ async function main() {
   console.log(
     result.enabled
       ? `${prefix}frontend enabled: ${result.files} files under ${path.relative(root, directory) || "."}`
-      : `${prefix}frontend disabled: agents and frontend skills removed`,
+      : `${prefix}frontend disabled: only unchanged managed files are removed`,
   );
 }
 

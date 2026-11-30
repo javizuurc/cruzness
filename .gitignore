@@ -6,6 +6,7 @@ node_modules/
 /.env.local
 # frontend package materialized by extensions/frontend/scripts/sync-frontend.mjs
 /.opencode/agents/frontend/
+/.opencode/.cruzness-frontend.json
 /.opencode/skills/
 # frontend external skills: installed from origin repos into .agents/skills
 # and copied into .opencode/skills by extensions/frontend/scripts/sync-skills.mjs
