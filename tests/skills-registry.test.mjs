@@ -47,3 +47,10 @@ test("replaces only the generated block", () => {
   assert.equal(withTable(document, "new"), `intro\n${START}\n\nnew\n\n${END}\noutro\n`);
   assert.throws(() => withTable("no markers", "new"), /missing/);
 });
+test("keeps the document line endings when it regenerates", () => {
+  const document = `intro\r\n${START}\r\nold\r\n${END}\r\noutro\r\n`;
+  assert.equal(
+    withTable(document, "a\nb"),
+    `intro\r\n${START}\r\n\r\na\r\nb\r\n\r\n${END}\r\noutro\r\n`,
+  );
+});

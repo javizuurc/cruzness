@@ -48,19 +48,21 @@ A simplified view of the folder structure.
 
 ```text
 ./
-  ARCHITECTURE.md   # this overview
-  PRD.md            # scope and acceptance criteria
-  README.md         # clone + copy usage (FR-001)
-  package.json      # harness runtime dependencies
-  .opencode/plugins/ # auto-discovered plugins and adapters (FR-002)
+  ARCHITECTURE.md      # this overview
+  PRD.md               # scope and acceptance criteria
+  README.md            # clone + copy usage (FR-001)
+  package.json         # harness runtime dependencies
+  .opencode/plugins/   # auto-discovered plugins and adapters (FR-002)
   cruzness.yml.example # tracked project preference template
-  skills/           # base skills, registered by the cruzness plugin through the SDK
-  src/              # config reader and shared skill-file helpers
-  tests/            # npm test; test:unit, test:integration and test:smoke per layer
-  extensions/frontend/         # optional frontend package (UI + SEO + analytics), independent of core
-  extensions/frontend/agents/  # ui + seo + analytics specialists, disjoint MCP allowlists
-  extensions/frontend/skills/  # REGISTRY.md, skills-lock.json, external sync, vendored wrappers
-  .agents/skills/   # external frontend skills installed by sync-skills
+  skills/              # base skills, registered by the cruzness plugin through the SDK
+  src/                 # config reader and shared skill-file helpers
+  tests/               # npm test; test:unit, test:integration and test:smoke per layer
+  extensions/frontend/ # optional frontend package (UI + SEO + analytics), independent of core
+    agents/            # ui + seo + analytics specialists, disjoint MCP allowlists
+    skills/            # REGISTRY.md and vendored skill wrappers
+    scripts/           # external skill sync and registry generation
+    skills-lock.json   # pinned external skill sources
+  .agents/skills/      # external frontend skills installed by sync-skills
 ```
 
 - [`README.md`](README.md): how to clone and copy the baseline ([FR-001](PRD.md#21-functional-requirements)).
@@ -94,6 +96,7 @@ Key areas to consider as the product grows.
 - Add preferences only when the OpenCode plugin consumes and tests them.
 - Watch total MCPs/tools per agent to avoid context bloat and atrophy (no fixed budget yet, to be measured).
 - Extend `cruzness.yml` with project-specific modules and integrations as they are implemented.
+- Later, a model and agent router could assign tasks by capability and cost; see the [roadmap](README.md#roadmap).
 - Compare task success, token usage, steps, and execution time under matched conditions. Keep setup time separate.
 - Pin the supported opencode version; re-verify on upgrade.
 - Repeat reference measurements 3x and compare averages (model output varies).

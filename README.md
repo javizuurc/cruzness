@@ -123,9 +123,25 @@ frontend:
 See the [frontend guide](extensions/frontend/README.md) for Storybook prerequisites, role
 permissions, and how to provide credentials without committing them.
 
-## Vision
+## Roadmap
 
-Additional project-specific modules and integrations remain future work. Owner: [ARCHITECTURE 05](ARCHITECTURE.md#05-scalability--future-considerations).
+Future work only; nothing here is committed or scheduled. Each package follows the optional [frontend package](#frontend-package-optional) model: off by default, enabled per project in `cruzness.yml`, and registering only its own agents, skills, and MCPs.
+
+### Agent packages
+
+| Package | Agents                         | Covers                                                                                                                                                                 |
+| ------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Review  | security, testing, code-review | Quality gates: threat modeling and auth review, leaked secrets and dependency vulnerabilities; coverage gaps, flaky-test triage, and missing tests; diff and PR review |
+| Deploy  | ci, containers, release        | CI pipelines, container images, release and rollback steps                                                                                                             |
+| Docs    | api-docs, changelog, guides    | API reference, changelogs, user and contributor guides                                                                                                                 |
+
+The Review package registers its tooling once (secret and dependency scanners, coverage and test-runner wrappers) and its agents share it, so a project enables one package instead of repeating the same tools per domain. Deploy may ship as `operations`/`devops` instead, merging release and infrastructure agents; infrastructure hardening that is not a review belongs there, not in Review. Boundaries between packages stay open until each one is specified.
+
+### Far future
+
+Model and agent router: route each task to the model and agent best suited to it by capability and cost, configured in `cruzness.yml`, instead of a fixed model assignment.
+
+Scalability and technical constraints stay with [ARCHITECTURE 05](ARCHITECTURE.md#05-scalability--future-considerations).
 
 ## Contributing
 
