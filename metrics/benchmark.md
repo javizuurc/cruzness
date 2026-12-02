@@ -78,10 +78,12 @@ Six sessions, three pairs, model `opencode-go/muse-spark-1.3-contributor`, run o
 
 | Setup    | Runs | Success | Mean tokens | Mean steps | Mean seconds |
 | -------- | ---: | ------: | ----------: | ---------: | -----------: |
-| Vanilla  |    3 |     3/3 |      52,413 |       29.0 |         35.3 |
-| CruzNess |    3 |     2/3 |      36,401 |       35.3 |         32.0 |
+| Vanilla  |    3 |     3/3 |      35,692 |       26.7 |         26.8 |
+| CruzNess |    3 |     3/3 |      36,665 |       33.3 |         40.9 |
 
-CruzNess used 30.6% fewer tokens and 9.3% less time but 6.3 more steps, and one CruzNess answer claimed the importer was still legacy-only after the answer's own text described the dual-format fallback, so it failed the pipeline rubric. Success is a guardrail: **do not claim a saving from this pilot**. It is one task, three pairs and one failed rubric, not the 18-session suite.
+CruzNess used 2.7% more tokens, 6.7 more steps and 14.1 more seconds on this task, with the same pass rate. This snapshot therefore shows **no saving** on the pipeline explanation: the earlier six-session trial is not confirmed. That is one task and three pairs, not the 18-session suite; it says nothing about implementation tasks.
+
+The first pass of this pilot scored one CruzNess answer as a failure because the rubric still said the importer was legacy-only. The code already accepted both export shapes, so the rubric was stale, not the run. After aligning the rubric with the frozen tree, all six attempts passed. Suffix: the run bytes vary with how many files an answer cites, so the token delta is dominated by reading, not by answer length.
 
 ### Earlier unverified trial
 
