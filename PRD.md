@@ -11,7 +11,7 @@
 
 ### 1.1 Problem Statement
 
-Setting up OpenCode independently in each repository repeats configuration work and makes agents, plugins, and tools harder to keep consistent. CruzNess provides a reusable starting point while keeping project-specific preferences local.
+Setting up OpenCode independently in each repository repeats configuration work and makes agents, plugins, and tools harder to keep consistent. CruzNess centralizes that setup in one reusable OpenCode configuration while keeping project-specific preferences local.
 
 ### 1.2 Solution Summary
 

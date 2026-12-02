@@ -1,6 +1,6 @@
 # CruzNess
 
-CruzNess is a reusable baseline for **OpenCode**. Copy it into a project to start with a common set of agents, plugins, and tools, then enable optional integrations as needed.
+CruzNess centralizes one **OpenCode** configuration across projects: copy it into a project to start with a common set of agents, plugins, and tools, then enable optional integrations as needed.
 
 > Status: early stage. The baseline includes OpenCode config, base agents, and project preferences in `cruzness.yml`. Scope: [PRD](PRD.md).
 

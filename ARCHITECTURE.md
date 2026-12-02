@@ -19,7 +19,7 @@ flowchart TD
   CruznessPlugin --> MCP["CruzNess MCP servers"]
   CruznessPlugin --> Cruzness["cruzness.yml (project preferences)"]
   Runtime --> Agents["base agents (invokable specialists)"]
-  Config --> Task["Task execution (fewer steps, fewer tokens)"]
+  Config --> Task["Task execution under one shared OpenCode configuration"]
   Agents --> Task
   Cruzness --> CruznessPlugin
   CruznessPlugin --> Notification["System notification"]
