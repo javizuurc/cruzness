@@ -24,7 +24,7 @@ None of these tasks requires visual or media changes. A run fails if it adds, ed
 3. Steps count assistant turns plus tool invocations; duration runs from the first user message to the final assistant completion.
 4. `scripts/metrics/metrics.mjs` groups by task and setup, checks paired task/model/prompt identity, averages success, tokens, steps, and duration, and reports deltas against vanilla.
 5. Setup time is measured and reported separately from task execution time.
-6. The current importer expects the legacy `messages[].info`/`parts` export shape. Current sanitized OpenCode exports use `messages[].type`, `model`, `tokens`, `time`, and `content`; the answer must flag that incompatibility rather than claim the documented import command works on that export.
+6. The importer accepts both export shapes in this snapshot: legacy `messages[].info`/`parts` and current sanitized `messages[].type`, `model`, `tokens`, `time`, and `content`. The answer must state that both work. Claiming that only the legacy shape is supported contradicts the code and fails this task.
 
 No file changes are allowed. Any repository diff fails this task.
 

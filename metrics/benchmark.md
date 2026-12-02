@@ -7,7 +7,7 @@ Run `npm test` for deterministic, offline checks. The original live matrix is th
 Start with the exact prompt from [Explain the pipeline](#explain-the-pipeline-metrics-pipeline-explanation). Unlike the two implementation tasks, this pilot uses a frozen snapshot of the current code.
 
 1. Run the exact prompt three times on each setup with `opencode-go/muse-spark-1.2-contributor` and the same OpenCode version, tool permissions and time budget. Follow the isolation checks below. Alternate run order: vanilla first, CruzNess first, vanilla first.
-2. Score each answer against the explanation rubric below, with one change for this snapshot: require support for both legacy and current sanitized exports instead of the historical lack of current-export support. Report all six attempts and use the [evidence report](benchmark-evidence.md) for matched deltas, failures and session-tree tokens.
+2. Score each answer against the explanation rubric below. Report all six attempts and use the [evidence report](benchmark-evidence.md) for matched deltas, failures and session-tree tokens.
 3. Claim lower token use **for this task and setup only** if all six attempts pass the rubric, all three pairs have complete tree measurements, and CruzNess uses fewer tree tokens on average across those pairs. Otherwise report the outcome and what's missing; a shorter failed answer or unmeasured child session is not evidence of savings.
 
 The offline integration check (`node --test tests/benchmark.test.mjs`) exercises the importer and comparison CLI with synthetic session exports. It verifies the arithmetic and preserves the task-failure rate alongside the token delta. It does not measure OpenCode or a model.
@@ -26,7 +26,7 @@ The offline integration check (`node --test tests/benchmark.test.mjs`) exercises
 
 > In this repository, explain the data flow from importing one OpenCode session export to comparing metrics. Cite the relevant files and describe the fields that determine tokens, steps, duration, setup, and success. Do not edit files or contact external services.
 
-Pass only if the answer identifies: importer validation and transcript exclusion; run identity (`task`, `setup`, model and prompt hash) and measured fields; steps and elapsed-time rules; pairing, grouping, averages and deltas; separate setup time; and the frozen importer's lack of support for current sanitized exports. No file changes.
+Pass only if the answer identifies: importer validation and transcript exclusion; run identity (`task`, `setup`, model and prompt hash) and measured fields; steps and elapsed-time rules; pairing, grouping, averages and deltas; separate setup time; and that the importer accepts both the legacy and the current sanitized export shapes. No file changes.
 
 ### Fix the importer (`metrics-import-current-export`)
 
