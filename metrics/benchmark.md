@@ -72,6 +72,19 @@ Sample output on the current tree: 6 base skills (19.9 KB), 3 frontend agents (4
 
 ## Observed evidence so far
 
+### Measured pilot on this tree (`2026-12-02`)
+
+Six sessions, three pairs, model `opencode-go/muse-spark-1.3-contributor`, run order vanilla, CruzNess, CruzNess, vanilla, vanilla, CruzNess. Each session ran in a fresh copy outside the repository with its own `HOME`, `XDG_*` directories and OpenCode data directory, using `--standalone`; no session shared a project with another. Vanilla dropped `.opencode/`, `skills/` and `cruzness.yml`; CruzNess kept the tree at the frozen commit with `frontend.enabled: false`. The three vanilla sessions share one project ID and the three CruzNess sessions another, and one unsanitized export confirmed the vanilla directory.
+
+| Setup    | Runs | Success | Mean tokens | Mean steps | Mean seconds |
+| -------- | ---: | ------: | ----------: | ---------: | -----------: |
+| Vanilla  |    3 |     3/3 |      52,413 |       29.0 |         35.3 |
+| CruzNess |    3 |     2/3 |      36,401 |       35.3 |         32.0 |
+
+CruzNess used 30.6% fewer tokens and 9.3% less time but 6.3 more steps, and one CruzNess answer claimed the importer was still legacy-only after the answer's own text described the dual-format fallback, so it failed the pipeline rubric. Success is a guardrail: **do not claim a saving from this pilot**. It is one task, three pairs and one failed rubric, not the 18-session suite.
+
+### Earlier unverified trial
+
 An earlier preliminary pipeline-explanation trial in this project's development session reported the following. The table is transcribed from that session's six-run summary; the source exports are not included, so this is historical context, not independently reproducible evidence. It is **not** part of the isolated 18-session suite. Child sessions were not measured in that trial.
 
 | Setup    | Runs | Mean tokens | Mean steps | Mean seconds | Success |
