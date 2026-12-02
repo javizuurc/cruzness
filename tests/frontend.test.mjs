@@ -295,9 +295,8 @@ describe("CruzNess frontend package", () => {
   });
 
   it("copies a staged skill into .agents/skills and removes the old .opencode copy", async () => {
-    const { copySkill, dedupeSkills } = await import(
-      "../extensions/frontend/scripts/sync-skills.mjs"
-    );
+    const { copySkill, dedupeSkills } =
+      await import("../extensions/frontend/scripts/sync-skills.mjs");
     const parent = path.join(os.tmpdir(), "opencode");
     await mkdir(parent, { recursive: true });
     const directory = await mkdtemp(path.join(parent, "cruzness-skills-"));

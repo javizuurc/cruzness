@@ -61,11 +61,11 @@ y las skills vendored en `extensions/frontend/skills/`.
 Tres especialistas con MCPs disjuntos; cada uno solo ve los suyos. Hay tres
 y no más: un cuarto quedaría solapando a UI.
 
-| Agente | Fichero | MCPs | Skills |
-| ------ | ------- | ---- | ------ |
-| UI | `extensions/frontend/agents/ui.md` | `browse`, `imagetooling` y `storybook`, más los MCPs que declares bajo `ui` | `frontend-design`, `design-taste-frontend`, `impeccable`, `make-interfaces-feel-better`, `transitions-dev`, `transitions-polish`, GSAP x8 |
-| SEO | `extensions/frontend/agents/seo.md` | herramientas del rol `seo` que definas en `frontend.tools` | (sin skills propias en origen; MCP + web guidance) |
-| Analytics | `extensions/frontend/agents/analytics.md` | herramientas del rol `analytics` que definas en `frontend.tools` | (sin skills propias en origen; MCPs + web guidance) |
+| Agente    | Fichero                                   | MCPs                                                                        | Skills                                                                                                                                    |
+| --------- | ----------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| UI        | `extensions/frontend/agents/ui.md`        | `browse`, `imagetooling` y `storybook`, más los MCPs que declares bajo `ui` | `frontend-design`, `design-taste-frontend`, `impeccable`, `make-interfaces-feel-better`, `transitions-dev`, `transitions-polish`, GSAP x8 |
+| SEO       | `extensions/frontend/agents/seo.md`       | herramientas del rol `seo` que definas en `frontend.tools`                  | (sin skills propias en origen; MCP + web guidance)                                                                                        |
+| Analytics | `extensions/frontend/agents/analytics.md` | herramientas del rol `analytics` que definas en `frontend.tools`            | (sin skills propias en origen; MCPs + web guidance)                                                                                       |
 
 `modern-web-guidance` es la única skill compartida por los tres (estándares
 web y CWV: obligatoria primero en cualquier tarea HTML/CSS o JS de
@@ -75,12 +75,12 @@ cliente).
 
 Los MCPs integrados se cargan sin declararlos en `frontend.tools`.
 
-| Servidor | Rol | Notas |
-| -------- | --- | ----- |
-| `browse` | UI (browser verification) | siempre puesto con el frontend, vía `npx -y @opencode/browse mcp` (no se configura en el yml) |
-| `imagetooling` | image-transform | siempre puesto con el frontend, monta el proyecto abierto en `/workspace` (no se configura en el yml) |
-| `storybook` | UI (componentes y documentación) | CruzNess arranca `storybook-mcp` como proceso local; Storybook debe estar sirviendo su índice en `http://localhost:6006/index.json`. El MCP puede descargar Chromium la primera vez. |
-| `open-pencil` | UI (diseño visual) | CruzNess arranca `@open-pencil/mcp` con `npx`; requiere tener OpenPencil abierto con un documento cargado. |
+| Servidor       | Rol                              | Notas                                                                                                                                                                                |
+| -------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `browse`       | UI (browser verification)        | siempre puesto con el frontend, vía `npx -y @opencode/browse mcp` (no se configura en el yml)                                                                                        |
+| `imagetooling` | image-transform                  | siempre puesto con el frontend, monta el proyecto abierto en `/workspace` (no se configura en el yml)                                                                                |
+| `storybook`    | UI (componentes y documentación) | CruzNess arranca `storybook-mcp` como proceso local; Storybook debe estar sirviendo su índice en `http://localhost:6006/index.json`. El MCP puede descargar Chromium la primera vez. |
+| `open-pencil`  | UI (diseño visual)               | CruzNess arranca `@open-pencil/mcp` con `npx`; requiere tener OpenPencil abierto con un documento cargado.                                                                           |
 
 Excluidos del proyecto origen a propósito: `sonarqube` (calidad genérica),
 `docker` y `osp-marketing-tools` (infra genérica / deshabilitados), `brag`

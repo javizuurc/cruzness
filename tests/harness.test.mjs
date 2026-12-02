@@ -72,9 +72,16 @@ describe("environment configuration", () => {
     assert.doesNotMatch(notificationsServer, /@opencode\/plugin\/tui/);
     // A flat file under .opencode/plugins loads as the server part, where the TUI context is absent.
     for (const file of ["context-mode.js", "cruzness.js", "cruzness-frontend.js", "ponytail.js"]) {
-      const source = await readFile(new URL(`../.opencode/plugins/${file}`, import.meta.url), "utf8");
+      const source = await readFile(
+        new URL(`../.opencode/plugins/${file}`, import.meta.url),
+        "utf8",
+      );
       assert.doesNotMatch(source, /@opencode\/plugin\/tui/, `${file} must not load the TUI SDK`);
-      assert.doesNotMatch(source, /context\.(?:data|attention)\./, `${file} must not use TUI context`);
+      assert.doesNotMatch(
+        source,
+        /context\.(?:data|attention)\./,
+        `${file} must not use TUI context`,
+      );
     }
     const cruznessFrontend = await readFile(
       new URL("../.opencode/plugins/cruzness-frontend.js", import.meta.url),
