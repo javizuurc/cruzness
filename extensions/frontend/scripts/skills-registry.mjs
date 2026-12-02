@@ -29,12 +29,15 @@ export function renderTable(skills) {
       return [`\`${name}\``, `[${source}](https://github.com/${source})`, commit, hash];
     });
   const widths = header.map((cell, index) =>
-    Math.max(cell.length, ...rows.map((row) => row[index].length)),
+    Math.max(3, cell.length, ...rows.map((row) => row[index].length)),
   );
   const line = (cells) =>
     `| ${cells.map((cell, index) => cell.padEnd(widths[index])).join(" | ")} |`;
-  const separator = `| ${widths.map((width) => "-".repeat(width)).join(" | ")} |`;
-  return [line(header), separator, ...rows.map(line)].join("\n");
+  return [
+    line(header),
+    `| ${widths.map((width) => "-".repeat(width)).join(" | ")} |`,
+    ...rows.map(line),
+  ].join("\n");
 }
 
 /** Replace the generated block of a document, leaving the prose untouched. */
