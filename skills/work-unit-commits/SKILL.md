@@ -21,15 +21,15 @@ Use it for:
 
 ## Critical Rules
 
-| Rule | Requirement |
-|------|-------------|
-| Commit by work unit | A commit represents a deliverable behavior, fix, migration, or docs unit. |
-| Do not commit by file type | Avoid `models`, then `services`, then `tests` if none works alone. |
-| Keep tests with code | Tests belong in the same commit as the behavior they verify. |
-| Keep docs with the user-visible change | Docs belong with the feature or workflow they explain. |
-| Tell a story | A reviewer should understand why each commit exists from its diff and message. |
-| Future PR-ready | Each commit should be a candidate chained PR when the change grows. |
-| Budget is not code-golf | Never shrink a diff by deleting comments, blank lines, docs, or tests, or by compressing code, to fit the review budget (about 400 authored changed lines). Slice by work unit or report the overage. |
+| Rule                                   | Requirement                                                                                                                                                                                           |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Commit by work unit                    | A commit represents a deliverable behavior, fix, migration, or docs unit.                                                                                                                             |
+| Do not commit by file type             | Avoid `models`, then `services`, then `tests` if none works alone.                                                                                                                                    |
+| Keep tests with code                   | Tests belong in the same commit as the behavior they verify.                                                                                                                                          |
+| Keep docs with the user-visible change | Docs belong with the feature or workflow they explain.                                                                                                                                                |
+| Tell a story                           | A reviewer should understand why each commit exists from its diff and message.                                                                                                                        |
+| Future PR-ready                        | Each commit should be a candidate chained PR when the change grows.                                                                                                                                   |
+| Budget is not code-golf                | Never shrink a diff by deleting comments, blank lines, docs, or tests, or by compressing code, to fit the review budget (about 400 authored changed lines). Slice by work unit or report the overage. |
 
 ## Work Unit Checklist
 
@@ -46,12 +46,12 @@ Before committing, confirm:
 
 ## Split Examples
 
-| Weak split | Better work-unit split |
-|------------|------------------------|
-| `add models` | `feat(auth): add token validation domain model and tests` |
-| `add services` | `feat(auth): wire token validation into login flow` |
-| `add tests` | Tests included with each behavior commit |
-| `update docs` | Docs included with the user-facing change they explain |
+| Weak split     | Better work-unit split                                    |
+| -------------- | --------------------------------------------------------- |
+| `add models`   | `feat(auth): add token validation domain model and tests` |
+| `add services` | `feat(auth): wire token validation into login flow`       |
+| `add tests`    | Tests included with each behavior commit                  |
+| `update docs`  | Docs included with the user-facing change they explain    |
 
 ## PR Relationship
 

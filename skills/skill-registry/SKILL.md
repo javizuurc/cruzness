@@ -22,12 +22,12 @@ Use this skill after installing, removing, creating, moving, or renaming skills,
 
 ## Decision Gates
 
-| Situation | Action |
-| --- | --- |
-| Same skill exists globally and in project | Keep the project-level skill |
-| Same skill exists in multiple global locations | Keep the first source in scan order |
-| No skills found | Let refresh produce an empty disk index |
-| Agent will delegate work | Select matching rows from the current effective view and pass exact `SKILL.md` paths |
+| Situation                                      | Action                                                                               |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Same skill exists globally and in project      | Keep the project-level skill                                                         |
+| Same skill exists in multiple global locations | Keep the first source in scan order                                                  |
+| No skills found                                | Let refresh produce an empty disk index                                              |
+| Agent will delegate work                       | Select matching rows from the current effective view and pass exact `SKILL.md` paths |
 
 ## Execution Steps
 
@@ -39,6 +39,7 @@ Use this skill after installing, removing, creating, moving, or renaming skills,
 ## Output Contract
 
 Return:
+
 - Project name and `.atl/skill-registry.md` path.
 - Number of indexed skills.
 - Whether the index changed or was already current.

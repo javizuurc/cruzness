@@ -2,12 +2,25 @@
 
 Run `npm test` for deterministic, offline checks. The original live matrix is three tasks × three repetitions × two setups = **18 sessions**. The [follow-up suite](benchmark-follow-up.md) adds four different task types without changing that matrix, and the [reliability suite](benchmark-reliability.md) adds three configuration and CLI error-reporting tasks. Do not publish fixture values or an incomplete run as live results.
 
+## Required baseline per task
+
+A task only measures success when the frozen copy still has the defect it asks the agent to fix. Running a fix task against a tree where the fix already shipped scores a correct answer as a failure. Pin the copy and check its precondition before the first run.
+
+| Suite       | Tasks      | Required frozen state                                                                                                                                                                                  |
+| ----------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Original    | 1          | Current tree: the importer accepts both export shapes. Score the answer against that fact, not against an older key.                                                                                   |
+| Original    | 2, 3       | Metrics baseline **before** dual-format import and `--setups`: import of a `messages[].type` export fails with `OpenCode export has no assistant messages`, and the comparator has no `--setups` flag. |
+| Follow-up   | 4, 5, 6, 7 | Baseline with dual-format import and `--setups`, but without the timer regression tests, the troubleshooting section and the `--task` filter.                                                          |
+| Reliability | 8, 9, 10   | Current tree: `readCruznessConfig` accepts unknown keys, a frontend definition accepts `header`, and the importer reports a bad option set without naming the option.                                  |
+
+The six-session pilot below uses Task 1 only, so it runs against the current tree; everything else needs the older snapshot named above.
+
 ## Six-session pilot
 
 Start with the exact prompt from [Explain the pipeline](#explain-the-pipeline-metrics-pipeline-explanation). Unlike the two implementation tasks, this pilot uses a frozen snapshot of the current code.
 
 1. Run the exact prompt three times on each setup with `opencode-go/muse-spark-1.2-contributor` and the same OpenCode version, tool permissions and time budget. Follow the isolation checks below. Alternate run order: vanilla first, CruzNess first, vanilla first.
-2. Score each answer against the explanation rubric below, with one change for this snapshot: require support for both legacy and current sanitized exports instead of the historical lack of current-export support. Report all six attempts and use the [evidence report](benchmark-evidence.md) for matched deltas, failures and session-tree tokens.
+2. Score each answer against the explanation rubric below. Report all six attempts and use the [evidence report](benchmark-evidence.md) for matched deltas, failures and session-tree tokens.
 3. Claim lower token use **for this task and setup only** if all six attempts pass the rubric, all three pairs have complete tree measurements, and CruzNess uses fewer tree tokens on average across those pairs. Otherwise report the outcome and what's missing; a shorter failed answer or unmeasured child session is not evidence of savings.
 
 The offline integration check (`node --test tests/benchmark.test.mjs`) exercises the importer and comparison CLI with synthetic session exports. It verifies the arithmetic and preserves the task-failure rate alongside the token delta. It does not measure OpenCode or a model.
@@ -26,7 +39,7 @@ The offline integration check (`node --test tests/benchmark.test.mjs`) exercises
 
 > In this repository, explain the data flow from importing one OpenCode session export to comparing metrics. Cite the relevant files and describe the fields that determine tokens, steps, duration, setup, and success. Do not edit files or contact external services.
 
-Pass only if the answer identifies: importer validation and transcript exclusion; run identity (`task`, `setup`, model and prompt hash) and measured fields; steps and elapsed-time rules; pairing, grouping, averages and deltas; separate setup time; and the frozen importer's lack of support for current sanitized exports. No file changes.
+Pass only if the answer identifies: importer validation and transcript exclusion; run identity (`task`, `setup`, model and prompt hash) and measured fields; steps and elapsed-time rules; pairing, grouping, averages and deltas; separate setup time; and that the importer accepts both the legacy and the current sanitized export shapes. No file changes.
 
 ### Fix the importer (`metrics-import-current-export`)
 
@@ -59,18 +72,33 @@ Use the [evidence report](benchmark-evidence.md) to include timeouts, per-criter
 
 `npm run benchmark:harness` reads the shipped skills, frontend agents and example configuration and reports deterministic numbers. It calls no model and no network, so it can run in CI; its output must never be compared with live token counts.
 
-| Metric          | Measurement                                                                                                        |
-| --------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Config read     | Median of 20 `readCruznessConfig` calls on `cruzness.yml.example`                                                  |
-| Base skills     | Count, content bytes and file read time for `skills/*/SKILL.md`                                                     |
-| Frontend agents | Count and content bytes for `extensions/frontend/agents/*.md`                                                      |
-| Frontend skills | Count and content bytes for the two vendored wrappers                                                              |
-| External skills | Installed directories under `.agents/skills` versus entries in the lock                                            |
-| Static content  | Sum of the skill and agent content bytes; excludes prompts, tool schemas, conversation and every model-side token  |
+| Metric          | Measurement                                                                                                       |
+| --------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Config read     | Median of 20 `readCruznessConfig` calls on `cruzness.yml.example`                                                 |
+| Base skills     | Count, content bytes and file read time for `skills/*/SKILL.md`                                                   |
+| Frontend agents | Count and content bytes for `extensions/frontend/agents/*.md`                                                     |
+| Frontend skills | Count and content bytes for the two vendored wrappers                                                             |
+| External skills | Installed directories under `.agents/skills` versus entries in the lock                                           |
+| Static content  | Sum of the skill and agent content bytes; excludes prompts, tool schemas, conversation and every model-side token |
 
 Sample output on the current tree: 6 base skills (19.9 KB), 3 frontend agents (4.3 KB), 2 vendored skills (1.9 KB), 26.1 KB of static content (~6,686 tokens at four characters per token), 13 of 13 external skills installed, and a 0.96 ms median config read. Treat it as a regression baseline, not as billed cost.
 
 ## Observed evidence so far
+
+### Measured pilot on this tree (`2026-12-02`)
+
+Six sessions, three pairs, model `opencode-go/muse-spark-1.3-contributor`, run order vanilla, CruzNess, CruzNess, vanilla, vanilla, CruzNess. Each session ran in a fresh copy outside the repository with its own `HOME`, `XDG_*` directories and OpenCode data directory, using `--standalone`; no session shared a project with another. Vanilla dropped `.opencode/`, `skills/` and `cruzness.yml`; CruzNess kept the tree at the frozen commit with `frontend.enabled: false`. The three vanilla sessions share one project ID and the three CruzNess sessions another, and one unsanitized export confirmed the vanilla directory.
+
+| Setup    | Runs | Success | Mean tokens | Mean steps | Mean seconds |
+| -------- | ---: | ------: | ----------: | ---------: | -----------: |
+| Vanilla  |    3 |     3/3 |      35,692 |       26.7 |         26.8 |
+| CruzNess |    3 |     3/3 |      36,665 |       33.3 |         40.9 |
+
+CruzNess used 2.7% more tokens, 6.7 more steps and 14.1 more seconds on this task, with the same pass rate. This snapshot therefore shows **no saving** on the pipeline explanation: the earlier six-session trial is not confirmed. That is one task and three pairs, not the 18-session suite; it says nothing about implementation tasks.
+
+The first pass of this pilot scored one CruzNess answer as a failure because the rubric still said the importer was legacy-only. The code already accepted both export shapes, so the rubric was stale, not the run. After aligning the rubric with the frozen tree, all six attempts passed. Suffix: the run bytes vary with how many files an answer cites, so the token delta is dominated by reading, not by answer length.
+
+### Earlier unverified trial
 
 An earlier preliminary pipeline-explanation trial in this project's development session reported the following. The table is transcribed from that session's six-run summary; the source exports are not included, so this is historical context, not independently reproducible evidence. It is **not** part of the isolated 18-session suite. Child sessions were not measured in that trial.
 
