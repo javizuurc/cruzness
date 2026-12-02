@@ -4,18 +4,13 @@ import { parse } from "yaml";
 import { normalizeFrontendTools } from "./frontend-config.mjs";
 
 export {
-  frontendAgentIds,
+  frontendAgentRoles,
   frontendAgentPermissions,
-  frontendSkillIds,
   normalizeFrontendTools,
   registerFrontendMcpServers,
 } from "./frontend-config.mjs";
 
 const mcpServers = {
-  "context-mode": {
-    command: ["npx", "-y", "context-mode", "server", "--agent", "opencode"],
-    type: "local",
-  },
   context7: {
     type: "remote",
     url: "https://mcp.context7.com/mcp",

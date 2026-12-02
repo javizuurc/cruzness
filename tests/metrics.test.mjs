@@ -4,11 +4,28 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 
 const script = fileURLToPath(new URL("../scripts/metrics/metrics.mjs", import.meta.url));
 const importer = fileURLToPath(new URL("../scripts/metrics/metrics-import.mjs", import.meta.url));
 const setupTimer = fileURLToPath(new URL("../scripts/metrics/setup-timer.mjs", import.meta.url));
+
+const exportedSession = (messages) => JSON.stringify({ info: { id: "ses-example" }, messages });
+const importArgs = (exportPath, outputPath, task) => [
+  importer,
+  exportPath,
+  outputPath,
+  "--prompt-hash",
+  "sha256:abc",
+  "--task",
+  task,
+  "--setup",
+  "gentleai",
+  "--success",
+  "true",
+];
+const importRun = (exportPath, outputPath, task) =>
+  spawnSync(process.execPath, importArgs(exportPath, outputPath, task), { encoding: "utf8" });
 
 describe("metrics comparison", () => {
   it("imports task metrics and setup identity from an OpenCode export without storing prompt text", async () => {
@@ -18,53 +35,34 @@ describe("metrics comparison", () => {
       const outputPath = join(dir, "runs.json");
       await writeFile(
         exportPath,
-        JSON.stringify({
-          info: { id: "ses-example" },
-          messages: [
-            {
-              info: { role: "user", time: { created: 1000 } },
-              parts: [{ type: "text", text: "Do the reference task" }],
+        exportedSession([
+          {
+            info: { role: "user", time: { created: 1000 } },
+            parts: [{ type: "text", text: "Do the reference task" }],
+          },
+          {
+            info: {
+              role: "assistant",
+              providerID: "provider-x",
+              modelID: "model-x",
+              time: { created: 1100, completed: 1800 },
+              tokens: { input: 12, output: 3 },
             },
-            {
-              info: {
-                role: "assistant",
-                providerID: "provider-x",
-                modelID: "model-x",
-                time: { created: 1100, completed: 1800 },
-                tokens: { input: 12, output: 3 },
-              },
-              parts: [{ type: "tool", tool: "read", state: { status: "completed" } }],
+            parts: [{ type: "tool", tool: "read", state: { status: "completed" } }],
+          },
+          {
+            info: {
+              role: "assistant",
+              providerID: "provider-x",
+              modelID: "model-x",
+              time: { created: 1850, completed: 2500 },
+              tokens: { input: 20, output: 4 },
             },
-            {
-              info: {
-                role: "assistant",
-                providerID: "provider-x",
-                modelID: "model-x",
-                time: { created: 1850, completed: 2500 },
-                tokens: { input: 20, output: 4 },
-              },
-              parts: [{ type: "text", text: "Done" }],
-            },
-          ],
-        }),
+            parts: [{ type: "text", text: "Done" }],
+          },
+        ]),
       );
-      const result = spawnSync(
-        process.execPath,
-        [
-          importer,
-          exportPath,
-          outputPath,
-          "--prompt-hash",
-          "sha256:abc",
-          "--task",
-          "ref-1",
-          "--setup",
-          "gentleai",
-          "--success",
-          "true",
-        ],
-        { encoding: "utf8" },
-      );
+      const result = importRun(exportPath, outputPath, "ref-1");
       assert.equal(result.status, 0, result.stderr);
       const records = JSON.parse(await readFile(outputPath, "utf8"));
       assert.deepEqual(records, [
@@ -81,6 +79,92 @@ describe("metrics comparison", () => {
         },
       ]);
       assert.equal(JSON.stringify(records).includes("Do the reference task"), false);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves every record when imports run concurrently into one file", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cruzness-metrics-concurrent-"));
+    try {
+      const exportPath = join(dir, "session.json");
+      const outputPath = join(dir, "runs.json");
+      const baseline = [{ task: "existing", setup: "vanilla" }];
+      const tasks = Array.from({ length: 10 }, (_, index) => `parallel-${index}`);
+      await writeFile(
+        exportPath,
+        exportedSession([
+          { info: { role: "user", time: { created: 1000 } } },
+          {
+            info: {
+              role: "assistant",
+              providerID: "provider-x",
+              modelID: "model-x",
+              time: { completed: 2000 },
+              tokens: { input: 1, output: 1 },
+            },
+          },
+        ]),
+      );
+      await writeFile(outputPath, JSON.stringify(baseline));
+
+      await Promise.all(
+        tasks.map(
+          (task) =>
+            new Promise((resolve, reject) => {
+              const child = spawn(process.execPath, importArgs(exportPath, outputPath, task));
+              let stderr = "";
+              child.stderr.setEncoding("utf8").on("data", (chunk) => (stderr += chunk));
+              child.once("error", reject);
+              child.once("close", (code) =>
+                code === 0 ? resolve() : reject(new Error(stderr || `exit ${code}`)),
+              );
+            }),
+        ),
+      );
+
+      const records = JSON.parse(await readFile(outputPath, "utf8"));
+      assert.deepEqual(records[0], baseline[0]);
+      assert.deepEqual(
+        records
+          .slice(1)
+          .map(({ task }) => task)
+          .sort(),
+        tasks.sort(),
+      );
+      await assert.rejects(readFile(`${outputPath}.lock`), { code: "ENOENT" });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("releases the import lock when the output cannot be read", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cruzness-metrics-lock-"));
+    try {
+      const exportPath = join(dir, "session.json");
+      const outputPath = join(dir, "runs.json");
+      await writeFile(
+        exportPath,
+        exportedSession([
+          { info: { role: "user", time: { created: 1000 } } },
+          {
+            info: {
+              role: "assistant",
+              providerID: "provider-x",
+              modelID: "model-x",
+              time: { completed: 2000 },
+              tokens: { input: 1, output: 1 },
+            },
+          },
+        ]),
+      );
+      await mkdir(outputPath);
+
+      const result = importRun(exportPath, outputPath, "ref-1");
+
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /Metrics import failed/);
+      await assert.rejects(readFile(`${outputPath}.lock`), { code: "ENOENT" });
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

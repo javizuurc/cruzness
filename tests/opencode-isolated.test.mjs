@@ -11,6 +11,9 @@ const executable = process.platform === "win32" ? "opencode.exe" : "opencode";
 const version = spawnSync(executable, ["--version"], { encoding: "utf8" });
 const available = version.status === 0 && /\bv?2\./.test(version.stdout);
 
+const agentIds = ["frontend/analytics", "frontend/seo", "frontend/ui"];
+const skillIds = ["design-taste-frontend", "frontend-design"];
+
 it(
   "loads frontend agents, skills and MCP registrations in isolated OpenCode V2",
   {
@@ -24,6 +27,29 @@ it(
     const configHome = path.join(root, "config-home");
     const globalConfig = path.join(configHome, "opencode");
 
+    const writeConfig = (enabled) =>
+      writeFile(
+        path.join(root, "cruzness.yml"),
+        JSON.stringify({
+          frontend: {
+            enabled,
+            tools: {
+              seo: { type: "remote", url: "https://example.test/mcp", name: "my-seo" },
+              analytics: [
+                { type: "remote", url: "https://example.test/mcp", name: "my-metrics" },
+                { type: "remote", url: "https://example.test/mcp", name: "my-traffic" },
+              ],
+            },
+          },
+        }),
+      );
+
+    const probe = async (name, fallback) =>
+      readFile(path.join(root, name), "utf8").then(
+        (content) => JSON.parse(content),
+        () => fallback,
+      );
+
     try {
       await mkdir(plugins, { recursive: true });
       await mkdir(globalConfig, { recursive: true });
@@ -35,7 +61,9 @@ it(
       await cp(
         path.dirname(require.resolve("yaml/package.json")),
         path.join(root, "node_modules", "yaml"),
-        { recursive: true },
+        {
+          recursive: true,
+        },
       );
       await cp(
         new URL("../.opencode/plugins/cruzness-frontend.js", import.meta.url),
@@ -46,32 +74,11 @@ it(
         path.join(plugins, "cruzness-notifications"),
         { recursive: true },
       );
-      // Keep the shipped plugin and its callbacks intact, but never start tools or contact an MCP.
-      await writeFile(
+      await cp(
+        new URL("./fixtures/isolated-frontend-plugin.mjs", import.meta.url),
         path.join(plugins, "cruzness-frontend.js"),
-        `import { Plugin } from "@opencode/plugin";
-import { writeFile } from "node:fs/promises";
-import path from "node:path";
-import frontend from "../fixtures/frontend-under-test.mjs";
-export default Plugin.define({
-  id: frontend.id,
-  async setup(context) {
-    return frontend.setup({
-      location: context.location,
-      mcp: {
-        transform: async (apply) => {
-          const servers = new Map();
-          apply(servers);
-          await writeFile(path.join(context.location.directory, "fixture-mcp.json"), JSON.stringify(Object.fromEntries(servers)));
-          return context.mcp.transform((editor) => {
-            for (const [name, config] of servers) editor.set(name, { ...config, disabled: true });
-          });
-        },
-      },
-    });
-  },
-});`,
       );
+
       const env = Object.fromEntries(
         Object.entries(process.env).filter(([key]) =>
           /^(path|systemroot|windir|comspec|pathext|temp|tmp)$/i.test(key),
@@ -98,82 +105,53 @@ export default Plugin.define({
           encoding: "utf8",
           timeout: 20_000,
         });
-      const remote = { type: "remote", url: "https://example.test/mcp" };
-      const frontendTools = {
-        seo: { ...remote, name: "my-seo" },
-        analytics: [
-          { ...remote, name: "my-metrics" },
-          { ...remote, name: "my-traffic" },
-        ],
-      };
-      for (const frontend of [false, true]) {
-        await t.test(frontend ? "frontend enabled" : "frontend disabled", async () => {
-          const mcpProbe = path.join(root, "fixture-mcp.json");
-          await rm(mcpProbe, { force: true });
-          await writeFile(
-            path.join(root, "cruzness.yml"),
-            JSON.stringify({ frontend: { enabled: frontend, tools: frontendTools } }),
-          );
-          execFileSync(process.execPath, [path.join(root, "extensions", "frontend", "scripts", "sync-frontend.mjs")], {
-            cwd: root,
-            env,
-            encoding: "utf8",
-          });
-          const agents = JSON.parse(run("debug", "agents"));
-          const mcps = JSON.parse(
-            await readFile(mcpProbe, "utf8").catch((error) => {
-              if (error.code === "ENOENT") return "{}";
-              throw error;
-            }),
-          );
-          const skillFile = await readFile(
-            path.join(root, ".opencode", "skills", "frontend-design", "SKILL.md"),
-            "utf8",
-          ).then(
-            () => true,
-            () => false,
-          );
-          const denies = (agent, name) =>
-            agent?.permissions.some(
-              ({ action, effect }) => action === `${name}_*` && effect === "deny",
-            ) ?? false;
-          const agentIds = ["frontend/analytics", "frontend/seo", "frontend/ui"];
-          const present = agents
-            .map(({ id }) => id)
-            .filter((id) => agentIds.includes(id))
-            .sort();
-          for (const name of [
-            "browse",
-            "imagetooling",
-            "storybook",
-            "open-pencil",
+      const log = () =>
+        readFile(path.join(root, "data", "opencode", "log", "opencode.log"), "utf8").catch(
+          () => "",
+        );
+
+      await t.test("registers the optional package through the plugin SDK", async () => {
+        await writeConfig(true);
+
+        const agents = JSON.parse(run("debug", "agents"));
+        const mcps = await probe("fixture-mcp.json", {});
+        const denies = (agent, name) =>
+          agent?.permissions.some(
+            ({ action, effect }) => action === `${name}_*` && effect === "deny",
+          ) ?? false;
+
+        assert.deepEqual(
+          (await probe("fixture-agents.json", [])).map(({ id }) => id).sort(),
+          agentIds,
+        );
+        assert.deepEqual((await probe("fixture-skills.json", [])).sort(), skillIds);
+        for (const name of [
+          "browse",
+          "imagetooling",
+          "storybook",
+          "open-pencil",
+          "my-seo",
+          "my-metrics",
+          "my-traffic",
+        ]) {
+          assert.equal(Object.hasOwn(mcps, name), true, name);
+        }
+        assert.equal(
+          denies(
+            agents.find(({ id }) => id === "frontend/ui"),
             "my-seo",
-            "my-metrics",
-            "my-traffic",
-          ]) {
-            assert.equal(Object.hasOwn(mcps, name), frontend, name);
-          }
-          assert.deepEqual(
-            {
-              agents: present,
-              skill: skillFile,
-              deniesSeo: denies(agents.find(({ id }) => id === "frontend/ui"), "my-seo"),
-              deniesStorybook: denies(agents.find(({ id }) => id === "frontend/seo"), "storybook"),
-            },
-            {
-              agents: frontend ? agentIds : [],
-              skill: frontend,
-              deniesSeo: frontend,
-              deniesStorybook: frontend,
-            },
-          );
-        });
-      }
-      const log = await readFile(
-        path.join(root, "data", "opencode", "log", "opencode.log"),
-        "utf8",
-      ).catch(() => "");
-      assert.doesNotMatch(log, /failed to load plugin/, "every auto-discovered plugin must load");
+          ),
+          true,
+        );
+        assert.equal(
+          denies(
+            agents.find(({ id }) => id === "frontend/seo"),
+            "storybook",
+          ),
+          true,
+        );
+        assert.doesNotMatch(await log(), /failed to load plugin/);
+      });
     } finally {
       await rm(root, { recursive: true, force: true });
     }

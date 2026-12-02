@@ -1,12 +1,12 @@
 # CruzNess
 
-CruzNess is an AI harness baseline built on **opencode** as the main infrastructure. Copy it into any project to get a ready-to-use AI development setup focused on saving tokens.
+CruzNess is a reusable baseline for **OpenCode**. Copy it into a project to start with a common set of agents, plugins, and tools, then enable optional integrations as needed.
 
 > Status: early stage. The baseline includes OpenCode config, base agents, and project preferences in `cruzness.yml`. Scope: [PRD](PRD.md).
 
 ## Why CruzNess?
 
-AI coding assistants waste tokens when every project re-invents its harness. CruzNess ships one copyable baseline so you bring the harness instead of rebuilding it. Details: [PRD 1.1](PRD.md#11-problem-statement).
+Start from the same setup across repositories instead of configuring each one from scratch. Keep project-specific preferences in `cruzness.yml` and leave optional features, such as the frontend package, off when you do not need them. Details: [PRD 1.1](PRD.md#11-problem-statement).
 
 ## What you get
 
@@ -14,7 +14,7 @@ AI coding assistants waste tokens when every project re-invents its harness. Cru
 - Auto-discovered harness plugins; no project plugin list to maintain.
 - Context Mode and Ponytail installed as harness dependencies.
 - MCP servers configured and distributed by the CruzNess plugin.
-- Base agents for common development tasks.
+- Base skills (`find-skills`, `skill-*`, doc design, work-unit commits) registered by the plugin, so the baseline reads them without copying files.
 - Local OpenCode plugin for project notification preferences.
 - Optional frontend package (UI + SEO + analytics agents, MCPs, skills), off unless enabled.
 - `cruzness.yml` for project-level CruzNess preferences.
@@ -41,7 +41,7 @@ Then open your project with opencode and the baseline applies.
 
 ## Success metrics
 
-Run `npm test` for the offline CruzNess suite. For the live comparison, run the same tasks under OpenCode vanilla and CruzNess. See the [benchmark guide](metrics/benchmark.md) for task prompts, scoring, isolation checks, and observed results.
+Run `npm test` for the offline CruzNess suite, or `npm run test:unit`, `npm run test:integration` and `npm run test:smoke` for one layer. `npm run benchmark:harness` measures the static harness without a model. The live benchmark compares task success, token usage, steps, and execution time under OpenCode vanilla and CruzNess. Use it to spot regressions and understand trade-offs, not as a promise of token, time, or billing savings. See the [benchmark guide](metrics/benchmark.md) for task prompts, scoring, isolation checks, and observed results.
 
 From a scratch directory, import each sanitized export into a shared run file and compare the paired setups:
 
@@ -97,11 +97,11 @@ automatically.
 
 ### Frontend package (optional)
 
-`frontend.enabled: true` enables UI, SEO and analytics agents and starts the bundled
-`browse`, `imagetooling` and Storybook MCPs. It is off by default. Run
-`node extensions/frontend/scripts/sync-frontend.mjs` after changing the flag to copy the
-agents and vendored skills into `.opencode/` (or remove them). Configure
-additional SEO, analytics or UI MCPs under `frontend.tools`:
+`frontend.enabled: true` enables UI, SEO and analytics agents and their vendored
+skills through the OpenCode plugin SDK, and starts the bundled `browse`,
+`imagetooling` and Storybook MCPs. It is off by default. Reload OpenCode after
+changing the flag. Configure additional SEO, analytics or UI MCPs under
+`frontend.tools`:
 
 ```yaml
 frontend:

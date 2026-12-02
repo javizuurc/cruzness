@@ -2,76 +2,108 @@
   "version": 2,
   "skills": {
     "gsap-core": {
-      "source": "greensock/gsap-skills",
-      "sourceType": "github",
+      "commit": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+      "computedHash": "dfc8ba849fa8b81c8cc60964ee2a5fa8db4b2a2611801cf549a5b267b8284fa5",
+      "installMode": "copy",
       "skillPath": "skills/gsap-core/SKILL.md",
-      "computedHash": ""
+      "source": "greensock/gsap-skills",
+      "sourceType": "github"
     },
     "gsap-frameworks": {
-      "source": "greensock/gsap-skills",
-      "sourceType": "github",
+      "commit": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+      "computedHash": "25f2f1f85c3d7a6431623c50e894af58213cc96d4e6660564be80ca011b883f6",
+      "installMode": "copy",
       "skillPath": "skills/gsap-frameworks/SKILL.md",
-      "computedHash": ""
+      "source": "greensock/gsap-skills",
+      "sourceType": "github"
     },
     "gsap-performance": {
-      "source": "greensock/gsap-skills",
-      "sourceType": "github",
+      "commit": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+      "computedHash": "4dd4382cad329927a248fbe55c426901f2bf4f5c598db6ef5ec38c19861b829f",
+      "installMode": "copy",
       "skillPath": "skills/gsap-performance/SKILL.md",
-      "computedHash": ""
+      "source": "greensock/gsap-skills",
+      "sourceType": "github"
     },
     "gsap-plugins": {
-      "source": "greensock/gsap-skills",
-      "sourceType": "github",
+      "commit": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+      "computedHash": "328b52a98e9704c0349ba2cee23a6a92376c06b6b1fd3e60e5c20395b55e25e8",
+      "installMode": "copy",
       "skillPath": "skills/gsap-plugins/SKILL.md",
-      "computedHash": ""
+      "source": "greensock/gsap-skills",
+      "sourceType": "github"
     },
     "gsap-react": {
-      "source": "greensock/gsap-skills",
-      "sourceType": "github",
+      "commit": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+      "computedHash": "35fd08f2cbfc945f1a8cdd39e232882a19e27781a4043ee1bc71f65432f03389",
+      "installMode": "copy",
       "skillPath": "skills/gsap-react/SKILL.md",
-      "computedHash": ""
+      "source": "greensock/gsap-skills",
+      "sourceType": "github"
     },
     "gsap-scrolltrigger": {
-      "source": "greensock/gsap-skills",
-      "sourceType": "github",
+      "commit": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+      "computedHash": "c29c5a0fb1506a7f577fe68282eafc6df14b8d2b8ecd24f1f05836f5a0957b67",
+      "installMode": "copy",
       "skillPath": "skills/gsap-scrolltrigger/SKILL.md",
-      "computedHash": ""
+      "source": "greensock/gsap-skills",
+      "sourceType": "github"
     },
     "gsap-timeline": {
-      "source": "greensock/gsap-skills",
-      "sourceType": "github",
+      "commit": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+      "computedHash": "622140f48b7aa6bcf2f4d4c050b8fa20effa533688a1650854f5ffc1be169a0b",
+      "installMode": "copy",
       "skillPath": "skills/gsap-timeline/SKILL.md",
-      "computedHash": ""
+      "source": "greensock/gsap-skills",
+      "sourceType": "github"
     },
     "gsap-utils": {
-      "source": "greensock/gsap-skills",
-      "sourceType": "github",
+      "commit": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+      "computedHash": "d05b56284eea0118d481b8c673aff27cae66199282995bfe78315785f561002d",
+      "installMode": "copy",
       "skillPath": "skills/gsap-utils/SKILL.md",
-      "computedHash": ""
+      "source": "greensock/gsap-skills",
+      "sourceType": "github"
+    },
+    "impeccable": {
+      "commit": "b5394650b94dbf5e6d03baa8765070bff6aa8d86",
+      "computedHash": "ace556dd361b08bae4a5e363bb83a91d51b0b258d9b278384a9382d85c1aa411",
+      "installMode": "copy",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "source": "pbakaus/impeccable",
+      "sourceType": "github"
     },
     "make-interfaces-feel-better": {
-      "source": "jakubkrehel/make-interfaces-feel-better",
-      "sourceType": "github",
+      "commit": "7e2fab591128e6d41fa03e04f4a4926136c0b3cf",
+      "computedHash": "076aa566b86b44e1691a4167ea88a85d6853c5f2eb00c39cc719ce5fa21d0731",
+      "installMode": "copy",
       "skillPath": "skills/make-interfaces-feel-better/SKILL.md",
-      "computedHash": ""
+      "source": "jakubkrehel/make-interfaces-feel-better",
+      "sourceType": "github"
     },
     "modern-web-guidance": {
-      "source": "GoogleChrome/modern-web-guidance",
-      "sourceType": "github",
+      "commit": "9eb7c2884b645e85d6da1731fcaa96f5146f01a6",
+      "computedHash": "3bbe99737af239ef4acf33763f7cdf2c9695a0f9a46d07597908a264708d7002",
+      "installMode": "copy",
       "skillPath": "skills/modern-web-guidance/SKILL.md",
-      "computedHash": "9e69ce00dc314b64f6664031b70295ea46c7de93ac682c624808df6e48e08b66"
+      "source": "GoogleChrome/modern-web-guidance",
+      "sourceType": "github"
     },
     "transitions-dev": {
-      "source": "Jakubantalik/transitions.dev",
-      "sourceType": "github",
+      "commit": "fd4d62bf85fbea38ca2abc024f009648671ef9ce",
+      "computedHash": "3da9b87265d94b37fca852a836973be40e474dcf9b3063684dbc0282aed6080e",
+      "installMode": "copy",
       "skillPath": "skills/transitions-dev/SKILL.md",
-      "computedHash": ""
+      "source": "Jakubantalik/transitions.dev",
+      "sourceType": "github"
     },
     "transitions-polish": {
-      "source": "Jakubantalik/transitions.dev",
-      "sourceType": "github",
+      "commit": "fd4d62bf85fbea38ca2abc024f009648671ef9ce",
+      "computedHash": "37a0842bfb0d9778b9a01fdd83947749476a9549addc60b31c9b8bfe2b2d9aae",
+      "installMode": "copy",
       "skillPath": "skills/transitions-polish/SKILL.md",
-      "computedHash": ""
+      "source": "Jakubantalik/transitions.dev",
+      "sourceType": "github"
     }
   }
 }

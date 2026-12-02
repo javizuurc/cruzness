@@ -1,5 +1,5 @@
 const roles = ["seo", "analytics", "ui"];
-const builtins = ["browse", "imagetooling", "storybook", "open-pencil"];
+export const frontendAgentRoles = [...roles];
 
 const browseBase = {
   type: "local",
@@ -48,6 +48,14 @@ function imagetoolingConfig(projectRoot) {
     disabled: false,
   };
 }
+
+const builtinServers = {
+  browse: () => ({ ...browseBase }),
+  imagetooling: imagetoolingConfig,
+  storybook: () => ({ ...storybook }),
+  "open-pencil": () => ({ ...openPencil }),
+};
+const builtins = Object.keys(builtinServers);
 
 export function normalizeFrontendTools(tools = {}, reserved = []) {
   if (typeof tools !== "object" || Array.isArray(tools) || tools === null) {
@@ -145,29 +153,6 @@ export function frontendAgentPermissions(tools = {}) {
   return permissions;
 }
 
-export const frontendAgentIds = ["frontend/ui", "frontend/seo", "frontend/analytics"];
-
-// Vendored + on-demand frontend skills. Keep in sync with
-// extensions/frontend/skills/REGISTRY.md, extensions/frontend/skills-lock.json and `impeccable`
-// (copied manually on demand, outside the lock).
-export const frontendSkillIds = [
-  "frontend-design",
-  "design-taste-frontend",
-  "impeccable",
-  "make-interfaces-feel-better",
-  "transitions-dev",
-  "transitions-polish",
-  "gsap-core",
-  "gsap-frameworks",
-  "gsap-performance",
-  "gsap-plugins",
-  "gsap-react",
-  "gsap-scrolltrigger",
-  "gsap-timeline",
-  "gsap-utils",
-  "modern-web-guidance",
-];
-
 export function registerFrontendMcpServers(context, options = {}) {
   const { enabled = false, tools = {}, directory } = options;
   if (!enabled) return;
@@ -183,9 +168,8 @@ export function registerFrontendMcpServers(context, options = {}) {
     for (const { name, config } of servers) {
       editor.set(name, config);
     }
-    editor.set("browse", { ...browseBase });
-    editor.set("imagetooling", imagetoolingConfig(directory));
-    editor.set("storybook", { ...storybook });
-    editor.set("open-pencil", { ...openPencil });
+    for (const [name, config] of Object.entries(builtinServers)) {
+      editor.set(name, config(directory));
+    }
   });
 }

@@ -11,26 +11,13 @@ frontend:
   enabled: true
 ```
 
-`frontend.enabled` es el único interruptor: `true` carga el paquete y `false`
-(valor del `.example`) desactiva sus MCPs.
+`frontend.enabled` es el único interruptor: `true` registra los agentes, las
+skills vendored y los MCPs mediante el SDK del plugin de OpenCode; `false`
+desactiva el paquete. Después de cambiar `frontend.enabled` o `frontend.tools`,
+recarga OpenCode para que el plugin vuelva a leer `cruzness.yml`.
 
-Después de cambiar `frontend.enabled` o `frontend.tools`, materializa el paquete y
-reinicia OpenCode si hace falta:
-
-```sh
-node extensions/frontend/scripts/sync-frontend.mjs            # aplica lo que dice cruzness.yml
-node extensions/frontend/scripts/sync-frontend.mjs --dry-run   # solo muestra qué haría
-```
-
-El script es idempotente: copia los agentes y las skills vendored a
-`.opencode/` cuando `frontend.enabled: true`. Con `false`, solo elimina los
-archivos sin cambios que registró en `.opencode/.cruzness-frontend.json`. No toca
-las skills externas instaladas aparte, ni adopta archivos de versiones anteriores
-sin registro. Si la activación detecta un archivo existente sin registrar o
-editado, se detiene: revisa y mueve el archivo antes de reintentar. OpenCode
-registra los agentes y las
-skills de fichero **después** de cada `setup` de plugin, así que un plugin no
-puede verlos, añadirlos ni quitarlos en V2.
+El plugin registra el paquete sin escribir archivos en `.opencode/`, así que no
+hay copias locales que limpiar ni que sobrescribir.
 
 ### Por rol (`frontend.tools`)
 
@@ -60,15 +47,14 @@ tiene varias entradas, dales nombres distintos; no reutilices nombres ni
 prefijos de MCPs integrados. Los nombres admiten minúsculas, dígitos, guiones
 y guiones bajos.
 
-El plugin `cruzness.frontend` solo lee `cruzness.yml` para los MCPs: con `true`
-registra los servidores elegidos; con `false` (o sin la clave) no registra
-ninguno. Los agentes y las skills los pone o los quita el script
-`sync-frontend`. El core (`cruzness` + `cruzness.notifications`) no depende de
-este paquete ni este paquete del core.
+El plugin `cruzness.frontend` lee `cruzness.yml` y usa el SDK de OpenCode para
+registrar agentes y skills cuando `frontend.enabled` es `true`. También
+registra los MCPs elegidos; con `false` (o sin la clave) no registra el paquete.
+El core (`cruzness` + `cruzness.notifications`) no depende de este paquete ni
+este paquete del core.
 
-Los fuentes viven en `extensions/frontend/`: `extensions/frontend/agents/*.md` y las skills
-vendored en `extensions/frontend/skills/`. `extensions/frontend/scripts/sync-frontend.mjs` los materializa en
-las rutas estándar de OpenCode.
+Los fuentes viven en `extensions/frontend/`: `extensions/frontend/agents/*.md`
+y las skills vendored en `extensions/frontend/skills/`.
 
 ## Agentes y división de herramientas
 
@@ -117,11 +103,10 @@ entorno y no se commitea:
 ## Skills
 
 - Vendored (wrappers pequeños): `extensions/frontend/skills/frontend-design` y
-  `extensions/frontend/skills/design-taste-frontend`. `sync-frontend` los copia a
-  `.opencode/skills/` cuando `frontend.enabled` es `true`. Al desactivar,
-  elimina solo las copias que registró y que siguen sin cambios.
+  `extensions/frontend/skills/design-taste-frontend`. El plugin las registra
+  directamente con el SDK mientras `frontend.enabled` es `true`.
 - Externas bajo demanda: `extensions/frontend/skills/REGISTRY.md` +
-  `extensions/frontend/skills-lock.json` (GSAP x8, transitions x2,
+  `extensions/frontend/skills-lock.json` (GSAP x8, transitions x2, impeccable,
   make-interfaces-feel-better, modern-web-guidance). Se instalan y
   actualizan desde sus repos de origen con:
 
@@ -130,13 +115,13 @@ node extensions/frontend/scripts/sync-skills.mjs       # instala/actualiza todo 
 node extensions/frontend/scripts/sync-skills.mjs --dry-run  # solo muestra qué haría
 ```
 
-El CLI instala copias en `.agents/skills/` y el sync las copia a
-`.opencode/skills/`, que es el único directorio que OpenCode escanea. Repetirlo
-actualiza las skills desde sus repos de origen. En Windows, usa una instalación
-de Node.js que incluya npm.
+El CLI instala en `.agents/skills/`, que OpenCode escanea a nivel de proyecto y
+de ancestros; no hace falta copiar nada a `.opencode/skills/`. Repetirlo
+actualiza las skills desde sus repos de origen y refresca `commit` y
+`computedHash` en `extensions/frontend/skills-lock.json`. El CLI se ejecuta en
+un directorio temporal, así que no puede pisar un `skills-lock.json` del
+proyecto. Las copias antiguas en `.opencode/skills/` se borran para no duplicar
+IDs. En Windows, usa una instalación de Node.js que incluya npm.
 
-`.opencode/skills/` está ignorado por Git: es salida generada por los dos
-scripts. Una skill propia del proyecto va en `skills/` (raíz) o se añade al
-baseline, no dentro de `.opencode/skills/`.
-`impeccable` no está en el lock: se copia del proyecto origen solo
-si se necesita (binario ~22MB, fuera del baseline).
+`.agents/skills/` está ignorado por Git porque es salida generada. Una skill
+propia del proyecto va en `skills/` (raíz) o se añade al baseline.

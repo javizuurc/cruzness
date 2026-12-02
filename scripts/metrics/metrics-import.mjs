@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-import { readFile, writeFile } from "node:fs/promises";
+import { open, readFile, unlink, writeFile } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
+import { resolve } from "node:path";
 
 const [exportPath, outputPath, ...options] = process.argv.slice(2);
 const values = new Map();
@@ -10,6 +12,24 @@ const task = values.get("--task");
 const promptHash = values.get("--prompt-hash");
 const setup = values.get("--setup");
 const success = values.get("--success");
+
+async function acquireOutputLock(outputPath) {
+  const lockPath = `${resolve(outputPath)}.lock`;
+  const deadline = Date.now() + 30_000;
+  while (true) {
+    try {
+      return { file: await open(lockPath, "wx"), path: lockPath };
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      if (Date.now() >= deadline) {
+        throw new Error(
+          `Timed out waiting for ${lockPath}; remove it only after confirming no importer is running`,
+        );
+      }
+      await delay(25);
+    }
+  }
+}
 
 try {
   if (
@@ -89,15 +109,21 @@ try {
       ? new Set(childIDs).size
       : null;
   }
-  let records = [];
+  const lock = await acquireOutputLock(outputPath);
   try {
-    records = JSON.parse(await readFile(outputPath, "utf8"));
-    if (!Array.isArray(records)) throw new Error("Metrics output must be a JSON array");
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
+    let records = [];
+    try {
+      records = JSON.parse(await readFile(outputPath, "utf8"));
+      if (!Array.isArray(records)) throw new Error("Metrics output must be a JSON array");
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+    records.push(record);
+    await writeFile(outputPath, `${JSON.stringify(records, null, 2)}\n`);
+  } finally {
+    await lock.file.close();
+    await unlink(lock.path);
   }
-  records.push(record);
-  await writeFile(outputPath, `${JSON.stringify(records, null, 2)}\n`);
   console.log(`Imported 1 run to ${outputPath}`);
 } catch (error) {
   console.error(`Metrics import failed: ${error.message}`);

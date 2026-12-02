@@ -4,14 +4,7 @@ node_modules/
 /cruzness.yml
 # per-user secrets: each user defines their own (see extensions/frontend/README.md)
 /.env.local
-# frontend package materialized by extensions/frontend/scripts/sync-frontend.mjs
-/.opencode/agents/frontend/
-/.opencode/.cruzness-frontend.json
-/.opencode/skills/
-# frontend external skills: installed from origin repos into .agents/skills
-# and copied into .opencode/skills by extensions/frontend/scripts/sync-skills.mjs
-/.agents/skills/gsap-*
-/.agents/skills/make-interfaces-feel-better/
-/.agents/skills/modern-web-guidance/
-/.agents/skills/transitions-*/
+# frontend external skills installed by extensions/frontend/scripts/sync-skills.mjs
+/.agents/skills/
+# local ODD task documents
 /odd/

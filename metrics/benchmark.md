@@ -1,6 +1,6 @@
 # Compare CruzNess with OpenCode vanilla
 
-Run `npm test` for deterministic, offline checks. The original live matrix is three tasks × three repetitions × two setups = **18 sessions**. The [follow-up suite](benchmark-follow-up.md) adds four different task types without changing that matrix. Do not publish fixture values or an incomplete run as live results.
+Run `npm test` for deterministic, offline checks. The original live matrix is three tasks × three repetitions × two setups = **18 sessions**. The [follow-up suite](benchmark-follow-up.md) adds four different task types without changing that matrix, and the [reliability suite](benchmark-reliability.md) adds three configuration and CLI error-reporting tasks. Do not publish fixture values or an incomplete run as live results.
 
 ## Six-session pilot
 
@@ -54,6 +54,21 @@ Pass if the two-setup command accepts paired input and reports only those two se
 Legacy exports retain the original record shape. An average for an optional count is `null` if any repetition in that setup lacks the measurement; the delta is then also unavailable. Deltas are **CruzNess minus vanilla**. The aggregate report does not establish a speedup outside the measured tasks and sample.
 
 Use the [evidence report](benchmark-evidence.md) to include timeouts, per-criterion scores, tool errors and retries, verified cost per success, whole-session-tree tokens, and paired sample sizes.
+
+## Harness overhead without a model
+
+`npm run benchmark:harness` reads the shipped skills, frontend agents and example configuration and reports deterministic numbers. It calls no model and no network, so it can run in CI; its output must never be compared with live token counts.
+
+| Metric          | Measurement                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Config read     | Median of 20 `readCruznessConfig` calls on `cruzness.yml.example`                                                  |
+| Base skills     | Count, content bytes and file read time for `skills/*/SKILL.md`                                                     |
+| Frontend agents | Count and content bytes for `extensions/frontend/agents/*.md`                                                      |
+| Frontend skills | Count and content bytes for the two vendored wrappers                                                              |
+| External skills | Installed directories under `.agents/skills` versus entries in the lock                                            |
+| Static content  | Sum of the skill and agent content bytes; excludes prompts, tool schemas, conversation and every model-side token  |
+
+Sample output on the current tree: 6 base skills (19.9 KB), 3 frontend agents (4.3 KB), 2 vendored skills (1.9 KB), 26.1 KB of static content (~6,686 tokens at four characters per token), 13 of 13 external skills installed, and a 0.96 ms median config read. Treat it as a regression baseline, not as billed cost.
 
 ## Observed evidence so far
 

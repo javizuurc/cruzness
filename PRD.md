@@ -11,7 +11,7 @@
 
 ### 1.1 Problem Statement
 
-Developers using AI coding assistants overspend tokens because every project re-builds its harness from scratch. Cruzness exists for anyone cloning it open source who wants a reusable starting point instead of paying that setup cost on every task.
+Setting up OpenCode independently in each repository repeats configuration work and makes agents, plugins, and tools harder to keep consistent. CruzNess provides a reusable starting point while keeping project-specific preferences local.
 
 ### 1.2 Solution Summary
 
@@ -19,8 +19,8 @@ A minimal copyable baseline built on OpenCode: its base configuration and agents
 
 ### 1.3 Goals
 
-- **Primary**: Save tokens, verified by comparing tokens before/after on a reference task.
-- **Secondary**: Standardize setup across projects reusing the same baseline.
+- **Primary**: Make it straightforward to adopt a documented OpenCode setup in a new project.
+- **Secondary**: Keep the baseline consistent across projects while allowing optional integrations.
 - Keep per-project CruzNess preferences in `cruzness.yml`.
 
 ### 1.4 Non-Goals
@@ -58,7 +58,7 @@ Out of scope for v1. TBD.
 
 | Category    | Requirement                                              | Target                                                           |
 | ----------- | -------------------------------------------------------- | ---------------------------------------------------------------- |
-| Performance | Lower token spend on a reference task vs. no baseline    | TBD (before/after comparison, reference task TBD)                |
+| Performance | Make the harness overhead on reference tasks visible    | Report tokens, steps, and execution time alongside task success  |
 | Portability | Baseline copies into any project with documented setup   | Manual copy and dependency installation work on a fresh checkout |
 | Reliability | Shipped OpenCode config, plugin, and agents load cleanly | No load errors in opencode                                       |
 
@@ -75,7 +75,7 @@ Out of scope for v1. TBD.
 
 ## 4. Success Metrics
 
-Compare vanilla, GentleAI, and CruzNess on the same benchmark tasks, repository snapshot, model, and run conditions. Metrics are task success, steps, input-plus-output tokens, and wall-clock task execution time; setup time is optional and measured separately. Run each task three times per setup and report results per task. See [metrics/tasks.md](metrics/tasks.md) for task examples and scoring.
+Verify adoption by following the README from a fresh checkout and checking that the documented setup loads without manual fixes. Use the [benchmark guide](metrics/benchmark.md) to compare vanilla, GentleAI, and CruzNess on the same tasks, repository snapshot, model, and run conditions. Report task success, steps, input-plus-output tokens, and execution time across three repetitions per setup. Measure setup time separately when included. Use these measurements to spot regressions and explain trade-offs; lower token use, shorter runs, and lower billed cost are not product promises.
 
 ---
 
@@ -84,7 +84,7 @@ Compare vanilla, GentleAI, and CruzNess on the same benchmark tasks, repository 
 | Risk                                                 | Likelihood | Impact | Mitigation                                                                          |
 | ---------------------------------------------------- | ---------- | ------ | ----------------------------------------------------------------------------------- |
 | Scope creep (adding skills/MCPs before v1 lands)     | Medium     | Medium | Keep runtime behavior in OpenCode; defer unimplemented integrations explicitly      |
-| Token saving unproven (no reference measurement yet) | High       | Medium | Define one reference task and record before/after before claiming savings           |
+| Harness overhead grows unnoticed                    | Medium     | Medium | Compare matched reference runs and report resource use alongside task success       |
 | opencode drift (upstream changes break the baseline) | Medium     | Medium | Pin the supported opencode version in the [README](README.md); re-verify on upgrade |
 | Measurement noise (model output varies run to run)   | Medium     | Low    | Repeat the reference task 3 times and compare averages                              |
 
