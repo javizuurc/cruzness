@@ -21,7 +21,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const CONFIG_RUNS = 20;
 
 const clock = () => performance.now();
-const median = (values) => [...values].sort((left, right) => left - right)[Math.floor(values.length / 2)];
+const median = (values) =>
+  [...values].sort((left, right) => left - right)[Math.floor(values.length / 2)];
 const bytes = (texts) => texts.reduce((total, text) => total + Buffer.byteLength(text), 0);
 const kilobytes = (value) => Number((value / 1024).toFixed(1));
 
@@ -106,8 +107,14 @@ function print(report) {
   console.log("CruzNess harness benchmark (no model, no network)");
   line("config read (median)", `${report.config.milliseconds} ms`);
   line("base skills", `${report.baseSkills.count}, ${kilobytes(report.baseSkills.bytes)} KB`);
-  line("frontend agents", `${report.frontendAgents.count}, ${kilobytes(report.frontendAgents.bytes)} KB`);
-  line("frontend skills", `${report.frontendSkills.count}, ${kilobytes(report.frontendSkills.bytes)} KB`);
+  line(
+    "frontend agents",
+    `${report.frontendAgents.count}, ${kilobytes(report.frontendAgents.bytes)} KB`,
+  );
+  line(
+    "frontend skills",
+    `${report.frontendSkills.count}, ${kilobytes(report.frontendSkills.bytes)} KB`,
+  );
   line(
     "external skills",
     `${report.externalSkills.installed} installed / ${report.externalSkills.locked} locked`,

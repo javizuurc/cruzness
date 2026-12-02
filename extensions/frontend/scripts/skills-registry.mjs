@@ -19,17 +19,22 @@ export const END = "<!-- generated:skills end -->";
 
 /** Render the lock as a Markdown table, one row per skill, sorted by name. */
 export function renderTable(skills) {
+  const header = ["Skill", "Origen", "Commit", "Hash"];
   const rows = Object.entries(skills)
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([name, entry]) => {
       const source = entry.source ?? "unknown";
       const commit = entry.commit ? `\`${entry.commit.slice(0, 8)}\`` : "—";
       const hash = entry.computedHash ? `\`${entry.computedHash.slice(0, 8)}\`` : "—";
-      return `| \`${name}\` | [${source}](https://github.com/${source}) | ${commit} | ${hash} |`;
+      return [`\`${name}\``, `[${source}](https://github.com/${source})`, commit, hash];
     });
-  return ["| Skill | Origen | Commit | Hash |", "| ----- | ------ | ------ | ---- |", ...rows].join(
-    "\n",
+  const widths = header.map((cell, index) =>
+    Math.max(cell.length, ...rows.map((row) => row[index].length)),
   );
+  const line = (cells) =>
+    `| ${cells.map((cell, index) => cell.padEnd(widths[index])).join(" | ")} |`;
+  const separator = `| ${widths.map((width) => "-".repeat(width)).join(" | ")} |`;
+  return [line(header), separator, ...rows.map(line)].join("\n");
 }
 
 /** Replace the generated block of a document, leaving the prose untouched. */
@@ -37,7 +42,7 @@ export function withTable(document, table) {
   const start = document.indexOf(START);
   const end = document.indexOf(END);
   if (start < 0 || end < start) throw new Error(`REGISTRY.md is missing ${START} .. ${END}`);
-  return `${document.slice(0, start + START.length)}\n${table}\n${document.slice(end)}`;
+  return `${document.slice(0, start + START.length)}\n\n${table}\n\n${document.slice(end)}`;
 }
 
 async function main() {

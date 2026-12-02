@@ -58,7 +58,7 @@ Out of scope for v1. TBD.
 
 | Category    | Requirement                                              | Target                                                           |
 | ----------- | -------------------------------------------------------- | ---------------------------------------------------------------- |
-| Performance | Make the harness overhead on reference tasks visible    | Report tokens, steps, and execution time alongside task success  |
+| Performance | Make the harness overhead on reference tasks visible     | Report tokens, steps, and execution time alongside task success  |
 | Portability | Baseline copies into any project with documented setup   | Manual copy and dependency installation work on a fresh checkout |
 | Reliability | Shipped OpenCode config, plugin, and agents load cleanly | No load errors in opencode                                       |
 
@@ -84,7 +84,7 @@ Verify adoption by following the README from a fresh checkout and checking that 
 | Risk                                                 | Likelihood | Impact | Mitigation                                                                          |
 | ---------------------------------------------------- | ---------- | ------ | ----------------------------------------------------------------------------------- |
 | Scope creep (adding skills/MCPs before v1 lands)     | Medium     | Medium | Keep runtime behavior in OpenCode; defer unimplemented integrations explicitly      |
-| Harness overhead grows unnoticed                    | Medium     | Medium | Compare matched reference runs and report resource use alongside task success       |
+| Harness overhead grows unnoticed                     | Medium     | Medium | Compare matched reference runs and report resource use alongside task success       |
 | opencode drift (upstream changes break the baseline) | Medium     | Medium | Pin the supported opencode version in the [README](README.md); re-verify on upgrade |
 | Measurement noise (model output varies run to run)   | Medium     | Low    | Repeat the reference task 3 times and compare averages                              |
 

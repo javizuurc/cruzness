@@ -38,10 +38,7 @@ describe("skill files", () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), "cruzness-skill-"));
     try {
       await mkdir(path.join(directory, "broken"));
-      await writeFile(
-        path.join(directory, "broken", "SKILL.md"),
-        "---\nname: broken\n---\nbody\n",
-      );
+      await writeFile(path.join(directory, "broken", "SKILL.md"), "---\nname: broken\n---\nbody\n");
       await assert.rejects(readSkills(directory), /must declare name and description/);
     } finally {
       await rm(directory, { recursive: true, force: true });
