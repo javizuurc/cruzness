@@ -2,6 +2,19 @@
 
 Run `npm test` for deterministic, offline checks. The original live matrix is three tasks × three repetitions × two setups = **18 sessions**. The [follow-up suite](benchmark-follow-up.md) adds four different task types without changing that matrix, and the [reliability suite](benchmark-reliability.md) adds three configuration and CLI error-reporting tasks. Do not publish fixture values or an incomplete run as live results.
 
+## Required baseline per task
+
+A task only measures success when the frozen copy still has the defect it asks the agent to fix. Running a fix task against a tree where the fix already shipped scores a correct answer as a failure. Pin the copy and check its precondition before the first run.
+
+| Suite       | Tasks      | Required frozen state                                                                                                                                                                                  |
+| ----------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Original    | 1          | Current tree: the importer accepts both export shapes. Score the answer against that fact, not against an older key.                                                                                   |
+| Original    | 2, 3       | Metrics baseline **before** dual-format import and `--setups`: import of a `messages[].type` export fails with `OpenCode export has no assistant messages`, and the comparator has no `--setups` flag. |
+| Follow-up   | 4, 5, 6, 7 | Baseline with dual-format import and `--setups`, but without the timer regression tests, the troubleshooting section and the `--task` filter.                                                          |
+| Reliability | 8, 9, 10   | Current tree: `readCruznessConfig` accepts unknown keys, a frontend definition accepts `header`, and the importer reports a bad option set without naming the option.                                  |
+
+The six-session pilot below uses Task 1 only, so it runs against the current tree; everything else needs the older snapshot named above.
+
 ## Six-session pilot
 
 Start with the exact prompt from [Explain the pipeline](#explain-the-pipeline-metrics-pipeline-explanation). Unlike the two implementation tasks, this pilot uses a frozen snapshot of the current code.
