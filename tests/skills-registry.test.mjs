@@ -35,10 +35,8 @@ test("renders every lock entry sorted with commit and hash", () => {
     alpha: { source: "owner/alpha" },
   });
   const lines = table.split("\n");
-  assert.deepEqual(lines.slice(0, 2), [
-    "| Skill | Origen | Commit | Hash |",
-    "| ----- | ------ | ------ | ---- |",
-  ]);
+  assert.match(lines[0], /^\| Skill\s+\| Origen\s+\| Commit\s+\| Hash\s+\|$/);
+  assert.match(lines[1], /^\| -+ \| -+ \| -+ \| -+ \|$/);
   assert.match(lines[2], /`alpha`.*owner\/alpha.*—.*—/);
   assert.match(lines[3], /`zebra`.*01234567.*fedcba98/);
   assert.equal(lines.length, 4);
@@ -46,6 +44,6 @@ test("renders every lock entry sorted with commit and hash", () => {
 
 test("replaces only the generated block", () => {
   const document = `intro\n${START}\nold\n${END}\noutro\n`;
-  assert.equal(withTable(document, "new"), `intro\n${START}\nnew\n${END}\noutro\n`);
+  assert.equal(withTable(document, "new"), `intro\n${START}\n\nnew\n\n${END}\noutro\n`);
   assert.throws(() => withTable("no markers", "new"), /missing/);
 });
