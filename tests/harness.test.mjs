@@ -41,7 +41,7 @@ describe("environment configuration", () => {
     const packageJson = JSON.parse(
       await readFile(new URL("../package.json", import.meta.url), "utf8"),
     );
-    assert.equal(packageJson.dependencies["context-mode"], "2.2.2");
+    assert.equal(packageJson.dependencies["context-mode"], "2.2.4");
     assert.equal(packageJson.dependencies["@dietrichgebert/ponytail"], "5.3.3");
     assert.match(
       await readFile(new URL("../.opencode/plugins/context-mode.js", import.meta.url), "utf8"),
