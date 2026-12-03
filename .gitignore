@@ -4,6 +4,9 @@ node_modules/
 /cruzness.yml
 # per-user secrets: each user defines their own (see extensions/frontend/README.md)
 /.env.local
+.env
+.env.*
+!.env.example
 # frontend external skills installed by extensions/frontend/scripts/sync-skills.mjs
 /.agents/skills/
 # local ODD task documents

@@ -64,6 +64,8 @@ describe("CruzNess project configuration", () => {
         notifications: { task_complete: false },
         frontend: false,
         frontendTools: {},
+        security: false,
+        securityTools: {},
         development: null,
       });
     } finally {
@@ -87,6 +89,10 @@ describe("CruzNess project configuration", () => {
             { name: "my-traffic", type: "remote", url: "https://example.test/mcp" },
           ],
         },
+        security: false,
+        securityTools: {
+          appsec: [{ name: "my-security", type: "remote", url: "https://example.test/mcp" }],
+        },
         development: { method: "sdd", tool: "spec-kit" },
       });
     } finally {
@@ -106,6 +112,35 @@ describe("CruzNess project configuration", () => {
         notifications: { task_complete: false },
         frontend: true,
         frontendTools: {},
+        security: false,
+        securityTools: {},
+        development: null,
+      });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("reads the security toggle and tools independently of frontend", async () => {
+    const directory = await scratchDirectory();
+    try {
+      await writeFile(
+        path.join(directory, "cruzness.yml"),
+        "security:\n  enabled: true\n  tools:\n    appsec:\n      name: semgrep\n      type: local\n      command: [semgrep, mcp]\n",
+      );
+
+      assert.deepEqual(await readCruznessConfig(directory), {
+        notifications: { task_complete: false },
+        frontend: false,
+        frontendTools: {},
+        security: true,
+        securityTools: {
+          appsec: {
+            name: "semgrep",
+            type: "local",
+            command: ["semgrep", "mcp"],
+          },
+        },
         development: null,
       });
     } finally {
@@ -124,6 +159,8 @@ describe("CruzNess project configuration", () => {
         notifications: { task_complete: false },
         frontend: false,
         frontendTools: {},
+        security: false,
+        securityTools: {},
         development: { method: "sdd", tool: "spec-kit" },
       });
     } finally {
@@ -188,6 +225,8 @@ describe("CruzNess project configuration", () => {
         notifications: { task_complete: true },
         frontend: true,
         frontendTools: { seo: { name: "my-seo", type: "remote", url: "https://example.test/mcp" } },
+        security: false,
+        securityTools: {},
         development: null,
       });
     } finally {
@@ -239,6 +278,7 @@ describe("CruzNess project configuration", () => {
         [{ analytics: [[definition]] }, /server definition/i],
         [{ seo: { ...definition, name: "storybook" } }, /reserved.*storybook/i],
         [{ seo: { ...definition, name: "context7" } }, /reserved.*context7/i],
+        [{ seo: { ...definition, name: "opencode" } }, /reserved.*opencode/i],
       ]) {
         await writeFile(
           path.join(directory, "cruzness.yml"),
@@ -246,6 +286,14 @@ describe("CruzNess project configuration", () => {
         );
         await assert.rejects(readCruznessConfig(directory), message);
       }
+      await writeFile(
+        path.join(directory, "cruzness.yml"),
+        JSON.stringify({
+          frontend: { enabled: true, tools: { seo: { ...definition, name: "shared" } } },
+          security: { enabled: true, tools: { appsec: { ...definition, name: "shared_scan" } } },
+        }),
+      );
+      await assert.rejects(readCruznessConfig(directory), /reserved.*shared_scan/i);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

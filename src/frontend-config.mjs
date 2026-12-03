@@ -1,3 +1,5 @@
+import { createExtensionPackage } from "./extension-package.mjs";
+
 const roles = ["seo", "analytics", "ui"];
 export const frontendAgentRoles = [...roles];
 
@@ -35,6 +37,11 @@ const openPencil = {
   command: ["npx", "-y", "-p", "@open-pencil/mcp", "openpencil-mcp"],
   disabled: false,
 };
+const ospMarketingTools = {
+  type: "local",
+  command: ["docker", "run", "-i", "--rm", "mcp/osp_marketing_tools"],
+  disabled: false,
+};
 
 function imagetoolingConfig(projectRoot) {
   if (!projectRoot) return { ...imagetoolingBase, disabled: true };
@@ -54,122 +61,40 @@ const builtinServers = {
   imagetooling: imagetoolingConfig,
   storybook: () => ({ ...storybook }),
   "open-pencil": () => ({ ...openPencil }),
+  "osp-marketing-tools": () => ({ ...ospMarketingTools }),
 };
-const builtins = Object.keys(builtinServers);
+export const frontendBuiltinMcpNames = Object.keys(builtinServers);
+
+const frontendPackage = createExtensionPackage({
+  label: "frontendTools",
+  roles,
+  agentTools: {
+    seo: ["read", "glob", "grep", "edit", "skill"],
+    analytics: ["read"],
+    ui: ["read", "glob", "grep", "edit", "skill"],
+  },
+  singleRoles: ["seo"],
+  builtinServers,
+  builtinRole: "ui",
+  builtinRoles: { "osp-marketing-tools": "seo" },
+});
 
 export function normalizeFrontendTools(tools = {}, reserved = []) {
-  if (typeof tools !== "object" || Array.isArray(tools) || tools === null) {
-    throw new TypeError("frontendTools must be a YAML mapping");
-  }
-  const reservedNames = [...builtins, ...reserved];
-  const usedNames = new Set();
-  const overlap = (a, b) => a === b || a.startsWith(`${b}_`) || b.startsWith(`${a}_`);
-  for (const [role, value] of Object.entries(tools)) {
-    if (!roles.includes(role)) {
-      throw new TypeError(`unknown frontendTools role "${role}" (known: ${roles.join(", ")})`);
-    }
-    if (role === "seo" && Array.isArray(value)) {
-      throw new TypeError("frontendTools.seo must be a single server definition");
-    }
-    if (Array.isArray(value) && !value.length) {
-      throw new TypeError(`frontendTools.${role} must not be empty`);
-    }
-    for (const entry of Array.isArray(value) ? value : [value]) {
-      validateDefinition(role, entry);
-      const name = entry.name ?? role;
-      if (typeof name !== "string" || !/^[a-z0-9][a-z0-9_-]*$/.test(name)) {
-        throw new TypeError(
-          `frontendTools.${role} name must use lowercase letters, digits, hyphens or underscores`,
-        );
-      }
-      if (reservedNames.some((other) => overlap(name, other))) {
-        throw new TypeError(
-          `frontendTools.${role} uses a reserved MCP name or tool prefix: ${name}`,
-        );
-      }
-      if ([...usedNames].some((other) => overlap(name, other))) {
-        throw new TypeError(
-          `frontendTools.${role} uses a duplicate or overlapping MCP name: ${name}`,
-        );
-      }
-      usedNames.add(name);
-    }
-  }
-  return tools;
+  return frontendPackage.normalize(tools, reserved);
+}
+export function frontendCustomMcpNames(tools) {
+  return Array.from(frontendPackage.customServers(tools), ({ name }) => name);
 }
 
-function validateDefinition(role, value) {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new TypeError(`frontendTools.${role} must be a server definition, or an array of those`);
-  }
-  const { type, url, command } = value;
-  if (type !== "remote" && type !== "local") {
-    throw new TypeError(`frontendTools.${role} definition must have type "remote" or "local"`);
-  }
-  if (type === "remote" && (typeof url !== "string" || !url.trim())) {
-    throw new TypeError(`frontendTools.${role} remote definition must have a url string`);
-  }
-  if (
-    type === "local" &&
-    (!Array.isArray(command) ||
-      !command.length ||
-      !command[0] ||
-      command.some((arg) => typeof arg !== "string"))
-  ) {
-    throw new TypeError(
-      `frontendTools.${role} local definition must have a non-empty command array of strings`,
-    );
-  }
-}
-
-function* customServers(tools) {
-  for (const role of roles) {
-    const value = tools[role];
-    if (value === undefined) continue;
-    for (const { name = role, ...config } of Array.isArray(value) ? value : [value]) {
-      yield { role, name: name ?? role, config };
-    }
-  }
-}
-
-// Role isolation can only land where OpenCode reads it before runtime: agent
-// frontmatter. A plugin transform never sees file-based agents, because they
-// register after every plugin setup.
 export function frontendAgentPermissions(tools = {}) {
-  const servers = [
-    ...customServers(normalizeFrontendTools(tools)),
-    ...builtins.map((name) => ({ name, role: "ui" })),
-  ];
-  const permissions = {};
-  for (const role of roles) {
-    permissions[role] = servers
-      .filter((server) => server.role !== role)
-      .flatMap(({ name }) => [
-        { action: `${name}_*`, resource: "*", effect: "deny" },
-        { action: "opencode_list_mcp_resources", resource: name, effect: "deny" },
-        { action: "opencode_read_mcp_resource", resource: `${name}:*`, effect: "deny" },
-      ]);
-  }
-  return permissions;
+  return frontendPackage.agentPermissions(tools);
 }
 
 export function registerFrontendMcpServers(context, options = {}) {
-  const { enabled = false, tools = {}, directory } = options;
+  const { enabled = false } = options;
   if (!enabled) return;
   if (options.servers !== undefined) {
     throw new TypeError("frontend_mcp was replaced by frontendTools (rol -> servidor/definicion)");
   }
-
-  const servers = [...customServers(normalizeFrontendTools(tools))];
-  return context.mcp.transform((editor) => {
-    for (const { name } of servers) {
-      if (editor.get?.(name)) throw new TypeError(`MCP server already registered: ${name}`);
-    }
-    for (const { name, config } of servers) {
-      editor.set(name, config);
-    }
-    for (const [name, config] of Object.entries(builtinServers)) {
-      editor.set(name, config(directory));
-    }
-  });
+  return frontendPackage.registerMcpServers(context, options);
 }

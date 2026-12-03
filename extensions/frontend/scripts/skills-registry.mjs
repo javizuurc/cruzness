@@ -45,7 +45,12 @@ export function withTable(document, table) {
   const start = document.indexOf(START);
   const end = document.indexOf(END);
   if (start < 0 || end < start) throw new Error(`REGISTRY.md is missing ${START} .. ${END}`);
-  return `${document.slice(0, start + START.length)}\n\n${table}\n\n${document.slice(end)}`;
+  // Keep the file's line endings so a CRLF checkout stays byte-identical after regeneration.
+  const eol = document.includes("\r\n") ? "\r\n" : "\n";
+  const block = table.split("\n").join(eol);
+  const head = document.slice(0, start + START.length);
+  const tail = document.slice(end);
+  return `${head}${eol}${eol}${block}${eol}${eol}${tail}`;
 }
 
 async function main() {

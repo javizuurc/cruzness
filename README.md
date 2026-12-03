@@ -14,9 +14,11 @@ Start from the same setup across repositories instead of configuring each one fr
 - Auto-discovered harness plugins; no project plugin list to maintain.
 - Context Mode and Ponytail installed as harness dependencies.
 - MCP servers configured and distributed by the CruzNess plugin.
-- Base skills (`find-skills`, `skill-*`, doc design, work-unit commits) registered by the plugin, so the baseline reads them without copying files.
+- Base skills (`find-skills`, `security-review`, `skill-*`, doc design, work-unit commits) registered by the plugin, so the baseline reads them without copying files.
 - Local OpenCode plugin for project notification preferences.
 - Optional frontend package (UI + SEO + analytics agents, MCPs, skills), off unless enabled.
+- Optional security package (appsec + pentest agents, MCPs, skills), off unless enabled.
+- Shared [contract](ARCHITECTURE.md#04-extension-packages) for optional extension packages.
 - `cruzness.yml` for project-level CruzNess preferences.
 
 Acceptance criteria: [PRD FR-001..FR-004](PRD.md#21-functional-requirements).
@@ -120,12 +122,48 @@ frontend:
         url: https://example.test/mcp
 ```
 
-See the [frontend guide](extensions/frontend/README.md) for Storybook prerequisites, role
-permissions, and how to provide credentials without committing them.
+See the [frontend guide](extensions/frontend/README.md) for Storybook
+prerequisites, the built-in OSP marketing tools for SEO, role permissions, and
+how to provide credentials without committing them. SonarQube lives in the
+[security package](#security-package-optional).
 
-## Vision
+### Security package (optional)
 
-Additional project-specific modules and integrations remain future work. Owner: [ARCHITECTURE 05](ARCHITECTURE.md#05-scalability--future-considerations).
+`security.enabled: true` enables the `appsec` and `pentest` agents, their
+vendored skills, and SonarQube. SonarQube is part of the package, not a YAML
+option: it needs Docker and the `SONARQUBE_TOKEN` and `SONARQUBE_URL` variables
+documented in `.env.example`. If they are missing, the MCP reports a connection
+failure and the agents keep working.
+
+```yaml
+security:
+  enabled: true
+```
+
+Extra scanners (Semgrep, Trivy, Snyk, Socket, GitGuardian, Burp, ZAP) are
+optional and go under `security.tools.<role>`. `appsec` accepts several;
+`pentest` accepts exactly one. See the [security guide](extensions/security/README.md)
+for scanner choices, role boundaries, and external skills.
+
+## Roadmap
+
+Future work only; nothing here is committed or scheduled. Every future package follows the [shared package contract](ARCHITECTURE.md#04-extension-packages) and the optional [frontend package](#frontend-package-optional) model: off by default, enabled per project in `cruzness.yml`, and registering only its own agents, skills, and MCPs.
+
+### Agent packages
+
+| Package | Agents                      | Covers                                                                             |
+| ------- | --------------------------- | ---------------------------------------------------------------------------------- |
+| Review  | testing, code-review        | Quality gates: coverage gaps, flaky-test triage, missing tests, diff and PR review |
+| Deploy  | ci, containers, release     | CI pipelines, container images, release and rollback steps                         |
+| Docs    | api-docs, changelog, guides | API reference, changelogs, user and contributor guides                             |
+
+The Review package registers its tooling once (coverage and test-runner wrappers) and its agents share it, so a project enables one package instead of repeating the same tools per domain. Deploy may ship as `operations`/`devops` instead, merging release and infrastructure agents; infrastructure hardening that is not a review belongs there, not in Review. Boundaries between packages stay open until each one is specified. Security already ships as its own optional package (see [Security package](#security-package-optional)); Review keeps testing and code review.
+
+### Far future
+
+Model and agent router: route each task to the model and agent best suited to it by capability and cost, configured in `cruzness.yml`, instead of a fixed model assignment.
+
+Scalability and technical constraints stay with [ARCHITECTURE 05](ARCHITECTURE.md#05-scalability--future-considerations).
 
 ## Contributing
 

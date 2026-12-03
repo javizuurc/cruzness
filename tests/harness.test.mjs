@@ -129,13 +129,23 @@ describe("environment configuration", () => {
       );
       await writeFile(path.join(repo, "cruzness.yml"), "notifications:\n  task_complete: true\n");
       await writeFile(path.join(repo, ".env.local"), "MY_CUSTOM_TOOL_TOKEN=secret\n");
+      await writeFile(path.join(repo, ".env"), "MY_CUSTOM_TOOL_TOKEN=secret\n");
+      await writeFile(path.join(repo, ".env.example"), "MY_CUSTOM_TOOL_TOKEN=your-token-here\n");
       assert.equal(git(["init", "--quiet"]).status, 0);
       assert.equal(git(["add", "--all"]).status, 0);
       assert.equal(git(["check-ignore", "--quiet", "cruzness.yml"]).status, 0);
       assert.equal(git(["ls-files", "--error-unmatch", "cruzness.yml"]).status, 1);
       assert.equal(git(["ls-files", "--error-unmatch", "cruzness.yml.example"]).status, 0);
-      assert.equal(git(["check-ignore", "--quiet", ".env.local"]).status, 0);
-      assert.equal(git(["ls-files", "--error-unmatch", ".env.local"]).status, 1);
+      for (const file of [".env", ".env.local"]) {
+        assert.equal(git(["check-ignore", "--quiet", file]).status, 0, `${file} must be ignored`);
+        assert.equal(
+          git(["ls-files", "--error-unmatch", file]).status,
+          1,
+          `${file} must stay untracked`,
+        );
+      }
+      assert.equal(git(["check-ignore", "--quiet", ".env.example"]).status, 1);
+      assert.equal(git(["ls-files", "--error-unmatch", ".env.example"]).status, 0);
     } finally {
       await rm(repo, { recursive: true, force: true });
     }

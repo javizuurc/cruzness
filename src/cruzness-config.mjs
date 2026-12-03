@@ -1,7 +1,12 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
-import { normalizeFrontendTools } from "./frontend-config.mjs";
+import {
+  frontendBuiltinMcpNames,
+  frontendCustomMcpNames,
+  normalizeFrontendTools,
+} from "./frontend-config.mjs";
+import { normalizeSecurityTools, securityBuiltinMcpNames } from "./security-config.mjs";
 
 export {
   frontendAgentRoles,
@@ -9,6 +14,12 @@ export {
   normalizeFrontendTools,
   registerFrontendMcpServers,
 } from "./frontend-config.mjs";
+export {
+  normalizeSecurityTools,
+  registerSecurityMcpServers,
+  securityAgentPermissions,
+  securityAgentRoles,
+} from "./security-config.mjs";
 
 const mcpServers = {
   context7: {
@@ -58,6 +69,8 @@ export async function readCruznessConfig(directory) {
         notifications: { task_complete: false },
         frontend: false,
         frontendTools: {},
+        security: false,
+        securityTools: {},
         development: null,
       };
     }
@@ -95,7 +108,26 @@ export async function readCruznessConfig(directory) {
   if (config.frontendTools !== undefined) {
     throw new TypeError("frontendTools moved to frontend.tools");
   }
-  const frontendTools = normalizeFrontendTools(frontendConfig.tools ?? {}, Object.keys(mcpServers));
+  const frontendTools = normalizeFrontendTools(frontendConfig.tools ?? {}, [
+    ...Object.keys(mcpServers),
+    ...securityBuiltinMcpNames,
+  ]);
+
+  const securityConfig = config.security ?? {};
+  if (typeof securityConfig !== "object" || Array.isArray(securityConfig)) {
+    throw new TypeError("security must be a YAML mapping");
+  }
+
+  const security = securityConfig.enabled ?? false;
+  if (typeof security !== "boolean") {
+    throw new TypeError("security.enabled must be a boolean");
+  }
+  const securityTools = normalizeSecurityTools(securityConfig.tools ?? {}, [
+    ...Object.keys(mcpServers),
+    ...frontendBuiltinMcpNames,
+    ...frontendCustomMcpNames(frontendTools),
+  ]);
+
   const development = config.development ?? null;
   if (development !== null) {
     if (typeof development !== "object" || Array.isArray(development)) {
@@ -110,6 +142,8 @@ export async function readCruznessConfig(directory) {
     notifications: { task_complete: taskComplete },
     frontend,
     frontendTools,
+    security,
+    securityTools,
     development,
   };
 }
