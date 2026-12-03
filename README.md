@@ -23,7 +23,9 @@ Start from the same setup across repositories instead of configuring each one fr
 Acceptance criteria: [PRD FR-001..FR-004](PRD.md#21-functional-requirements).
 
 ## Install as an OpenCode plugin
+
 Requirements:
+
 - `opencode` installed and working
 - `node` 22.12+ and `npm`
 

@@ -49,7 +49,7 @@ y no más: un cuarto quedaría solapando a UI.
 | --------- | ----------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | UI        | `extensions/frontend/agents/ui.md`        | `browse`, `imagetooling`, `storybook`, `open-pencil`, más los MCPs que declares bajo `ui` | `frontend-design`, `design-taste-frontend`, `impeccable`, `make-interfaces-feel-better`, `transitions-dev`, `transitions-polish`, GSAP x8 |
 | SEO       | `extensions/frontend/agents/seo.md`       | `osp-marketing-tools` más los MCPs que declares bajo `seo`                                | (sin skills propias en origen; MCP + web guidance)                                                                                        |
-| Analytics | `extensions/frontend/agents/analytics.md` | herramientas del rol `analytics` que definas en `extensions.frontend.tools`                          | (sin skills propias en origen; MCPs + web guidance)                                                                                       |
+| Analytics | `extensions/frontend/agents/analytics.md` | herramientas del rol `analytics` que definas en `extensions.frontend.tools`               | (sin skills propias en origen; MCPs + web guidance)                                                                                       |
 
 `modern-web-guidance` es la única skill compartida por los tres (estándares
 web y CWV: obligatoria primero en cualquier tarea HTML/CSS o JS de

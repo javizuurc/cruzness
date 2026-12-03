@@ -211,7 +211,7 @@ CruzNess has no standalone runtime. Execution behaviour belongs to OpenCode; its
    agents, vendored skills, and MCPs through the OpenCode plugin SDK. When false,
    it registers none of the optional package. External frontend skills install
    into `.agents/skills/`, which OpenCode discovers without a second copy.
-    Security follows the same contract: it registers the appsec and
+   Security follows the same contract: it registers the appsec and
    pentest agents, their skills, SonarQube, and any MCPs declared under
    `extensions.security.tools` only when `extensions.security.enabled` is true. Every optional package
    follows the same [contract](#04-extension-packages).
