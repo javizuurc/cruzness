@@ -114,11 +114,11 @@ it(
         await writeConfig(true);
 
         const agents = JSON.parse(run("debug", "agents"));
+        run("mcp", "list");
         const mcps = await probe("fixture-mcp.json", {});
-        const denies = (agent, name) =>
-          agent?.permissions.some(
-            ({ action, effect }) => action === `${name}_*` && effect === "deny",
-          ) ?? false;
+        const rolePermissions = (role) => agents.find(({ id }) => id === `frontend/${role}`).permissions;
+        const allows = (rules, action) =>
+          rules.some((rule) => rule.action === action && rule.effect === "allow");
 
         assert.deepEqual(
           (await probe("fixture-agents.json", [])).map(({ id }) => id).sort(),
@@ -130,27 +130,41 @@ it(
           "imagetooling",
           "storybook",
           "open-pencil",
+          "osp-marketing-tools",
           "my-seo",
           "my-metrics",
           "my-traffic",
         ]) {
           assert.equal(Object.hasOwn(mcps, name), true, name);
         }
-        assert.equal(
-          denies(
-            agents.find(({ id }) => id === "frontend/ui"),
-            "my-seo",
-          ),
-          true,
-        );
-        assert.equal(
-          denies(
-            agents.find(({ id }) => id === "frontend/seo"),
-            "storybook",
-          ),
-          true,
-        );
+        for (const role of ["ui", "seo", "analytics"]) {
+          assert.ok(rolePermissions(role).some(
+            ({ action, resource, effect }) => action === "*" && resource === "*" && effect === "deny",
+          ));
+        }
+        assert.ok(allows(rolePermissions("ui"), "storybook_*"));
+        assert.ok(!allows(rolePermissions("ui"), "my-seo_*"));
+        assert.ok(allows(rolePermissions("seo"), "my-seo_*"));
+        assert.ok(!allows(rolePermissions("seo"), "storybook_*"));
+        assert.ok(allows(rolePermissions("analytics"), "my-metrics_*"));
+        assert.ok(!allows(rolePermissions("analytics"), "edit"));
         assert.doesNotMatch(await log(), /failed to load plugin/);
+      });
+
+      await t.test("refuses a colliding MCP namespace in OpenCode", async () => {
+        await rm(path.join(root, "fixture-mcp.json"));
+        await writeFile(
+          path.join(root, "opencode.json"),
+          JSON.stringify({
+            mcp: { servers: {
+              BROWSE: { type: "local", command: ["fixture-not-executed"], disabled: true },
+            } },
+          }),
+        );
+        run("mcp", "list");
+        const agents = JSON.parse(run("debug", "agents"));
+        assert.ok(!agents.some(({ id }) => id.startsWith("frontend/")));
+        assert.equal(await probe("fixture-mcp.json", null), null);
       });
     } finally {
       await rm(root, { recursive: true, force: true });

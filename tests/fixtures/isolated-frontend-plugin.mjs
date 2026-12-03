@@ -2,7 +2,6 @@
 // plugin registers and disables every MCP server so no process starts.
 import { Plugin } from "@opencode/plugin";
 import { writeFileSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import frontend from "../fixtures/frontend-under-test.mjs";
 
@@ -37,17 +36,20 @@ export default Plugin.define({
           }),
       },
       mcp: {
-        transform: async (apply) => {
+        transform: (apply) => context.mcp.transform((editor) => {
           const servers = new Map();
-          apply(servers);
-          await writeFile(
+          apply({
+            list: () => editor.list(),
+            set: (name, config) => {
+              servers.set(name, config);
+              editor.set(name, { ...config, disabled: true });
+            },
+          });
+          writeFileSync(
             path.join(context.location.directory, "fixture-mcp.json"),
             JSON.stringify(Object.fromEntries(servers)),
           );
-          return context.mcp.transform((editor) => {
-            for (const [name, config] of servers) editor.set(name, { ...config, disabled: true });
-          });
-        },
+        }),
       },
     });
   },

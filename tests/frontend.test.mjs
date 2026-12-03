@@ -20,7 +20,7 @@ async function registeredServers(options) {
     options,
   );
   const servers = new Map();
-  transform?.({ set: (name, config) => servers.set(name, config) });
+  transform?.({ list: () => [], set: (name, config) => servers.set(name, config) });
   return servers;
 }
 
@@ -28,7 +28,10 @@ describe("CruzNess frontend package", () => {
   it("registers the built-in servers and mounts imagetooling on the project", async () => {
     const servers = await registeredServers({ enabled: true, directory: "C:/proj" });
 
-    assert.deepEqual([...servers.keys()], ["browse", "imagetooling", "storybook", "open-pencil"]);
+    assert.deepEqual(
+      [...servers.keys()],
+      ["browse", "imagetooling", "storybook", "open-pencil", "osp-marketing-tools"],
+    );
     assert.deepEqual(servers.get("browse"), {
       type: "local",
       command: ["npx", "-y", "@opencode/browse", "mcp"],
@@ -62,7 +65,16 @@ describe("CruzNess frontend package", () => {
 
     assert.deepEqual(
       [...servers.keys()],
-      ["my-seo", "my-metrics", "my-traffic", "browse", "imagetooling", "storybook", "open-pencil"],
+      [
+        "my-seo",
+        "my-metrics",
+        "my-traffic",
+        "browse",
+        "imagetooling",
+        "storybook",
+        "open-pencil",
+        "osp-marketing-tools",
+      ],
     );
     assert.equal(servers.get("my-metrics").url, "https://example.test/mcp");
   });
@@ -109,7 +121,7 @@ describe("CruzNess frontend package", () => {
     }
   });
 
-  it("gives each agent its own skills, sharing only web guidance", async () => {
+  it("keeps frontend prompts independent of tool providers and skill inventories", async () => {
     const ui = await readFile(
       new URL("../extensions/frontend/agents/ui.md", import.meta.url),
       "utf8",
@@ -123,41 +135,15 @@ describe("CruzNess frontend package", () => {
       "utf8",
     );
 
-    assert.ok(
-      ui.includes("verification") || ui.includes("browser"),
-      "ui agent must verify in the browser",
-    );
-    assert.ok(!ui.includes("playwright"), "playwright is replaced by Browse");
-    assert.ok(!seo.includes("playwright"), "playwright is replaced by Browse");
-    assert.ok(
-      analytics.includes("behavior") || analytics.includes("traffic"),
-      "analytics agent must own behavior/traffic data",
-    );
-    assert.ok(!seo.includes("clarity_*: true"), "clarity belongs to analytics");
-    assert.ok(!seo.includes("`clarity` —"), "seo agent must not list the clarity MCP");
-    assert.ok(
-      !analytics.includes("`clarity` —"),
-      "analytics agent must not hardcode the clarity MCP",
-    );
-    assert.ok(
-      !analytics.includes("`google-analytics` —"),
-      "analytics agent must not hardcode the google-analytics MCP",
-    );
-    assert.ok(seo.includes("analytics agent"), "seo agent must hand traffic work to analytics");
-
-    for (const skill of [
-      "frontend-design",
-      "design-taste-frontend",
-      "impeccable",
-      "gsap-core",
-      "transitions-dev",
-    ]) {
-      assert.ok(ui.includes(skill), `ui agent must reference ${skill}`);
-      assert.ok(!seo.includes(skill), `seo agent must not claim ${skill}`);
+    for (const agent of [ui, seo, analytics]) {
+      assert.doesNotMatch(
+        agent,
+        /\b(?:storybook|open-pencil|osp-marketing-tools|playwright|clarity|google-analytics|gsap-core|frontend-design)\b|localhost/i,
+      );
     }
-    assert.ok(ui.includes("modern-web-guidance"));
-    assert.ok(seo.includes("modern-web-guidance"));
-    assert.ok(analytics.includes("modern-web-guidance"));
+    assert.match(ui, /browser/);
+    assert.match(seo, /crawl/);
+    assert.match(analytics, /behavior|traffic/);
   });
 
   it("vendors the small skill wrappers and indexes the rest", async () => {
@@ -368,7 +354,7 @@ describe("CruzNess frontend package", () => {
     assert.match(gitignore, /^\/\.env\.local$/m);
   });
 
-  it("denies each role the MCPs owned by another role", () => {
+  it("allows only assigned MCPs and role-specific native tools", () => {
     const permissions = frontendAgentPermissions({
       seo: { ...remote, name: "my-seo" },
       analytics: [
@@ -376,34 +362,61 @@ describe("CruzNess frontend package", () => {
         { ...remote, name: "my-traffic" },
       ],
     });
-    const denies = (role, action, resource = "*") =>
+    const allows = (role, action, resource = "*") =>
       permissions[role].some(
-        (rule) => rule.action === action && rule.resource === resource && rule.effect === "deny",
+        (rule) => rule.action === action && rule.resource === resource && rule.effect === "allow",
       );
     assert.deepEqual(Object.keys(permissions).sort(), ["analytics", "seo", "ui"]);
-    assert.ok(denies("ui", "my-seo_*"));
-    assert.ok(denies("seo", "my-metrics_*") && denies("seo", "my-traffic_*"));
-    assert.ok(denies("analytics", "storybook_*"));
-    assert.ok(denies("ui", "opencode_list_mcp_resources", "my-seo"));
-    assert.ok(denies("ui", "opencode_read_mcp_resource", "my-seo:*"));
-    assert.ok(!denies("seo", "my-seo_*"));
-    assert.ok(!denies("analytics", "my-traffic_*"));
+    for (const role of Object.keys(permissions)) {
+      assert.deepEqual(permissions[role][0], { action: "*", resource: "*", effect: "deny" });
+      assert.ok(!allows(role, "execute"));
+    }
+    assert.ok(!allows("ui", "my-seo_*"));
+    assert.ok(!allows("ui", "opencode_read_mcp_resource", "my-seo:*"));
+    assert.ok(allows("seo", "my-seo_*"));
+    assert.ok(allows("seo", "opencode_list_mcp_resources", "my-seo"));
+    assert.ok(allows("seo", "opencode_read_mcp_resource", "my-seo:*"));
+    assert.ok(allows("analytics", "my-metrics_*") && allows("analytics", "my-traffic_*"));
+    assert.ok(allows("ui", "edit") && allows("seo", "edit"));
+    assert.ok(allows("analytics", "read") && !allows("analytics", "edit"));
+  });
+
+  it("keeps the built-in OSP marketing tools with SEO", () => {
+    const permissions = frontendAgentPermissions();
+    const allows = (role, action) =>
+      permissions[role].some((rule) => rule.action === `${action}_*` && rule.effect === "allow");
+    assert.ok(allows("seo", "osp-marketing-tools"));
+    assert.ok(!allows("ui", "osp-marketing-tools"));
+    assert.ok(!allows("analytics", "osp-marketing-tools"));
+  });
+
+  it("rejects normalized MCP namespace collisions before publishing any server", async () => {
+    for (const name of ["browse_preview", "browse.preview", "BROWSE"]) {
+      const connector = { type: "local", command: ["fixture-not-executed"] };
+      const servers = new Map([[name, connector]]);
+      const context = {
+        mcp: {
+          transform: async (apply) => apply({
+            list: () => [...servers],
+            set: (name, config) => servers.set(name, config),
+          }),
+        },
+      };
+      await assert.rejects(registerFrontendMcpServers(context, { enabled: true }), /namespace/i);
+      assert.deepEqual([...servers], [[name, connector]]);
+    }
   });
 
   it("reserves every built-in MCP name and tool prefix", async () => {
     const names = [...(await registeredServers({ enabled: true })).keys()];
-
     const permissions = frontendAgentPermissions();
-    assert.deepEqual(permissions.ui, []);
-    for (const role of ["seo", "analytics"]) {
-      assert.deepEqual(
-        permissions[role],
-        names.flatMap((name) => [
-          { action: `${name}_*`, resource: "*", effect: "deny" },
-          { action: "opencode_list_mcp_resources", resource: name, effect: "deny" },
-          { action: "opencode_read_mcp_resource", resource: `${name}:*`, effect: "deny" },
-        ]),
-      );
+    const allows = (role, name) =>
+      permissions[role].some((rule) => rule.action === `${name}_*` && rule.effect === "allow");
+
+    assert.ok(!allows("seo", "browse"));
+    for (const name of names) assert.ok(!allows("analytics", name), name);
+    for (const name of ["browse", "imagetooling", "storybook", "open-pencil"]) {
+      assert.ok(allows("ui", name), name);
     }
 
     for (const name of names) {

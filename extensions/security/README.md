@@ -1,0 +1,239 @@
+# Paquete security
+
+Implementa el [contrato de paquetes de extensión](../../ARCHITECTURE.md#04-extension-packages);
+este documento solo recoge lo específico de seguridad. El [paquete frontend](../frontend/README.md)
+es la implementación de referencia.
+
+Dos agentes (`appsec` y `pentest`), dos skills vendorizadas, SonarQube integrado
+y MCPs opcionales que declares bajo `security.tools`. No es un escáner por sí
+mismo; conecta los que el usuario tenga y verifica sus hallazgos.
+
+## Principios
+
+1. Verifica los hallazgos con evidencias. Usa escáneres cuando añadan cobertura;
+   un LLM solo no es un control de seguridad.
+2. MCP solo cuando aporta estado o contexto remoto. Si el scanner ya es un CLI,
+   no añadas un MCP: el usuario lo ejecuta y su informe entra como evidencia.
+3. Los agentes no lanzan escaneos activos contra servicios.
+4. Cuentas, tokens y targets viven en el entorno del usuario y no se commitean.
+5. Plugins y skills corren con los permisos del agente: se revisan y se fijan
+   versiones antes de instalarlos.
+
+## Activación
+
+```yaml
+security:
+  enabled: true
+  tools:
+    appsec:
+      - name: semgrep
+        type: local
+        command: ["semgrep", "mcp"]
+      - name: trivy
+        type: local
+        command: ["trivy", "mcp"]
+      - name: socket
+        type: remote
+        url: https://mcp.socket.dev/
+    pentest:
+      name: burp
+      type: remote
+      url: http://127.0.0.1:9876/mcp
+```
+
+- Con `security.enabled: true`, SonarQube se registra siempre. `security.tools`
+  solo añade extras: Semgrep, Trivy, un SaaS o Burp/ZAP. Los extras que necesitan
+  binario o cuenta los instalas tú; SonarQube no es opcional.
+- `security.tools.appsec` admite varias definiciones, pero se recomienda **un
+  solo proveedor SaaS** para no solapar escáneres ni duplicar credenciales.
+- `security.tools.pentest` admite una sola definición. El agente no requiere un
+  proveedor para revisar evidencia existente.
+
+## Agentes
+
+Dos especialistas con MCPs disjuntos, igual que frontend. No hay un tercero de
+cloud: IaC, contenedores y cloud pertenecen a Deploy, no a Security.
+
+| Agente  | Fichero                                 | MCPs                                                                 | Skills                                                                                                                                 | Cobertura                                                                     |
+| ------- | --------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| AppSec  | `extensions/security/agents/appsec.md`  | `sonarqube` (base) y `security.tools.appsec` (Semgrep, Trivy o SaaS) | `security-review`, `threat-model`, `owasp-security`, `differential-review`, `static-analysis`, `supply-chain-risk-auditor`, `fp-check` | Revisión de código, authn/authz, secretos, dependencias, IaC, threat modeling |
+| Pentest | `extensions/security/agents/pentest.md` | Ningún MCP requerido                                                 | Ninguna skill requerida                                                                                                                | Revisión de evidencia dinámica existente de un objetivo autorizado            |
+
+`security/appsec` puede leer y buscar en el proyecto, cargar skills y usar sus
+MCP asignados. `security/pentest` solo puede leer archivos del proyecto:
+no puede usar MCP, aunque `security.tools.pentest` registre uno. Exige un
+`scope.md` con objetivo, ventana, autorización y exclusiones antes de revisar
+evidencia. Ninguno tiene edición, shell, delegación ni Code Mode.
+
+## MCPs
+
+### Recomendados, sin cuenta
+
+No se registran por defecto. Se declaran bajo `security.tools.appsec` como
+`type: local` cuando el binario esté instalado en la máquina.
+
+| Servidor  | Arranque                                 | Qué aporta                                                                      | Notas                                                                                                                  |
+| --------- | ---------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `semgrep` | `semgrep mcp`                            | SAST con más de 10.000 reglas y reglas propias; el agente itera sobre hallazgos | Licencia LGPL-2.1. El repo `semgrep/mcp` está archivado: el servidor vive ahora en el binario oficial (`semgrep mcp`). |
+| `trivy`   | `trivy plugin install mcp` + `trivy mcp` | Contenedores, IaC, secretos, SBOM y licencias                                   | Apache-2.0. El plugin MCP se instala aparte; comprobar que la plataforma tenga binario publicado.                      |
+
+`semgrep` cubre SAST; las reglas de secrets y supply chain de Semgrep dependen
+del plan contratado. No lo vendas como escáner de secretos si usas el plan OSS.
+
+### SaaS, elegir uno
+
+| Servidor      | Arranque                                                                | Qué aporta                                                        | Cuándo elegirlo                                                          |
+| ------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `snyk`        | `snyk mcp` (servidor local; flags en la doc de Snyk) y `snyk auth`      | SCA, SAST, IaC, contenedores, secretos y SBOM en un solo servidor | Ya se paga Snyk; es la opción con más cobertura por una sola integración |
+| `socket`      | `https://mcp.socket.dev/` con OAuth                                     | Cadena de suministro: malware, typosquatting y riesgo de paquetes | El foco es supply chain y no se quiere otra cuenta de SAST               |
+| `gitguardian` | `uvx --from git+https://github.com/GitGuardian/ggmcp.git gg-mcp-server` | Incidentes de secretos y su remediación                           | La organización ya usa GitGuardian; si no, `gitleaks` por CLI es gratis  |
+
+`github` no aparece aquí a propósito: el core lo registra como servidor propio y
+los agentes de este paquete solo reciben los suyos, así que no lo usan, y
+declararlo en `security.tools` falla por nombre reservado.
+
+Recomendación sin coste: `semgrep` + `trivy`. Añadir Snyk solo si ya está
+contratado; Socket si el problema es la cadena de suministro; GitGuardian solo si
+la organización lo usa.
+
+### SonarQube (base)
+
+Se registra siempre que el paquete está activo; no se declara en `cruzness.yml`.
+Requiere Docker y dos variables del entorno, documentadas en `.env.example`:
+
+- `SONARQUBE_TOKEN`: token de tipo USER (Server) o de Cloud.
+- `SONARQUBE_URL`: URL del servidor (también en Cloud).
+
+Solo esas dos variables se pasan al contenedor (`-e SONARQUBE_TOKEN -e
+SONARQUBE_URL`); no hay secretos en el repositorio. El servidor no se puede
+desactivar desde el yml: si faltan las variables, el MCP falla al conectar y el
+resto de agentes sigue funcionando.
+
+El contenedor oficial `sonarsource/sonarqube-mcp` expone issues, quality gates,
+security hotspots, dependency risks, cobertura, proyectos, reglas, fuentes y
+duplicaciones con su configuración por defecto. Si quieres recortar contexto,
+añade `SONARQUBE_TOOLSETS` al `command` del servidor en `src/security-config.mjs`;
+no es una opción del yml.
+
+### Otras herramientas
+
+`security.tools.appsec` y `security.tools.pentest` siguen disponibles para
+Snyk, Socket, GitGuardian, Burp o ZAP. Son opcionales; SonarQube no.
+
+### Pentest, opt-in
+
+Estos son ejemplos de servidores configurables, no pasos del agente ni
+permisos para ejecutar sus capacidades. `security/pentest` solo revisa
+evidencia existente aportada por el usuario; no contacta con el objetivo.
+
+| Servidor | Arranque                                               | Qué aporta                              | Notas                                                                                      |
+| -------- | ------------------------------------------------------ | --------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `burp`   | Extensión oficial de Burp; `http://127.0.0.1:9876/mcp` | Proxy, historial, repeater e issues     | PortSwigger oficial, GPL-3.0. OpenCode V2 conecta por Streamable HTTP; no hace falta proxy |
+| `zap`    | `dtkmn/mcp-zap-server` (Docker/Compose)                | Crawl, escaneo pasivo/activo e informes | No oficial y no afiliado a ZAP. Útil si no hay licencia de Burp; revisar el compose antes  |
+
+`security.tools.pentest` registra el servidor en OpenCode, pero ninguno de los
+dos agentes del paquete puede llamarlo: la denegación por defecto lo bloquea.
+
+Nuclei y similares quedan fuera hasta que exista una necesidad concreta: son
+escáneres activos, con más riesgo operativo que valor para un baseline de código.
+
+## Endurecimiento opcional
+
+El paquete no los registra: son plugins de terceros que añades tú en
+`opencode.json` (clave `plugins` en V2) con su versión fijada.
+
+| Plugin                           | Versión probada | Qué hace                                                                  | Cuándo usarlo                                                                     |
+| -------------------------------- | --------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `opencode-warden`                | `2.2.0`         | Detecta y redacta secretos, bloquea rutas sensibles y deja auditoría      | Recomendado por defecto en V2 (requiere >= 2.0.18)                                |
+| `@hamzaabili/opencode-integrity` | `0.1.2`         | Fija plugins, descripciones/esquemas de tools MCP y skills; detecta drift | Recomendado si el baseline se comparte: se commitea `opencode.lock.json`          |
+| `opencode-sandbox`               | `0.7.0`         | Sandbox de sistema operativo para `shell`                                 | Solo Linux/macOS. En Windows no está soportado: en `enforce` bloquea los comandos |
+
+Límites que hay que decir en voz alta:
+
+- Warden ejecuta hooks en orden de registro y no puede garantizar que su
+  redacción sea la última mutación; el host y el resto de plugins se consideran
+  confiables. No es un sandbox.
+- `opencode-integrity` en `enforce` es fail-closed para drift de assets, no un
+  sandbox; un plugin ya cargado no se descarga hasta reiniciar OpenCode.
+- `opencode-injection-guard` queda fuera: solo soporta OpenCode V1.
+- HOL Guard y suites antivirus similares se dejan para una evaluación aparte por
+  superficie y complejidad, no como dependencia por defecto.
+
+## Skills
+
+Dos skills vendorizadas en el paquete y varias externas que se instalan a mano.
+
+### Vendorizadas (CruzNess)
+
+| Skill             | Qué hace                                                                                                                                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `security-review` | Toma los informes de los escáneres, deduplica, verifica cada hallazgo contra el código y reporta `fichero:línea`, severidad, OWASP/CWE y confianza. No inventa hallazgos ni acepta el output del scanner sin comprobarlo. |
+| `threat-model`    | STRIDE sobre el diff o la arquitectura: activos, límites de confianza, casos de abuso y supuestos. Salida corta y accionable.                                                                                             |
+
+Son dos porque cubren dos momentos distintos: revisar código y revisar diseño.
+Un tercer wrapper solaparía con `security-review`.
+
+### Externas (manual)
+
+| Fuente                    | Skills                                                                                                                                                        | Licencia     | Por qué                                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------- |
+| `trailofbits/skills`      | `differential-review`, `static-analysis` (`codeql`, `semgrep`, `sarif-parsing`), `supply-chain-risk-auditor`, `fp-check`, `insecure-defaults`, `cvss-scoring` | CC-BY-SA-4.0 | Auditoría real: revisión diferencial, análisis estático, falsos positivos y severidad |
+| `agamm/claude-code-owasp` | `owasp-security`                                                                                                                                              | MIT          | OWASP Top 10:2025, ASVS 5.0 y seguridad de agentes en una sola skill                  |
+
+Instalación con el mismo CLI que frontend (dos ejemplos; repite con `--skill`
+para el resto):
+
+```sh
+npx -y skills add https://github.com/trailofbits/skills --skill differential-review --agent opencode --copy --yes
+npx -y skills add https://github.com/agamm/claude-code-owasp --skill owasp-security --agent opencode --copy --yes
+```
+
+El CLI instala en `.agents/skills/`. Sin lock, actualizar es volver a ejecutar el
+comando y revisar el diff de la skill.
+
+CC-BY-SA-4.0 obliga a atribución y a compartir igual; si se vendoriza contenido
+de Trail of Bits hay que conservar licencia y aviso. Las skills se ejecutan con
+permisos completos: el CLI ya muestra el análisis de Socket/Snyk, pero la
+revisión final es humana.
+
+## CLI sin MCP
+
+Estos escáneres no llevan servidor MCP. El agente no tiene shell: los ejecutas
+tú y le pasas el JSON o SARIF; él deduplica los hallazgos y los verifica contra
+el código. Añadir un MCP por cada uno duplicaría herramientas y contexto.
+
+| Herramienta   | Uso                                                    | Licencia   |
+| ------------- | ------------------------------------------------------ | ---------- |
+| `gitleaks`    | Secretos en el árbol y en el historial de Git          | MIT        |
+| `trufflehog`  | Secretos con verificación y historial                  | AGPL-3.0   |
+| `osv-scanner` | Dependencias contra OSV.dev                            | Apache-2.0 |
+| `checkov`     | IaC: Terraform, Kubernetes, Dockerfile, CloudFormation | Apache-2.0 |
+| `semgrep`     | SAST por CLI y reglas propias                          | LGPL-2.1   |
+| `trivy`       | Contenedores, IaC, secretos y SBOM por CLI             | Apache-2.0 |
+| `codeql`      | Análisis semántico profundo (requiere GHAS/CodeQL)     | MIT (CLI)  |
+
+Elegir uno por categoría: `gitleaks` **o** `trufflehog`; `osv-scanner` **o**
+`trivy` para SCA. Ejecutar los dos a la vez solo duplica hallazgos.
+
+## Descartado a propósito
+
+- `semgrep/mcp` como repo independiente: está archivado y el servidor se mudó al
+  binario `semgrep`.
+- Un MCP para `gitleaks` o `osv-scanner`: no hay servidor oficial y el CLI ya
+  devuelve JSON estable.
+- Activar todos los SaaS a la vez: solapan categorías y multiplican cuentas.
+- Dejar que el LLM sea el único escáner: no es reproducible ni auditable.
+
+## Estado y límites
+
+- El paquete está implementado. Al activarlo registra los dos agentes, las dos
+  skills y SonarQube; los escáneres extra solo si los declaras. No instala
+  binarios.
+- Las skills externas se instalan a mano; añadir el lock es el siguiente trabajo
+  si el paquete se mantiene.
+- SonarQube, Snyk, Socket, GitGuardian y Semgrep no se prueban en CI: son
+  servicios o binarios externos. Los tests cubren configuración, registro,
+  permisos y el contenido de agentes y skills.
+- Los permisos de estos agentes se registran en OpenCode con denegación por
+  defecto. No son un sandbox para los procesos de los conectores ni sustituyen
+  las políticas del runtime.
