@@ -41,8 +41,27 @@ describe("environment configuration", () => {
     const packageJson = JSON.parse(
       await readFile(new URL("../package.json", import.meta.url), "utf8"),
     );
+    assert.equal(packageJson.name, "opencode-cruzness");
+    assert.equal(packageJson.private, undefined);
+    assert.equal(packageJson.exports["."], "./plugin/index.js");
+    assert.equal(packageJson.exports["./tui"], "./plugin/tui.js");
+    assert.equal(packageJson.dependencies["@opencode/plugin"], "2.4.4");
+    assert.equal(packageJson.repository.url, "https://github.com/javizuurc/cruzness.git");
+    const publishWorkflow = await readFile(
+      new URL("../.github/workflows/publish-npm.yml", import.meta.url),
+      "utf8",
+    );
+    assert.match(publishWorkflow, /id-token:\s*write/);
+    assert.match(publishWorkflow, /npm publish --access public/);
     assert.equal(packageJson.dependencies["context-mode"], "2.2.4");
     assert.equal(packageJson.dependencies["@dietrichgebert/ponytail"], "5.3.3");
+    const packageServer = await readFile(new URL("../plugin/index.js", import.meta.url), "utf8");
+    assert.match(packageServer, /id:\s*"cruzness"/);
+    assert.match(packageServer, /registerCruznessMcpServers/);
+    assert.match(packageServer, /registerExtensionContent/);
+    const packageTui = await readFile(new URL("../plugin/tui.js", import.meta.url), "utf8");
+    assert.match(packageTui, /@opencode\/plugin\/tui/);
+    assert.match(packageTui, /registerTaskCompletionNotification/);
     assert.match(
       await readFile(new URL("../.opencode/plugins/context-mode.js", import.meta.url), "utf8"),
       /from ["']context-mode["']/,
