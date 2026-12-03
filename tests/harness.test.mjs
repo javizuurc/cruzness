@@ -115,12 +115,12 @@ describe("environment configuration", () => {
       new URL("../.opencode/plugins/context-mode.js", import.meta.url),
       "utf8",
     );
-    assert.match(contextMode, /id:\s*"context-mode"/);
+    assert.match(contextMode, /export\s+\{\s*default\s*\}\s+from\s+["']context-mode["']/);
     const ponytail = await readFile(
       new URL("../.opencode/plugins/ponytail.js", import.meta.url),
       "utf8",
     );
-    assert.match(ponytail, /id:\s*"ponytail"/);
+    assert.match(ponytail, /export\s+\{\s*default\s*\}\s+from\s+["']@dietrichgebert\/ponytail["']/);
     await assert.rejects(readFile(new URL("../opencode.json", import.meta.url)), {
       code: "ENOENT",
     });
