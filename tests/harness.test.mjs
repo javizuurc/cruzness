@@ -37,7 +37,7 @@ describe("environment configuration", () => {
     assert.ok(!config.includes("frontend_mcp"), "no legacy frontend_mcp key");
   });
 
-  it("ships third-party plugins as harness dependencies and auto-discovered local adapters", async () => {
+  it("keeps third-party plugins optional and auto-discovers local adapters", async () => {
     const packageJson = JSON.parse(
       await readFile(new URL("../package.json", import.meta.url), "utf8"),
     );
@@ -111,8 +111,16 @@ describe("environment configuration", () => {
     assert.match(cruznessFrontend, /id:\s*"cruzness\.frontend"/);
     assert.match(cruznessFrontend, /registerFrontendMcpServers/);
     assert.match(cruznessFrontend, /config\.frontend/);
-    assert.equal((await import("../.opencode/plugins/context-mode.js")).default.id, "context-mode");
-    assert.equal((await import("../.opencode/plugins/ponytail.js")).default.id, "ponytail");
+    const contextMode = await readFile(
+      new URL("../.opencode/plugins/context-mode.js", import.meta.url),
+      "utf8",
+    );
+    assert.match(contextMode, /id:\s*"context-mode"/);
+    const ponytail = await readFile(
+      new URL("../.opencode/plugins/ponytail.js", import.meta.url),
+      "utf8",
+    );
+    assert.match(ponytail, /id:\s*"ponytail"/);
     await assert.rejects(readFile(new URL("../opencode.json", import.meta.url)), {
       code: "ENOENT",
     });
