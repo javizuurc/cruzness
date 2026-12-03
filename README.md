@@ -159,6 +159,21 @@ Future work only; nothing here is committed or scheduled. Every future package f
 
 The Review package registers its tooling once (coverage and test-runner wrappers) and its agents share it, so a project enables one package instead of repeating the same tools per domain. Deploy may ship as `operations`/`devops` instead, merging release and infrastructure agents; infrastructure hardening that is not a review belongs there, not in Review. Boundaries between packages stay open until each one is specified. Security already ships as its own optional package (see [Security package](#security-package-optional)); Review keeps testing and code review.
 
+### Tooling to evaluate
+
+Candidates from tooling research, not adopted and not measured yet. Each one is a trial, not a package: it needs a matched benchmark ([metrics](PRD.md#4-success-metrics)) before it changes the baseline, and anything adopted goes through the [shared package contract](ARCHITECTURE.md#04-extension-packages).
+
+| Candidate                                   | What it would change                                                               | Before adopting                                                                                             |
+| ------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| [RTK](https://github.com/rtk-ai/rtk)        | Compresses command output for OpenCode                                             | Measure whether it saves beyond context-mode; the advertised saving is on command output, not total cost    |
+| [tgrep](https://github.com/microsoft/tgrep) | Indexes a repository for repeated searches                                         | Trial in large repos only; it has no native OpenCode integration and its benchmarks assume a prebuilt index |
+| Parallel CI jobs                            | Splits lint, format, and test into parallel jobs, keeping one required final check | High fit with the current sequential `ci.yml`; each job repeats `npm ci`, so compare runner minutes         |
+| Knip                                        | Reports unused files, exports, and dependencies                                    | Confirm it finds real problems that `oxlint` does not cover                                                 |
+| Landmines                                   | Extra Oxlint rules for CI                                                          | Verify compatibility with the pinned `oxlint` version and no duplicated rules                               |
+| Matt Pocock skills                          | TDD, clarify-before-implement, and error-triage ideas                              | Adapt the useful ideas as OpenCode skills; do not vendor the Claude Code package                            |
+
+Already evaluated and covered, so not repeated here: context-mode, ponytail, SonarQube (in the [security package](#security-package-optional)), and Spec Kit (an optional method).
+
 ### Far future
 
 Model and agent router: route each task to the model and agent best suited to it by capability and cost, configured in `cruzness.yml`, instead of a fixed model assignment.
