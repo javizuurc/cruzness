@@ -106,7 +106,8 @@ it(
         const agents = JSON.parse(run("debug", "agents"));
         run("mcp", "list");
         const mcps = await probe("fixture-security-mcp.json", {});
-        const rolePermissions = (role) => agents.find(({ id }) => id === `security/${role}`).permissions;
+        const rolePermissions = (role) =>
+          agents.find(({ id }) => id === `security/${role}`).permissions;
         const allows = (rules, action) =>
           rules.some((rule) => rule.action === action && rule.effect === "allow");
 
@@ -119,9 +120,12 @@ it(
           assert.equal(Object.hasOwn(mcps, name), true, name);
         }
         for (const role of ["appsec", "pentest"]) {
-          assert.ok(rolePermissions(role).some(
-            ({ action, resource, effect }) => action === "*" && resource === "*" && effect === "deny",
-          ));
+          assert.ok(
+            rolePermissions(role).some(
+              ({ action, resource, effect }) =>
+                action === "*" && resource === "*" && effect === "deny",
+            ),
+          );
         }
         assert.ok(allows(rolePermissions("appsec"), "sonarqube_*"));
         assert.ok(!allows(rolePermissions("appsec"), "burp_*"));

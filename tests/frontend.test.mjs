@@ -396,10 +396,11 @@ describe("CruzNess frontend package", () => {
       const servers = new Map([[name, connector]]);
       const context = {
         mcp: {
-          transform: async (apply) => apply({
-            list: () => [...servers],
-            set: (name, config) => servers.set(name, config),
-          }),
+          transform: async (apply) =>
+            apply({
+              list: () => [...servers],
+              set: (name, config) => servers.set(name, config),
+            }),
         },
       };
       await assert.rejects(registerFrontendMcpServers(context, { enabled: true }), /namespace/i);

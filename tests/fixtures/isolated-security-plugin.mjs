@@ -36,20 +36,21 @@ export default Plugin.define({
           }),
       },
       mcp: {
-        transform: (apply) => context.mcp.transform((editor) => {
-          const servers = new Map();
-          apply({
-            list: () => editor.list(),
-            set: (name, config) => {
-              servers.set(name, config);
-              editor.set(name, { ...config, disabled: true });
-            },
-          });
-          writeFileSync(
-            path.join(context.location.directory, "fixture-security-mcp.json"),
-            JSON.stringify(Object.fromEntries(servers)),
-          );
-        }),
+        transform: (apply) =>
+          context.mcp.transform((editor) => {
+            const servers = new Map();
+            apply({
+              list: () => editor.list(),
+              set: (name, config) => {
+                servers.set(name, config);
+                editor.set(name, { ...config, disabled: true });
+              },
+            });
+            writeFileSync(
+              path.join(context.location.directory, "fixture-security-mcp.json"),
+              JSON.stringify(Object.fromEntries(servers)),
+            );
+          }),
       },
     });
   },
