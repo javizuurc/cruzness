@@ -45,6 +45,8 @@ describe("environment configuration", () => {
     assert.equal(packageJson.private, undefined);
     assert.equal(packageJson.exports["."], "./plugin/index.js");
     assert.equal(packageJson.exports["./tui"], "./plugin/tui.js");
+    assert.equal(packageJson.bin["cruzness-setup-development"], "./scripts/setup-development.mjs");
+    assert.ok(packageJson.files.includes("scripts/setup-development.mjs"));
     assert.equal(packageJson.dependencies["@opencode/plugin"], "2.4.4");
     assert.equal(packageJson.repository.url, "https://github.com/javizuurc/cruzness.git");
     const publishWorkflow = await readFile(
@@ -53,8 +55,8 @@ describe("environment configuration", () => {
     );
     assert.match(publishWorkflow, /id-token:\s*write/);
     assert.match(publishWorkflow, /npm publish --access public/);
-    assert.equal(packageJson.dependencies["context-mode"], "2.2.4");
-    assert.equal(packageJson.dependencies["@dietrichgebert/ponytail"], "5.3.3");
+    assert.equal(packageJson.dependencies["context-mode"], undefined);
+    assert.equal(packageJson.dependencies["@dietrichgebert/ponytail"], undefined);
     const packageServer = await readFile(new URL("../plugin/index.js", import.meta.url), "utf8");
     assert.match(packageServer, /id:\s*"cruzness"/);
     assert.match(packageServer, /registerCruznessMcpServers/);

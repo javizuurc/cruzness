@@ -126,12 +126,13 @@ development:
 ```
 
 If `development` is omitted, no methodology is selected. To initialize Spec
-Kit's OpenCode integration explicitly, run `npm run setup:development` from the
+Kit's OpenCode integration explicitly, run
+`npx --yes --package=opencode-cruzness cruzness-setup-development` from the
 project root. This uses `uvx` and may add `.specify/` and `.opencode/commands/`
-files; review the resulting diff. For a non-empty repository, opt in to
-Spec Kit's overwrite behavior only after committing or stashing your work:
-`npm run setup:development -- --force`. CruzNess never runs the setup
-automatically.
+files; review the resulting diff. For a non-empty repository, opt in to Spec
+Kit's overwrite behavior only after committing or stashing your work:
+`npx --yes --package=opencode-cruzness cruzness-setup-development --force`.
+CruzNess never runs the setup automatically.
 
 ### Frontend package (optional)
 
