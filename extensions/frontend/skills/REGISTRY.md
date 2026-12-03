@@ -3,7 +3,7 @@
 Catálogo de skills del paquete frontend, llevadas desde ivanHomePage. Los
 wrappers vendored (`frontend-design` y `design-taste-frontend`) viven en
 `extensions/frontend/skills/` y el plugin los registra mediante el SDK de
-OpenCode cuando `frontend.enabled` es `true`. El resto se instala y actualiza desde sus repos
+OpenCode cuando `extensions.frontend.enabled` es `true`. El resto se instala y actualiza desde sus repos
 de origen con `node extensions/frontend/scripts/sync-skills.mjs` (orígenes fijados en
 `extensions/frontend/skills-lock.json`), que instala en `.agents/skills/`, el
 directorio que OpenCode descubre en el proyecto y sus ancestros.

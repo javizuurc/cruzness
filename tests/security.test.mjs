@@ -73,7 +73,10 @@ describe("CruzNess security package", () => {
   });
 
   it("rejects unknown roles, a pentest list, and invalid definitions", () => {
-    assert.throws(() => normalizeSecurityTools({ cloud: remote }), /unknown security\.tools role/);
+    assert.throws(
+      () => normalizeSecurityTools({ cloud: remote }),
+      /unknown extensions\.security\.tools role/,
+    );
     assert.throws(
       () => normalizeSecurityTools({ pentest: [remote] }),
       /pentest must be a single server definition/,

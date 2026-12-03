@@ -99,27 +99,28 @@ automatically.
 
 ### Frontend package (optional)
 
-`frontend.enabled: true` enables UI, SEO and analytics agents and their vendored
+`extensions.frontend.enabled: true` enables UI, SEO and analytics agents and their vendored
 skills through the OpenCode plugin SDK, and starts the bundled `browse`,
 `imagetooling` and Storybook MCPs. It is off by default. Reload OpenCode after
 changing the flag. Configure additional SEO, analytics or UI MCPs under
-`frontend.tools`:
+`extensions.frontend.tools`:
 
 ```yaml
-frontend:
-  enabled: true
-  tools:
-    seo:
-      name: my-seo
-      type: remote
-      url: https://example.test/mcp
-    analytics:
-      - name: my-analytics
+extensions:
+  frontend:
+    enabled: true
+    tools:
+      seo:
+        name: my-seo
         type: remote
         url: https://example.test/mcp
-      - name: my-traffic
-        type: remote
-        url: https://example.test/mcp
+      analytics:
+        - name: my-analytics
+          type: remote
+          url: https://example.test/mcp
+        - name: my-traffic
+          type: remote
+          url: https://example.test/mcp
 ```
 
 See the [frontend guide](extensions/frontend/README.md) for Storybook
@@ -129,19 +130,20 @@ how to provide credentials without committing them. SonarQube lives in the
 
 ### Security package (optional)
 
-`security.enabled: true` enables the `appsec` and `pentest` agents, their
+`extensions.security.enabled: true` enables the `appsec` and `pentest` agents, their
 vendored skills, and SonarQube. SonarQube is part of the package, not a YAML
 option: it needs Docker and the `SONARQUBE_TOKEN` and `SONARQUBE_URL` variables
 documented in `.env.example`. If they are missing, the MCP reports a connection
 failure and the agents keep working.
 
 ```yaml
-security:
-  enabled: true
+extensions:
+  security:
+    enabled: true
 ```
 
 Extra scanners (Semgrep, Trivy, Snyk, Socket, GitGuardian, Burp, ZAP) are
-optional and go under `security.tools.<role>`. `appsec` accepts several;
+optional and go under `extensions.security.tools.<role>`. `appsec` accepts several;
 `pentest` accepts exactly one. See the [security guide](extensions/security/README.md)
 for scanner choices, role boundaries, and external skills.
 

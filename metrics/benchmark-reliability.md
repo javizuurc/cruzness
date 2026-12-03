@@ -20,7 +20,7 @@ Frozen failure: `notifcations:\n  task_complete: true\n` parses without error an
 Pass only if:
 
 - A test proves the typo above fails before the fix and rejects after it with the key name in the message.
-- Unknown root keys, unknown keys inside `notifications`, `frontend`, `development` and `frontend.tools` fail; every key in `cruzness.yml.example` still parses.
+- Unknown root keys, unknown keys inside `notifications`, `extensions`, `extensions.frontend`, `development` and `extensions.frontend.tools` fail; every key in `cruzness.yml.example` still parses.
 - The missing-file default and all existing validation messages keep working.
 - Only `src/cruzness-config.mjs` (and, if needed, `src/frontend-config.mjs`) and their tests change; `npm test` passes.
 

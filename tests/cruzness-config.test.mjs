@@ -105,7 +105,7 @@ describe("CruzNess project configuration", () => {
     try {
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: false\nfrontend:\n  enabled: true\n",
+        "notifications:\n  task_complete: false\nextensions:\n  frontend:\n    enabled: true\n",
       );
 
       assert.deepEqual(await readCruznessConfig(directory), {
@@ -126,7 +126,7 @@ describe("CruzNess project configuration", () => {
     try {
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "security:\n  enabled: true\n  tools:\n    appsec:\n      name: semgrep\n      type: local\n      command: [semgrep, mcp]\n",
+        "extensions:\n  security:\n    enabled: true\n    tools:\n      appsec:\n        name: semgrep\n        type: local\n        command: [semgrep, mcp]\n",
       );
 
       assert.deepEqual(await readCruznessConfig(directory), {
@@ -205,9 +205,12 @@ describe("CruzNess project configuration", () => {
     try {
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\nfrontend:\n  enabled: yes\n",
+        "notifications:\n  task_complete: true\nextensions:\n  frontend:\n    enabled: yes\n",
       );
-      await assert.rejects(readCruznessConfig(directory), /frontend\.enabled must be a boolean/);
+      await assert.rejects(
+        readCruznessConfig(directory),
+        /extensions\.frontend\.enabled must be a boolean/,
+      );
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -218,7 +221,7 @@ describe("CruzNess project configuration", () => {
     try {
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\nfrontend:\n  enabled: true\n  tools:\n    seo:\n      name: my-seo\n      type: remote\n      url: https://example.test/mcp\n",
+        "notifications:\n  task_complete: true\nextensions:\n  frontend:\n    enabled: true\n    tools:\n      seo:\n        name: my-seo\n        type: remote\n        url: https://example.test/mcp\n",
       );
 
       assert.deepEqual(await readCruznessConfig(directory), {
@@ -239,30 +242,50 @@ describe("CruzNess project configuration", () => {
     try {
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\nfrontend:\n  enabled: true\nfrontend_mcp:\n  openseo: false\n",
+        "notifications:\n  task_complete: true\nextensions:\n  frontend:\n    enabled: true\nfrontend_mcp:\n  openseo: false\n",
       );
       await assert.rejects(readCruznessConfig(directory), /replaced by frontendTools/);
 
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\nfrontend:\n  enabled: true\n  tools:\n    unknown-role: openseo\n",
+        "notifications:\n  task_complete: true\nextensions:\n  frontend:\n    enabled: true\n    tools:\n      unknown-role: openseo\n",
       );
       await assert.rejects(
         readCruznessConfig(directory),
-        /unknown frontendTools role "unknown-role"/,
+        /unknown extensions\.frontend\.tools role "unknown-role"/,
       );
 
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\nfrontend:\n  enabled: true\n  tools:\n    seo: 42\n",
+        "notifications:\n  task_complete: true\nextensions:\n  frontend:\n    enabled: true\n    tools:\n      seo: 42\n",
       );
-      await assert.rejects(readCruznessConfig(directory), /frontendTools\.seo must be/);
+      await assert.rejects(readCruznessConfig(directory), /extensions\.frontend\.tools\.seo must be/);
 
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\nfrontend:\n  enabled: true\n  tools:\n    - seo\n",
+        "notifications:\n  task_complete: true\nextensions:\n  frontend:\n    enabled: true\n    tools:\n      - seo\n",
       );
-      await assert.rejects(readCruznessConfig(directory), /frontendTools must be a YAML mapping/);
+      await assert.rejects(
+        readCruznessConfig(directory),
+        /extensions\.frontend\.tools must be a YAML mapping/,
+      );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects extension blocks outside the extensions mapping", async () => {
+    const directory = await scratchDirectory();
+    try {
+      await writeFile(path.join(directory, "cruzness.yml"), "frontend:\n  enabled: true\n");
+      await assert.rejects(readCruznessConfig(directory), /frontend moved under extensions/);
+      await writeFile(path.join(directory, "cruzness.yml"), "extensions: [frontend]\n");
+      await assert.rejects(readCruznessConfig(directory), /extensions must be a YAML mapping/);
+      await writeFile(path.join(directory, "cruzness.yml"), "extensions:\n  security: true\n");
+      await assert.rejects(
+        readCruznessConfig(directory),
+        /extensions\.security must be a YAML mapping/,
+      );
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -282,15 +305,20 @@ describe("CruzNess project configuration", () => {
       ]) {
         await writeFile(
           path.join(directory, "cruzness.yml"),
-          JSON.stringify({ frontend: { enabled: true, tools } }),
+          JSON.stringify({ extensions: { frontend: { enabled: true, tools } } }),
         );
         await assert.rejects(readCruznessConfig(directory), message);
       }
       await writeFile(
         path.join(directory, "cruzness.yml"),
         JSON.stringify({
-          frontend: { enabled: true, tools: { seo: { ...definition, name: "shared" } } },
-          security: { enabled: true, tools: { appsec: { ...definition, name: "shared_scan" } } },
+          extensions: {
+            frontend: { enabled: true, tools: { seo: { ...definition, name: "shared" } } },
+            security: {
+              enabled: true,
+              tools: { appsec: { ...definition, name: "shared_scan" } },
+            },
+          },
         }),
       );
       await assert.rejects(readCruznessConfig(directory), /reserved.*shared_scan/i);

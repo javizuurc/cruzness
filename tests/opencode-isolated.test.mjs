@@ -31,14 +31,16 @@ it(
       writeFile(
         path.join(root, "cruzness.yml"),
         JSON.stringify({
-          frontend: {
-            enabled,
-            tools: {
-              seo: { type: "remote", url: "https://example.test/mcp", name: "my-seo" },
-              analytics: [
-                { type: "remote", url: "https://example.test/mcp", name: "my-metrics" },
-                { type: "remote", url: "https://example.test/mcp", name: "my-traffic" },
-              ],
+          extensions: {
+            frontend: {
+              enabled,
+              tools: {
+                seo: { type: "remote", url: "https://example.test/mcp", name: "my-seo" },
+                analytics: [
+                  { type: "remote", url: "https://example.test/mcp", name: "my-metrics" },
+                  { type: "remote", url: "https://example.test/mcp", name: "my-traffic" },
+                ],
+              },
             },
           },
         }),

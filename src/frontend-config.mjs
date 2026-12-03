@@ -66,7 +66,7 @@ const builtinServers = {
 export const frontendBuiltinMcpNames = Object.keys(builtinServers);
 
 const frontendPackage = createExtensionPackage({
-  label: "frontendTools",
+  label: "extensions.frontend.tools",
   roles,
   agentTools: {
     seo: ["read", "glob", "grep", "edit", "skill"],

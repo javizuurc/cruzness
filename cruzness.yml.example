@@ -1,26 +1,27 @@
 notifications:
   task_complete: true
-frontend:
-  enabled: false
-  tools:
-    seo:
-      name: my-seo
-      type: remote
-      url: https://example.test/mcp
-    analytics:
-      - name: my-analytics
+extensions:
+  frontend:
+    enabled: false
+    tools:
+      seo:
+        name: my-seo
         type: remote
         url: https://example.test/mcp
-      - name: my-traffic
-        type: remote
-        url: https://example.test/mcp
-security:
-  enabled: false
-  tools:
-    appsec:
-      - name: my-security
-        type: remote
-        url: https://example.test/mcp
+      analytics:
+        - name: my-analytics
+          type: remote
+          url: https://example.test/mcp
+        - name: my-traffic
+          type: remote
+          url: https://example.test/mcp
+  security:
+    enabled: false
+    tools:
+      appsec:
+        - name: my-security
+          type: remote
+          url: https://example.test/mcp
 development:
   method: sdd
   tool: spec-kit

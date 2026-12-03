@@ -6,7 +6,7 @@ es la implementación de referencia.
 
 Dos agentes (`appsec` y `pentest`), una skill vendorizada (`threat-model`),
 `security-review` en el baseline core, SonarQube integrado y MCPs opcionales que
-declares bajo `security.tools`. No es un escáner por sí mismo; conecta los que el
+declares bajo `extensions.security.tools`. No es un escáner por sí mismo; conecta los que el
 usuario tenga y verifica sus hallazgos.
 
 ## Principios
@@ -23,31 +23,32 @@ usuario tenga y verifica sus hallazgos.
 ## Activación
 
 ```yaml
-security:
-  enabled: true
-  tools:
-    appsec:
-      - name: semgrep
-        type: local
-        command: ["semgrep", "mcp"]
-      - name: trivy
-        type: local
-        command: ["trivy", "mcp"]
-      - name: socket
+extensions:
+  security:
+    enabled: true
+    tools:
+      appsec:
+        - name: semgrep
+          type: local
+          command: ["semgrep", "mcp"]
+        - name: trivy
+          type: local
+          command: ["trivy", "mcp"]
+        - name: socket
+          type: remote
+          url: https://mcp.socket.dev/
+      pentest:
+        name: burp
         type: remote
-        url: https://mcp.socket.dev/
-    pentest:
-      name: burp
-      type: remote
-      url: http://127.0.0.1:9876/mcp
+        url: http://127.0.0.1:9876/mcp
 ```
 
-- Con `security.enabled: true`, SonarQube se registra siempre. `security.tools`
+- Con `extensions.security.enabled: true`, SonarQube se registra siempre. `extensions.security.tools`
   solo añade extras: Semgrep, Trivy, un SaaS o Burp/ZAP. Los extras que necesitan
   binario o cuenta los instalas tú; SonarQube no es opcional.
-- `security.tools.appsec` admite varias definiciones, pero se recomienda **un
+- `extensions.security.tools.appsec` admite varias definiciones, pero se recomienda **un
   solo proveedor SaaS** para no solapar escáneres ni duplicar credenciales.
-- `security.tools.pentest` admite una sola definición. El agente no requiere un
+- `extensions.security.tools.pentest` admite una sola definición. El agente no requiere un
   proveedor para revisar evidencia existente.
 
 ## Agentes
@@ -57,12 +58,12 @@ cloud: IaC, contenedores y cloud pertenecen a Deploy, no a Security.
 
 | Agente  | Fichero                                 | MCPs                                                                 | Skills                                                                                                                                 | Cobertura                                                                     |
 | ------- | --------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| AppSec  | `extensions/security/agents/appsec.md`  | `sonarqube` (base) y `security.tools.appsec` (Semgrep, Trivy o SaaS) | `security-review`, `threat-model`, `owasp-security`, `differential-review`, `static-analysis`, `supply-chain-risk-auditor`, `fp-check` | Revisión de código, authn/authz, secretos, dependencias, IaC, threat modeling |
+| AppSec  | `extensions/security/agents/appsec.md`  | `sonarqube` (base) y `extensions.security.tools.appsec` (Semgrep, Trivy o SaaS) | `security-review`, `threat-model`, `owasp-security`, `differential-review`, `static-analysis`, `supply-chain-risk-auditor`, `fp-check` | Revisión de código, authn/authz, secretos, dependencias, IaC, threat modeling |
 | Pentest | `extensions/security/agents/pentest.md` | Ningún MCP requerido                                                 | Ninguna skill requerida                                                                                                                | Revisión de evidencia dinámica existente de un objetivo autorizado            |
 
 `security/appsec` puede leer y buscar en el proyecto, cargar skills y usar sus
 MCP asignados. `security/pentest` solo puede leer archivos del proyecto:
-no puede usar MCP, aunque `security.tools.pentest` registre uno. Exige un
+no puede usar MCP, aunque `extensions.security.tools.pentest` registre uno. Exige un
 `scope.md` con objetivo, ventana, autorización y exclusiones antes de revisar
 evidencia. Ninguno tiene edición, shell, delegación ni Code Mode.
 
@@ -70,7 +71,7 @@ evidencia. Ninguno tiene edición, shell, delegación ni Code Mode.
 
 ### Recomendados, sin cuenta
 
-No se registran por defecto. Se declaran bajo `security.tools.appsec` como
+No se registran por defecto. Se declaran bajo `extensions.security.tools.appsec` como
 `type: local` cuando el binario esté instalado en la máquina.
 
 | Servidor  | Arranque                                 | Qué aporta                                                                      | Notas                                                                                                                  |
@@ -91,7 +92,7 @@ del plan contratado. No lo vendas como escáner de secretos si usas el plan OSS.
 
 `github` no aparece aquí a propósito: el core lo registra como servidor propio y
 los agentes de este paquete solo reciben los suyos, así que no lo usan, y
-declararlo en `security.tools` falla por nombre reservado.
+declararlo en `extensions.security.tools` falla por nombre reservado.
 
 Recomendación sin coste: `semgrep` + `trivy`. Añadir Snyk solo si ya está
 contratado; Socket si el problema es la cadena de suministro; GitGuardian solo si
@@ -118,7 +119,7 @@ no es una opción del yml.
 
 ### Otras herramientas
 
-`security.tools.appsec` y `security.tools.pentest` siguen disponibles para
+`extensions.security.tools.appsec` y `extensions.security.tools.pentest` siguen disponibles para
 Snyk, Socket, GitGuardian, Burp o ZAP. Son opcionales; SonarQube no.
 
 ### Pentest, opt-in
@@ -132,7 +133,7 @@ evidencia existente aportada por el usuario; no contacta con el objetivo.
 | `burp`   | Extensión oficial de Burp; `http://127.0.0.1:9876/mcp` | Proxy, historial, repeater e issues     | PortSwigger oficial, GPL-3.0. OpenCode V2 conecta por Streamable HTTP; no hace falta proxy |
 | `zap`    | `dtkmn/mcp-zap-server` (Docker/Compose)                | Crawl, escaneo pasivo/activo e informes | No oficial y no afiliado a ZAP. Útil si no hay licencia de Burp; revisar el compose antes  |
 
-`security.tools.pentest` registra el servidor en OpenCode, pero ninguno de los
+`extensions.security.tools.pentest` registra el servidor en OpenCode, pero ninguno de los
 dos agentes del paquete puede llamarlo: la denegación por defecto lo bloquea.
 
 Nuclei y similares quedan fuera hasta que exista una necesidad concreta: son

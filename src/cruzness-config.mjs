@@ -92,35 +92,46 @@ export async function readCruznessConfig(directory) {
     throw new TypeError("notifications.task_complete must be a boolean");
   }
 
-  const frontendConfig = config.frontend ?? {};
+  const extensions = config.extensions ?? {};
+  if (typeof extensions !== "object" || Array.isArray(extensions)) {
+    throw new TypeError("extensions must be a YAML mapping");
+  }
+  if (config.frontend !== undefined) {
+    throw new TypeError("frontend moved under extensions");
+  }
+  if (config.security !== undefined) {
+    throw new TypeError("security moved under extensions");
+  }
+
+  const frontendConfig = extensions.frontend ?? {};
   if (typeof frontendConfig !== "object" || Array.isArray(frontendConfig)) {
-    throw new TypeError("frontend must be a YAML mapping");
+    throw new TypeError("extensions.frontend must be a YAML mapping");
   }
 
   const frontend = frontendConfig.enabled ?? false;
   if (typeof frontend !== "boolean") {
-    throw new TypeError("frontend.enabled must be a boolean");
+    throw new TypeError("extensions.frontend.enabled must be a boolean");
   }
 
   if (config.frontend_mcp !== undefined) {
     throw new TypeError("frontend_mcp was replaced by frontendTools (rol -> servidor/definicion)");
   }
   if (config.frontendTools !== undefined) {
-    throw new TypeError("frontendTools moved to frontend.tools");
+    throw new TypeError("frontendTools moved to extensions.frontend.tools");
   }
   const frontendTools = normalizeFrontendTools(frontendConfig.tools ?? {}, [
     ...Object.keys(mcpServers),
     ...securityBuiltinMcpNames,
   ]);
 
-  const securityConfig = config.security ?? {};
+  const securityConfig = extensions.security ?? {};
   if (typeof securityConfig !== "object" || Array.isArray(securityConfig)) {
-    throw new TypeError("security must be a YAML mapping");
+    throw new TypeError("extensions.security must be a YAML mapping");
   }
 
   const security = securityConfig.enabled ?? false;
   if (typeof security !== "boolean") {
-    throw new TypeError("security.enabled must be a boolean");
+    throw new TypeError("extensions.security.enabled must be a boolean");
   }
   const securityTools = normalizeSecurityTools(securityConfig.tools ?? {}, [
     ...Object.keys(mcpServers),

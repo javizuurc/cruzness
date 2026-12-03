@@ -31,11 +31,13 @@ it(
       writeFile(
         path.join(root, "cruzness.yml"),
         JSON.stringify({
-          security: {
-            enabled,
-            tools: {
-              appsec: [{ type: "remote", url: "https://example.test/mcp", name: "socket" }],
-              pentest: { type: "remote", url: "https://example.test/mcp", name: "burp" },
+          extensions: {
+            security: {
+              enabled,
+              tools: {
+                appsec: [{ type: "remote", url: "https://example.test/mcp", name: "socket" }],
+                pentest: { type: "remote", url: "https://example.test/mcp", name: "burp" },
+              },
             },
           },
         }),

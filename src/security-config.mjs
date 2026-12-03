@@ -27,7 +27,7 @@ const builtinServers = { sonarqube: () => ({ ...sonarqube }) };
 export const securityBuiltinMcpNames = Object.keys(builtinServers);
 
 const securityPackage = createExtensionPackage({
-  label: "security.tools",
+  label: "extensions.security.tools",
   roles,
   agentTools: {
     appsec: ["read", "glob", "grep", "skill"],

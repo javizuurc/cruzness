@@ -75,10 +75,10 @@ A simplified view of the folder structure.
 - `.opencode/plugins/`: auto-discovered harness plugins; `cruzness` registers the MCP servers and the base skills.
 - `extensions/frontend/`: optional UI/SEO package; `cruzness.frontend` registers
   its agents, vendored skills, and MCPs through the OpenCode plugin SDK only
-  when `frontend.enabled` is true.
+  when `extensions.frontend.enabled` is true.
 - `extensions/security/`: optional appsec/pentest package; `cruzness.security`
   registers its agents, skills, SonarQube, and any declared extras only when
-  `security.enabled` is true.
+  `extensions.security.enabled` is true.
 - `cruzness.yml.example`: tracked template; the local `cruzness.yml` is Git-ignored.
 - `.opencode/plugins/cruzness-notifications/`: local OpenCode plugin whose `tui.js` part reads the preference and handles notifications. Flat files under `.opencode/plugins/` load as server parts and cannot use the TUI context.
 
@@ -195,7 +195,7 @@ no `REGISTRY.md`, `skills-lock.json`, or `scripts/`.
 
 1. Create `extensions/<name>/README.md` with the link to this section.
 2. Add `src/<name>-config.mjs` on `createExtensionPackage`.
-3. Wire `<name>.enabled` and `<name>.tools` in `src/cruzness-config.mjs`.
+3. Wire `extensions.<name>.enabled` and `extensions.<name>.tools` in `src/cruzness-config.mjs`.
 4. Add `.opencode/plugins/cruzness-<name>.js` and `agents/<role>.md`.
 5. Add vendored skills and/or `skills-lock.json` plus its sync.
 6. Add `tests/<name>.test.mjs` and link the package from `README.md`.
@@ -206,13 +206,13 @@ CruzNess has no standalone runtime. Execution behaviour belongs to opencode; its
 
 1. Developer copies the baseline into a target project, installs npm dependencies, and copies `cruzness.yml.example` to `cruzness.yml`.
 2. OpenCode loads its project config and CruzNess plugin; the plugin registers its MCP servers, its base skills from `skills/`, and reads the local YAML.
-3. When `frontend.enabled` is true, `cruzness.frontend` registers frontend
+3. When `extensions.frontend.enabled` is true, `cruzness.frontend` registers frontend
    agents, vendored skills, and MCPs through the OpenCode plugin SDK. When false,
    it registers none of the optional package. External frontend skills install
    into `.agents/skills/`, which OpenCode discovers without a second copy.
    `cruzness.security` follows the same contract: it registers the appsec and
    pentest agents, their skills, SonarQube, and any MCPs declared under
-   `security.tools` only when `security.enabled` is true. Every optional package
+   `extensions.security.tools` only when `extensions.security.enabled` is true. Every optional package
    follows the same [contract](#04-extension-packages).
 4. The developer invokes an agent; OpenCode executes the task.
 5. If enabled, the notification plugin sends a system notification after successful task completion.

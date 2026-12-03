@@ -8,31 +8,33 @@ este documento solo cubre lo específico de frontend.
 En `cruzness.yml`:
 
 ```yaml
-frontend:
-  enabled: true
+extensions:
+  frontend:
+    enabled: true
 ```
 
-### Por rol (`frontend.tools`)
+### Por rol (`extensions.frontend.tools`)
 
-Sin `frontend.tools` se registran `browse`, `imagetooling`, `storybook`,
+Sin `extensions.frontend.tools` se registran `browse`, `imagetooling`, `storybook`,
 `open-pencil` y `osp-marketing-tools`.
 Para añadir MCPs de SEO, analytics o UI, decláralos bajo el rol correspondiente:
 
 ```yaml
-frontend:
-  enabled: true
-  tools:
-    seo:
-      name: my-seo
-      type: remote
-      url: https://example.test/mcp
-    analytics:
-      - name: my-analytics
+extensions:
+  frontend:
+    enabled: true
+    tools:
+      seo:
+        name: my-seo
         type: remote
         url: https://example.test/mcp
-      - name: my-traffic
-        type: remote
-        url: https://example.test/mcp
+      analytics:
+        - name: my-analytics
+          type: remote
+          url: https://example.test/mcp
+        - name: my-traffic
+          type: remote
+          url: https://example.test/mcp
 ```
 
 SEO admite una sola definición. Analytics y UI admiten una definición o una
@@ -47,7 +49,7 @@ y no más: un cuarto quedaría solapando a UI.
 | --------- | ----------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | UI        | `extensions/frontend/agents/ui.md`        | `browse`, `imagetooling`, `storybook`, `open-pencil`, más los MCPs que declares bajo `ui` | `frontend-design`, `design-taste-frontend`, `impeccable`, `make-interfaces-feel-better`, `transitions-dev`, `transitions-polish`, GSAP x8 |
 | SEO       | `extensions/frontend/agents/seo.md`       | `osp-marketing-tools` más los MCPs que declares bajo `seo`                                | (sin skills propias en origen; MCP + web guidance)                                                                                        |
-| Analytics | `extensions/frontend/agents/analytics.md` | herramientas del rol `analytics` que definas en `frontend.tools`                          | (sin skills propias en origen; MCPs + web guidance)                                                                                       |
+| Analytics | `extensions/frontend/agents/analytics.md` | herramientas del rol `analytics` que definas en `extensions.frontend.tools`                          | (sin skills propias en origen; MCPs + web guidance)                                                                                       |
 
 `modern-web-guidance` es la única skill compartida por los tres (estándares
 web y CWV: obligatoria primero en cualquier tarea HTML/CSS o JS de
@@ -55,7 +57,7 @@ cliente).
 
 ## MCPs
 
-Los MCPs integrados se cargan sin declararlos en `frontend.tools`.
+Los MCPs integrados se cargan sin declararlos en `extensions.frontend.tools`.
 
 | Servidor              | Rol                              | Notas                                                                                                                                                                                |
 | --------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
