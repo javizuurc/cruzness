@@ -56,10 +56,10 @@ extensions:
 Dos especialistas con MCPs disjuntos, igual que frontend. No hay un tercero de
 cloud: IaC, contenedores y cloud pertenecen a Deploy, no a Security.
 
-| Agente  | Fichero                                 | MCPs                                                                 | Skills                                                                                                                                 | Cobertura                                                                     |
-| ------- | --------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Agente  | Fichero                                 | MCPs                                                                            | Skills                                                                                                                                 | Cobertura                                                                     |
+| ------- | --------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | AppSec  | `extensions/security/agents/appsec.md`  | `sonarqube` (base) y `extensions.security.tools.appsec` (Semgrep, Trivy o SaaS) | `security-review`, `threat-model`, `owasp-security`, `differential-review`, `static-analysis`, `supply-chain-risk-auditor`, `fp-check` | Revisión de código, authn/authz, secretos, dependencias, IaC, threat modeling |
-| Pentest | `extensions/security/agents/pentest.md` | Ningún MCP requerido                                                 | Ninguna skill requerida                                                                                                                | Revisión de evidencia dinámica existente de un objetivo autorizado            |
+| Pentest | `extensions/security/agents/pentest.md` | Ningún MCP requerido                                                            | Ninguna skill requerida                                                                                                                | Revisión de evidencia dinámica existente de un objetivo autorizado            |
 
 `security/appsec` puede leer y buscar en el proyecto, cargar skills y usar sus
 MCP asignados. `security/pentest` solo puede leer archivos del proyecto:

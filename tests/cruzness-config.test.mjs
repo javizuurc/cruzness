@@ -259,7 +259,10 @@ describe("CruzNess project configuration", () => {
         path.join(directory, "cruzness.yml"),
         "notifications:\n  task_complete: true\nextensions:\n  frontend:\n    enabled: true\n    tools:\n      seo: 42\n",
       );
-      await assert.rejects(readCruznessConfig(directory), /extensions\.frontend\.tools\.seo must be/);
+      await assert.rejects(
+        readCruznessConfig(directory),
+        /extensions\.frontend\.tools\.seo must be/,
+      );
 
       await writeFile(
         path.join(directory, "cruzness.yml"),

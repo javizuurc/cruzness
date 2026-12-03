@@ -1,7 +1,30 @@
 {
-  "name": "cruzness",
-  "private": true,
+  "name": "@javizuurc/cruzness",
+  "version": "0.1.0",
+  "description": "OpenCode plugin with shared agents, skills, MCPs, and project-level CruzNess configuration",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/javizuurc/cruzness.git"
+  },
+  "bin": {
+    "cruzness-setup-development": "./scripts/setup-development.mjs"
+  },
+  "files": [
+    "plugin/",
+    "src/",
+    "skills/",
+    "scripts/setup-development.mjs",
+    "extensions/frontend/",
+    "extensions/security/",
+    "README.md",
+    "cruzness.yml.example",
+    ".env.example"
+  ],
   "type": "module",
+  "exports": {
+    ".": "./plugin/index.js",
+    "./tui": "./plugin/tui.js"
+  },
   "scripts": {
     "test": "node --test \"tests/*.test.mjs\"",
     "test:unit": "node --test \"tests/cruzness-config.test.mjs\" \"tests/frontend.test.mjs\" \"tests/security.test.mjs\" \"tests/extensions.test.mjs\" \"tests/metrics.test.mjs\" \"tests/benchmark.test.mjs\" \"tests/benchmark-report.test.mjs\" \"tests/benchmark-docs.test.mjs\" \"tests/setup-development.test.mjs\" \"tests/skill-files.test.mjs\" \"tests/skills-registry.test.mjs\" \"tests/harness-benchmark.test.mjs\"",
@@ -15,12 +38,14 @@
     "setup:development": "node scripts/setup-development.mjs"
   },
   "dependencies": {
-    "@dietrichgebert/ponytail": "5.3.3",
-    "context-mode": "2.2.4",
+    "@opencode/plugin": "2.4.4",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
     "oxfmt": "^0.80.0",
     "oxlint": "^1.95.0"
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }

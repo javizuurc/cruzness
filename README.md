@@ -1,8 +1,8 @@
 # CruzNess
 
-CruzNess centralizes one **OpenCode** configuration across projects: copy it into a project to start with a common set of agents, plugins, and tools, then enable optional integrations as needed.
+CruzNess is an **OpenCode plugin** that provides shared agents, skills, and MCPs. Install it globally or per project; each project keeps its own preferences in `cruzness.yml`.
 
-> Status: early stage. The baseline includes OpenCode config, base agents, and project preferences in `cruzness.yml`. Scope: [PRD](PRD.md).
+> Status: early stage. Scope: [PRD](PRD.md).
 
 ## Why CruzNess?
 
@@ -10,9 +10,8 @@ Start from the same setup across repositories instead of configuring each one fr
 
 ## What you get
 
-- Copyable baseline for any project.
-- Auto-discovered harness plugins; no project plugin list to maintain.
-- Context Mode and Ponytail installed as harness dependencies.
+- One npm plugin install, global or per project.
+- Context Mode and Ponytail are separate optional plugins.
 - MCP servers configured and distributed by the CruzNess plugin.
 - Base skills (`find-skills`, `security-review`, `skill-*`, doc design, work-unit commits) registered by the plugin, so the baseline reads them without copying files.
 - Local OpenCode plugin for project notification preferences.
@@ -23,23 +22,60 @@ Start from the same setup across repositories instead of configuring each one fr
 
 Acceptance criteria: [PRD FR-001..FR-004](PRD.md#21-functional-requirements).
 
-## Use it
+## Install as an OpenCode plugin
 
 Requirements:
 
-- `git`
 - `opencode` installed and working
-- `node` 24.15+ and `npm`
+- `node` 22.12+ and `npm`
+
+Publish a package version by creating and publishing a GitHub Release with a
+`vX.Y.Z` tag. The `publish-npm.yml` workflow derives the npm version from that
+tag, runs lint and tests, then stages or publishes the package from GitHub
+Actions.
+
+For the first release, add an npm stage-only granular access token as the
+repository Actions secret `NPM_TOKEN`. GitHub Actions stages the package;
+review and approve that first staged version on npm with 2FA. Once the package
+exists, configure npm Trusted Publishing for `javizuurc/cruzness` with workflow
+file `publish-npm.yml` and allow `npm publish`. Remove `NPM_TOKEN`; later GitHub
+Releases publish directly through GitHub OIDC and include provenance. See npm's
+[Trusted Publishers guide](https://docs.npmjs.com/trusted-publishers/) and
+[staged publishing guide](https://docs.npmjs.com/staged-publishing/).
+
+Install the published package globally:
 
 ```sh
-git clone <cruzness-repo-url>
-# install opencode per its official docs
-# copy the cruzness baseline into your project
-cp cruzness.yml.example cruzness.yml
-npm install
+opencode plugin add @javizuurc/cruzness@latest
 ```
 
-Then open your project with opencode and the baseline applies.
+To load it only in one project, add it to that project's `opencode.json`:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["@javizuurc/cruzness@latest"]
+}
+```
+
+Create `cruzness.yml` in each project root, using the bundled `cruzness.yml.example` as a starting point. The plugin reads only `cruzness.yml`; project settings remain separate from the globally installed plugin.
+
+Context Mode and Ponytail are separate OpenCode plugins; add them separately if you want those integrations:
+
+```sh
+opencode plugin add context-mode@2.2.4
+opencode plugin add @dietrichgebert/ponytail@5.3.3
+```
+
+For local development before publishing, run `npm install` in this repository
+and add its absolute path to the global or project `plugins` list, for example
+`"C:/tools/cruzness"`.
+
+When migrating a project that copied the old baseline, remove its local
+`.opencode/plugins/cruzness.js`, `cruzness-frontend.js`,
+`cruzness-security.js`, and `cruzness-notifications/` adapters before enabling
+the package. Also remove `context-mode.js` and `ponytail.js` if you install
+those plugins globally; otherwise OpenCode may load each plugin twice.
 
 ## Success metrics
 
@@ -90,12 +126,13 @@ development:
 ```
 
 If `development` is omitted, no methodology is selected. To initialize Spec
-Kit's OpenCode integration explicitly, run `npm run setup:development` from the
+Kit's OpenCode integration explicitly, run
+`npx --yes --package=@javizuurc/cruzness cruzness-setup-development` from the
 project root. This uses `uvx` and may add `.specify/` and `.opencode/commands/`
-files; review the resulting diff. For a non-empty repository, opt in to
-Spec Kit's overwrite behavior only after committing or stashing your work:
-`npm run setup:development -- --force`. CruzNess never runs the setup
-automatically.
+files; review the resulting diff. For a non-empty repository, opt in to Spec
+Kit's overwrite behavior only after committing or stashing your work:
+`npx --yes --package=@javizuurc/cruzness cruzness-setup-development --force`.
+CruzNess never runs the setup automatically.
 
 ### Frontend package (optional)
 

@@ -11,11 +11,11 @@
 
 ### 1.1 Problem Statement
 
-Setting up OpenCode independently in each repository repeats configuration work and makes agents, plugins, and tools harder to keep consistent. CruzNess centralizes that setup in one reusable OpenCode configuration while keeping project-specific preferences local.
+Setting up OpenCode independently in each repository repeats configuration work and makes agents, plugins, and tools harder to keep consistent. CruzNess centralizes that setup in an installable OpenCode npm plugin while keeping project-specific preferences local.
 
 ### 1.2 Solution Summary
 
-A minimal copyable baseline built on OpenCode: its base configuration and agents, plus a local plugin that consumes project preferences from CruzNess-owned YAML.
+A minimal npm package for OpenCode: shared agents, skills, MCPs, and a plugin that consumes project preferences from CruzNess-owned YAML.
 
 ### 1.3 Goals
 
@@ -27,7 +27,6 @@ A minimal copyable baseline built on OpenCode: its base configuration and agents
 
 Out of v1, per scope decision (opencode only):
 
-- Plugins and hooks beyond the CruzNess configuration/notification integration.
 - Profiles and advanced customization.
 - Multi-IDE support.
 
@@ -39,12 +38,12 @@ Out of v1, per scope decision (opencode only):
 
 #### P0 (Must Have)
 
-| ID     | Requirement                                      | Acceptance Criteria                                                                                                                                                                         |
-| ------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR-001 | Copyable baseline layout with usage instructions | Cloning the repo and following the [README](README.md) yields the documented file layout in a target project                                                                                |
-| FR-002 | Base opencode configuration                      | The shipped config loads in opencode without manual fixes                                                                                                                                   |
-| FR-003 | Base agents shipped with the baseline            | Each documented agent is invokable from opencode and its purpose is described in one line                                                                                                   |
-| FR-004 | Project preferences in `cruzness.yml`            | The OpenCode plugin reads the local YAML; `notifications.task_complete: true` notifies on successful task completion, `false` suppresses it, and the tracked `.example` provides a template |
+| ID     | Requirement                             | Acceptance Criteria                                                                                                                                                                         |
+| ------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR-001 | Installable OpenCode npm plugin         | Installing the package globally or adding it to a project config loads its server and TUI parts without copying source files                                                                |
+| FR-002 | Plugin resources shipped in npm package | The packed npm artifact contains runtime code, skills, and extension assets needed by the plugin                                                                                            |
+| FR-003 | Base agents shipped with the plugin     | Each documented agent is invokable from opencode and its purpose is described in one line                                                                                                   |
+| FR-004 | Project preferences in `cruzness.yml`   | The OpenCode plugin reads the local YAML; `notifications.task_complete: true` notifies on successful task completion, `false` suppresses it, and the tracked `.example` provides a template |
 
 #### P1 (Should Have)
 
@@ -56,11 +55,11 @@ Out of scope for v1. TBD.
 
 ### 2.2 Non-Functional Requirements
 
-| Category    | Requirement                                              | Target                                                           |
-| ----------- | -------------------------------------------------------- | ---------------------------------------------------------------- |
-| Performance | Make the harness overhead on reference tasks visible     | Report tokens, steps, and execution time alongside task success  |
-| Portability | Baseline copies into any project with documented setup   | Manual copy and dependency installation work on a fresh checkout |
-| Reliability | Shipped OpenCode config, plugin, and agents load cleanly | No load errors in opencode                                       |
+| Category    | Requirement                                              | Target                                                                   |
+| ----------- | -------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Performance | Make the harness overhead on reference tasks visible     | Report tokens, steps, and execution time alongside task success          |
+| Portability | Plugin installs globally or per project                  | npm package loads in OpenCode; each project reads its own `cruzness.yml` |
+| Reliability | Shipped OpenCode config, plugin, and agents load cleanly | No load errors in opencode                                               |
 
 ---
 
