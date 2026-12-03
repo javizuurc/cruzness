@@ -41,7 +41,7 @@ describe("environment configuration", () => {
     const packageJson = JSON.parse(
       await readFile(new URL("../package.json", import.meta.url), "utf8"),
     );
-    assert.equal(packageJson.name, "opencode-cruzness");
+    assert.equal(packageJson.name, "@javizuurc/cruzness");
     assert.equal(packageJson.private, undefined);
     assert.equal(packageJson.exports["."], "./plugin/index.js");
     assert.equal(packageJson.exports["./tui"], "./plugin/tui.js");

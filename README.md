@@ -46,7 +46,7 @@ Releases publish directly through GitHub OIDC and include provenance. See npm's
 Install the published package globally:
 
 ```sh
-opencode plugin add opencode-cruzness@latest
+opencode plugin add @javizuurc/cruzness@latest
 ```
 
 To load it only in one project, add it to that project's `opencode.json`:
@@ -54,7 +54,7 @@ To load it only in one project, add it to that project's `opencode.json`:
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["opencode-cruzness@latest"]
+  "plugins": ["@javizuurc/cruzness@latest"]
 }
 ```
 
@@ -127,11 +127,11 @@ development:
 
 If `development` is omitted, no methodology is selected. To initialize Spec
 Kit's OpenCode integration explicitly, run
-`npx --yes --package=opencode-cruzness cruzness-setup-development` from the
+`npx --yes --package=@javizuurc/cruzness cruzness-setup-development` from the
 project root. This uses `uvx` and may add `.specify/` and `.opencode/commands/`
 files; review the resulting diff. For a non-empty repository, opt in to Spec
 Kit's overwrite behavior only after committing or stashing your work:
-`npx --yes --package=opencode-cruzness cruzness-setup-development --force`.
+`npx --yes --package=@javizuurc/cruzness cruzness-setup-development --force`.
 CruzNess never runs the setup automatically.
 
 ### Frontend package (optional)
