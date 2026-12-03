@@ -51,6 +51,7 @@ describe("baseline smoke", () => {
       [
         "cognitive-doc-design",
         "find-skills",
+        "security-review",
         "skill-creator",
         "skill-improver",
         "skill-registry",

@@ -4,9 +4,10 @@ Implementa el [contrato de paquetes de extensión](../../ARCHITECTURE.md#04-exte
 este documento solo recoge lo específico de seguridad. El [paquete frontend](../frontend/README.md)
 es la implementación de referencia.
 
-Dos agentes (`appsec` y `pentest`), dos skills vendorizadas, SonarQube integrado
-y MCPs opcionales que declares bajo `security.tools`. No es un escáner por sí
-mismo; conecta los que el usuario tenga y verifica sus hallazgos.
+Dos agentes (`appsec` y `pentest`), una skill vendorizada (`threat-model`),
+`security-review` en el baseline core, SonarQube integrado y MCPs opcionales que
+declares bajo `security.tools`. No es un escáner por sí mismo; conecta los que el
+usuario tenga y verifica sus hallazgos.
 
 ## Principios
 
@@ -161,14 +162,20 @@ Límites que hay que decir en voz alta:
 
 ## Skills
 
-Dos skills vendorizadas en el paquete y varias externas que se instalan a mano.
+`security-review` vive en el baseline core (`skills/security-review/`) porque su
+flujo sirve a cualquier proyecto sin activar el paquete. El paquete solo aporta
+`threat-model`.
 
-### Vendorizadas (CruzNess)
+### Vendorizada (CruzNess)
 
-| Skill             | Qué hace                                                                                                                                                                                                                  |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `security-review` | Toma los informes de los escáneres, deduplica, verifica cada hallazgo contra el código y reporta `fichero:línea`, severidad, OWASP/CWE y confianza. No inventa hallazgos ni acepta el output del scanner sin comprobarlo. |
-| `threat-model`    | STRIDE sobre el diff o la arquitectura: activos, límites de confianza, casos de abuso y supuestos. Salida corta y accionable.                                                                                             |
+| Skill          | Qué hace                                                                                                                      |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `threat-model` | STRIDE sobre el diff o la arquitectura: activos, límites de confianza, casos de abuso y supuestos. Salida corta y accionable. |
+
+`security-review` (core) toma los informes de los escáneres, deduplica, verifica
+cada hallazgo contra el código y reporta `fichero:línea`, severidad, OWASP/CWE y
+confianza. Funciona sin el paquete; los escáneres son opcionales y solo se usan
+si están instalados.
 
 Son dos porque cubren dos momentos distintos: revisar código y revisar diseño.
 Un tercer wrapper solaparía con `security-review`.

@@ -65,7 +65,7 @@ A simplified view of the folder structure.
     skills-lock.json   # pinned external skill sources
   extensions/security/ # optional appsec + pentest package, independent of core
     agents/            # appsec + pentest specialists, disjoint MCP allowlists
-    skills/            # security-review and threat-model wrappers
+    skills/            # threat-model wrapper (security-review lives in the core baseline)
   .agents/skills/      # external frontend skills installed by sync-skills
 ```
 

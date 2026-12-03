@@ -14,7 +14,7 @@ Start from the same setup across repositories instead of configuring each one fr
 - Auto-discovered harness plugins; no project plugin list to maintain.
 - Context Mode and Ponytail installed as harness dependencies.
 - MCP servers configured and distributed by the CruzNess plugin.
-- Base skills (`find-skills`, `skill-*`, doc design, work-unit commits) registered by the plugin, so the baseline reads them without copying files.
+- Base skills (`find-skills`, `security-review`, `skill-*`, doc design, work-unit commits) registered by the plugin, so the baseline reads them without copying files.
 - Local OpenCode plugin for project notification preferences.
 - Optional frontend package (UI + SEO + analytics agents, MCPs, skills), off unless enabled.
 - Optional security package (appsec + pentest agents, MCPs, skills), off unless enabled.

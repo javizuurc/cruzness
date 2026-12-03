@@ -81,7 +81,7 @@ Use the [evidence report](benchmark-evidence.md) to include timeouts, per-criter
 | External skills | Installed directories under `.agents/skills` versus entries in the lock                                           |
 | Static content  | Sum of the skill and agent content bytes; excludes prompts, tool schemas, conversation and every model-side token |
 
-Sample output on the current tree: 6 base skills (19.9 KB), 3 frontend agents (4.3 KB), 2 vendored skills (1.9 KB), 26.1 KB of static content (~6,686 tokens at four characters per token), 13 of 13 external skills installed, and a 0.96 ms median config read. Treat it as a regression baseline, not as billed cost.
+Sample output on the current tree: 7 base skills (24.5 KB), 3 frontend agents (1.7 KB), 2 vendored skills (1.8 KB), 28 KB of static content (~7,166 tokens at four characters per token), 13 of 13 external skills installed, and a 1.07 ms median config read. Treat it as a regression baseline, not as billed cost.
 
 ## Observed evidence so far
 

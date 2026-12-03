@@ -154,17 +154,21 @@ describe("CruzNess security package", () => {
     }
   });
 
-  it("vendors the review and threat-model skills", async () => {
-    for (const skill of ["security-review", "threat-model"]) {
-      const wrapper = await readFile(
-        new URL(`../extensions/security/skills/${skill}/SKILL.md`, import.meta.url),
+  it("vendors threat-model and leaves security-review in the core baseline", async () => {
+    const threatModel = await readFile(
+      new URL("../extensions/security/skills/threat-model/SKILL.md", import.meta.url),
+      "utf8",
+    );
+    assert.match(threatModel, /^name: /m);
+    assert.match(threatModel, /^description: /m);
+    await assert.rejects(
+      readFile(
+        new URL("../extensions/security/skills/security-review/SKILL.md", import.meta.url),
         "utf8",
-      );
-      assert.match(wrapper, /^name: /m);
-      assert.match(wrapper, /^description: /m);
-    }
+      ),
+    );
     const review = await readFile(
-      new URL("../extensions/security/skills/security-review/SKILL.md", import.meta.url),
+      new URL("../skills/security-review/SKILL.md", import.meta.url),
       "utf8",
     );
     assert.match(review, /semgrep/);
@@ -176,7 +180,7 @@ describe("CruzNess security package", () => {
     assert.match(threat, /STRIDE/);
   });
 
-  it("registers both agents and the vendored skills through the shared helper", async () => {
+  it("registers both agents and the vendored skill through the shared helper", async () => {
     const agents = new Map();
     const skills = new Map();
     const context = {
@@ -212,7 +216,7 @@ describe("CruzNess security package", () => {
     });
 
     assert.deepEqual([...agents.keys()].sort(), ["security/appsec", "security/pentest"]);
-    assert.deepEqual([...skills.keys()].sort(), ["security-review", "threat-model"]);
+    assert.deepEqual([...skills.keys()].sort(), ["threat-model"]);
     assert.match(agents.get("security/appsec").system, /Application security/);
     assert.match(agents.get("security/appsec").description, /Application security/);
     assert.deepEqual(agents.get("security/appsec").permissions, securityAgentPermissions().appsec);

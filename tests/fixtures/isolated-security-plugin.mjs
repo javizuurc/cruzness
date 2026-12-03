@@ -30,7 +30,7 @@ export default Plugin.define({
                 editor
                   .list()
                   .map(({ id }) => String(id))
-                  .filter((id) => ["security-review", "threat-model"].includes(id)),
+                  .filter((id) => id === "threat-model"),
               ),
             );
           }),

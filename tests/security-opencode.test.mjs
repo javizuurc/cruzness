@@ -12,7 +12,7 @@ const version = spawnSync(executable, ["--version"], { encoding: "utf8" });
 const available = version.status === 0 && /\bv?2\./.test(version.stdout);
 
 const agentIds = ["security/appsec", "security/pentest"];
-const skillIds = ["security-review", "threat-model"];
+const skillIds = ["threat-model"];
 
 it(
   "loads security agents, skills and MCP registrations in isolated OpenCode V2",
