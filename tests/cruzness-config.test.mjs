@@ -24,6 +24,7 @@ describe("CruzNess project configuration", () => {
           transform = callback;
         },
       },
+      location: { directory: path.join(tmpdir(), "cruzness-git-project") },
     };
 
     await registerCruznessMcpServers(context, {
@@ -34,8 +35,19 @@ describe("CruzNess project configuration", () => {
     transform({
       set: (name, config) => servers.set(name, config),
     });
-    assert.deepEqual([...servers.keys()], ["context7", "github", "codebase-memory", "mermaid"]);
+    assert.deepEqual([...servers.keys()], [
+      "context7",
+      "github",
+      "codebase-memory",
+      "git",
+      "mermaid",
+    ]);
     assert.equal(servers.has("context-mode"), false);
+    assert.deepEqual(servers.get("git"), {
+      type: "local",
+      command: ["npx", "-y", "@cyanheads/git-mcp-server@latest"],
+      environment: { GIT_BASE_DIR: path.join(tmpdir(), "cruzness-git-project") },
+    });
     assert.deepEqual(servers.get("github"), {
       type: "remote",
       url: "https://api.githubcopilot.com/mcp/",

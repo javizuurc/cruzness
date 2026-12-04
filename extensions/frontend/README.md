@@ -48,12 +48,13 @@ y no más: un cuarto quedaría solapando a UI.
 | Agente    | Fichero                                   | MCPs                                                                                      | Skills                                                                                                                                    |
 | --------- | ----------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | UI        | `extensions/frontend/agents/ui.md`        | `browse`, `imagetooling`, `storybook`, `open-pencil`, más los MCPs que declares bajo `ui` | `frontend-design`, `design-taste-frontend`, `impeccable`, `make-interfaces-feel-better`, `transitions-dev`, `transitions-polish`, GSAP x8 |
-| SEO       | `extensions/frontend/agents/seo.md`       | `osp-marketing-tools` más los MCPs que declares bajo `seo`                                | (sin skills propias en origen; MCP + web guidance)                                                                                        |
-| Analytics | `extensions/frontend/agents/analytics.md` | herramientas del rol `analytics` que definas en `extensions.frontend.tools`               | (sin skills propias en origen; MCPs + web guidance)                                                                                       |
+| SEO       | `extensions/frontend/agents/seo.md`       | `osp-marketing-tools` más los MCPs que declares bajo `seo`                                | (sin skills propias en origen; MCP)                                                                                                       |
+| Analytics | `extensions/frontend/agents/analytics.md` | herramientas del rol `analytics` que definas en `extensions.frontend.tools`               | (sin skills propias en origen; MCP)                                                                                                       |
 
-`modern-web-guidance` es la única skill compartida por los tres (estándares
-web y CWV: obligatoria primero en cualquier tarea HTML/CSS o JS de
-cliente).
+`modern-web-guidance`, Impeccable, GSAP y Transitions son skills incluidas en
+este paquete y se registran solo cuando `extensions.frontend.enabled` es `true`.
+`modern-web-guidance` es obligatoria primero en cualquier tarea HTML/CSS o JS
+de cliente.
 
 ## MCPs
 
@@ -90,25 +91,13 @@ pareados) vive en su entorno y no se commitea:
 
 ## Skills
 
-- Vendored (wrappers pequeños): `extensions/frontend/skills/frontend-design` y
-  `extensions/frontend/skills/design-taste-frontend`.
-- Externas bajo demanda: `extensions/frontend/skills/REGISTRY.md` +
-  `extensions/frontend/skills-lock.json` (GSAP x8, transitions x2, impeccable,
-  make-interfaces-feel-better, modern-web-guidance). Se instalan y
-  actualizan desde sus repos de origen con:
-
-```sh
-node extensions/frontend/scripts/sync-skills.mjs       # instala/actualiza todo el lock
-node extensions/frontend/scripts/sync-skills.mjs --dry-run  # solo muestra qué haría
-```
-
-El CLI instala en `.agents/skills/`, que OpenCode escanea a nivel de proyecto y
-de ancestros; no hace falta copiar nada a `.opencode/skills/`. Repetirlo
-actualiza las skills desde sus repos de origen y refresca `commit` y
-`computedHash` en `extensions/frontend/skills-lock.json`. El CLI se ejecuta en
-un directorio temporal, así que no puede pisar un `skills-lock.json` del
-proyecto. Las copias antiguas en `.opencode/skills/` se borran para no duplicar
-IDs. En Windows, usa una instalación de Node.js que incluya npm.
+- `skills-lock.json` fija el origen y commit de las 15 skills del paquete.
+  Cuando `extensions.frontend.enabled: true`, CruzNess las descarga a
+  `.cruzness/cache/extensions/frontend/` y las registra con el plugin; al
+  desactivarlo las desregistra y borra esa caché.
+- Las skills no se incluyen en el paquete npm ni se copian a `.agents/skills/`.
+  La primera activación necesita conexión a GitHub y Git instalado. Las
+  siguientes reutilizan la caché. Cambiar el flag requiere recargar OpenCode.
 
 `.agents/skills/` está ignorado por Git porque es salida generada. Una skill
 propia del proyecto va en `skills/` (raíz) o se añade al baseline.

@@ -1,13 +1,23 @@
 // Wraps the shipped frontend plugin for the isolated test: records what the
 // plugin registers and disables every MCP server so no process starts.
 import { Plugin } from "@opencode/plugin";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import frontend from "../fixtures/frontend-under-test.mjs";
 
 export default Plugin.define({
   id: frontend.id,
   async setup(context) {
+    const skillIds = new Set(
+      Object.keys(
+        JSON.parse(
+          readFileSync(
+            path.join(context.location.directory, "extensions/frontend/skills-lock.json"),
+            "utf8",
+          ),
+        ).skills,
+      ),
+    );
     return frontend.setup({
       location: context.location,
       agent: {
@@ -30,7 +40,7 @@ export default Plugin.define({
                 editor
                   .list()
                   .map(({ id }) => String(id))
-                  .filter((id) => ["design-taste-frontend", "frontend-design"].includes(id)),
+                  .filter((id) => [...skillIds].some((skillId) => id.endsWith(skillId))),
               ),
             );
           }),

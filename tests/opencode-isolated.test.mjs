@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -12,7 +12,7 @@ const version = spawnSync(executable, ["--version"], { encoding: "utf8" });
 const available = version.status === 0 && /\bv?2\./.test(version.stdout);
 
 const agentIds = ["frontend/analytics", "frontend/seo", "frontend/ui"];
-const skillIds = ["design-taste-frontend", "frontend-design"];
+const skillIds = ["fixture-skill"];
 
 it(
   "loads frontend agents, skills and MCP registrations in isolated OpenCode V2",
@@ -60,6 +60,35 @@ it(
       for (const dir of ["extensions/frontend", "src"]) {
         await cp(new URL(`../${dir}/`, import.meta.url), path.join(root, dir), { recursive: true });
       }
+      const source = path.join(root, "fixture-skill-source");
+      const sourceSkill = path.join(source, "skills", "fixture-skill");
+      await mkdir(sourceSkill, { recursive: true });
+      await writeFile(
+        path.join(sourceSkill, "SKILL.md"),
+        "---\nname: fixture-skill\ndescription: Fixture skill\n---\nfixture\n",
+      );
+      execFileSync("git", ["init"], { cwd: source, stdio: "ignore" });
+      execFileSync("git", ["config", "user.email", "test@example.test"], { cwd: source });
+      execFileSync("git", ["config", "user.name", "CruzNess test"], { cwd: source });
+      execFileSync("git", ["add", "."], { cwd: source });
+      execFileSync("git", ["commit", "--quiet", "-m", "fixture"], { cwd: source });
+      const commit = execFileSync("git", ["rev-parse", "HEAD"], {
+        cwd: source,
+        encoding: "utf8",
+      }).trim();
+      await writeFile(
+        path.join(root, "extensions/frontend/skills-lock.json"),
+        JSON.stringify({
+          version: 3,
+          skills: {
+            "fixture-skill": {
+              source,
+              commit,
+              sourceSkillPath: "skills/fixture-skill/SKILL.md",
+            },
+          },
+        }),
+      );
       await cp(
         path.dirname(require.resolve("yaml/package.json")),
         path.join(root, "node_modules", "yaml"),
@@ -128,6 +157,9 @@ it(
           agentIds,
         );
         assert.deepEqual((await probe("fixture-skills.json", [])).sort(), skillIds);
+        assert.ok(
+          (await readdir(path.join(root, ".cruzness/cache/extensions/frontend"))).length > 0,
+        );
         for (const name of [
           "browse",
           "imagetooling",
@@ -157,7 +189,21 @@ it(
         assert.doesNotMatch(await log(), /failed to load plugin/);
       });
 
+      await t.test("does not register frontend skills when disabled", async () => {
+        await rm(path.join(root, "fixture-skills.json"), { force: true });
+        await rm(path.join(root, "fixture-agents.json"), { force: true });
+        await writeConfig(false);
+
+        const agents = JSON.parse(run("debug", "agents"));
+        assert.deepEqual(await probe("fixture-skills.json", []), []);
+        assert.ok(!agents.some(({ id }) => id.startsWith("frontend/")));
+        await assert.rejects(readdir(path.join(root, ".cruzness/cache/extensions/frontend")), {
+          code: "ENOENT",
+        });
+      });
+
       await t.test("refuses a colliding MCP namespace in OpenCode", async () => {
+        await writeConfig(true);
         await rm(path.join(root, "fixture-mcp.json"));
         await writeFile(
           path.join(root, "opencode.json"),

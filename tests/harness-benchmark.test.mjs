@@ -22,10 +22,26 @@ test("measures the static harness without a model", async () => {
     "work-unit-commits",
   ]);
   assert.deepEqual(report.frontendAgents.ids, ["analytics", "seo", "ui"]);
-  assert.deepEqual(report.frontendSkills.ids, ["design-taste-frontend", "frontend-design"]);
+  assert.deepEqual(report.frontendSkills.ids, [
+    "design-taste-frontend",
+    "frontend-design",
+    "gsap-core",
+    "gsap-frameworks",
+    "gsap-performance",
+    "gsap-plugins",
+    "gsap-react",
+    "gsap-scrolltrigger",
+    "gsap-timeline",
+    "gsap-utils",
+    "impeccable",
+    "make-interfaces-feel-better",
+    "modern-web-guidance",
+    "transitions-dev",
+    "transitions-polish",
+  ]);
   assert.ok(report.staticTextBytes > 1000);
   assert.equal(report.approximateTokens, Math.round(report.staticTextBytes / 4));
-  assert.equal(report.externalSkills.locked > 0, true);
+  assert.equal(report.externalSkills.locked, 0);
 });
 
 test("prints JSON and a readable table", () => {

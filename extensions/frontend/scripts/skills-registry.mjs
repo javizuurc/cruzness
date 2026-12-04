@@ -54,7 +54,8 @@ export function withTable(document, table) {
 }
 
 async function main() {
-  const skills = JSON.parse(await readFile(lockFile, "utf8")).skills ?? {};
+  const lock = JSON.parse(await readFile(lockFile, "utf8"));
+  const skills = lock.skills ?? {};
   const document = await readFile(registryFile, "utf8");
   const next = withTable(document, renderTable(skills));
   if (process.argv.includes("--check")) {

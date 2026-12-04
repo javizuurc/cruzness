@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
 import {
   frontendAgentPermissions,
   normalizeFrontendTools,
@@ -146,7 +144,7 @@ describe("CruzNess frontend package", () => {
     assert.match(analytics, /behavior|traffic/);
   });
 
-  it("vendors the small skill wrappers and indexes the rest", async () => {
+  it("pins every frontend skill for on-demand loading", async () => {
     for (const skill of ["frontend-design", "design-taste-frontend"]) {
       const wrapper = await readFile(
         new URL(`../extensions/frontend/skills/${skill}/SKILL.md`, import.meta.url),
@@ -163,20 +161,37 @@ describe("CruzNess frontend package", () => {
     const lock = JSON.parse(
       await readFile(new URL("../extensions/frontend/skills-lock.json", import.meta.url), "utf8"),
     );
+    const packageManifest = JSON.parse(
+      await readFile(new URL("../package.json", import.meta.url), "utf8"),
+    );
+    assert.ok(packageManifest.files.includes("extensions/frontend/skills-lock.json"));
+    assert.ok(packageManifest.files.includes("extensions/frontend/skills/REGISTRY.md"));
+    assert.ok(!packageManifest.files.includes("extensions/frontend/"));
+    assert.deepEqual(
+      Object.keys(lock.skills).sort(),
+      [
+        "design-taste-frontend",
+        "frontend-design",
+        "gsap-core",
+        "gsap-frameworks",
+        "gsap-performance",
+        "gsap-plugins",
+        "gsap-react",
+        "gsap-scrolltrigger",
+        "gsap-timeline",
+        "gsap-utils",
+        "impeccable",
+        "make-interfaces-feel-better",
+        "modern-web-guidance",
+        "transitions-dev",
+        "transitions-polish",
+      ].sort(),
+    );
     for (const skill of Object.keys(lock.skills)) {
       assert.ok(registry.includes(`\`${skill}\``), `registry must list locked skill ${skill}`);
+      assert.match(lock.skills[skill].commit, /^[0-9a-f]{40}$/);
+      assert.ok(lock.skills[skill].sourceSkillPath.endsWith("/SKILL.md"));
     }
-    for (const entry of await readdir(new URL("../extensions/frontend/skills/", import.meta.url), {
-      withFileTypes: true,
-    })) {
-      if (!entry.isDirectory()) continue;
-      assert.ok(
-        registry.includes(`\`${entry.name}\``),
-        `registry must list vendored skill ${entry.name}`,
-      );
-    }
-    assert.ok(registry.includes("`impeccable`"), "registry must list the manually installed skill");
-
     const { frontendAgentRoles } = await import("../src/frontend-config.mjs");
     const agentFiles = (await readdir(new URL("../extensions/frontend/agents/", import.meta.url)))
       .filter((name) => name.endsWith(".md"))
@@ -228,102 +243,6 @@ describe("CruzNess frontend package", () => {
         frontendTools.analytics.map(({ name }) => name),
         ["my-analytics", "my-traffic"],
       );
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
-  });
-
-  it("plans one install per source repo and moves skills into .agents/skills", async () => {
-    const { buildInstallCommands, readSkillsLock } =
-      await import("../extensions/frontend/scripts/sync-skills.mjs");
-    const skills = await readSkillsLock();
-    const groups = buildInstallCommands(skills);
-    const sources = [...new Set(Object.values(skills).map((entry) => entry.source))];
-
-    assert.equal(groups.length, sources.length);
-    for (const { names, command } of groups) {
-      const source = skills[names[0]].source;
-      assert.ok(names.every((name) => skills[name].source === source));
-      assert.deepEqual(command.slice(0, 5), [
-        "npx",
-        "-y",
-        "skills",
-        "add",
-        `https://github.com/${source}`,
-      ]);
-      assert.deepEqual(command.slice(-4), ["--agent", "opencode", "--copy", "--yes"]);
-      assert.deepEqual(
-        command.slice(5, -4),
-        names.flatMap((name) => ["--skill", name]),
-      );
-    }
-    const names = groups.flatMap(({ names }) => names);
-    const dryRun = execFileSync(
-      process.execPath,
-      [
-        fileURLToPath(new URL("../extensions/frontend/scripts/sync-skills.mjs", import.meta.url)),
-        "--dry-run",
-      ],
-      { encoding: "utf8" },
-    );
-    assert.match(dryRun, new RegExp(`done: ${groups.length} sources`));
-    assert.match(dryRun, /--agent opencode --copy --yes/);
-    assert.match(dryRun, /copy \d+ skills to \.agents\/skills/);
-    for (const expected of [
-      "gsap-core",
-      "impeccable",
-      "modern-web-guidance",
-      "transitions-dev",
-      "make-interfaces-feel-better",
-    ]) {
-      assert.ok(names.includes(expected), `lock must pin ${expected}`);
-    }
-  });
-
-  it("copies a staged skill into .agents/skills and removes the old .opencode copy", async () => {
-    const { copySkill, dedupeSkills } =
-      await import("../extensions/frontend/scripts/sync-skills.mjs");
-    const parent = path.join(os.tmpdir(), "opencode");
-    await mkdir(parent, { recursive: true });
-    const directory = await mkdtemp(path.join(parent, "cruzness-skills-"));
-    const staged = path.join(directory, "staged");
-    const project = path.join(directory, "project");
-    const opencodeSkill = (name) => path.join(project, ".opencode/skills", name, "SKILL.md");
-    try {
-      await mkdir(path.join(staged, ".agents/skills/gsap-core"), { recursive: true });
-      await writeFile(path.join(staged, ".agents/skills/gsap-core/SKILL.md"), "pinned\n");
-      await mkdir(path.join(project, ".agents/skills/gsap-core"), { recursive: true });
-      await writeFile(path.join(project, ".agents/skills/gsap-core/stale.md"), "stale\n");
-      await mkdir(path.join(project, ".opencode/skills/gsap-core"), { recursive: true });
-      await writeFile(opencodeSkill("gsap-core"), "old copy");
-
-      await copySkill("gsap-core", staged, project);
-
-      assert.equal(
-        await readFile(path.join(project, ".agents/skills/gsap-core/SKILL.md"), "utf8"),
-        "pinned\n",
-      );
-      await assert.rejects(readFile(path.join(project, ".agents/skills/gsap-core/stale.md")), {
-        code: "ENOENT",
-      });
-      await assert.rejects(copySkill("missing", staged, project), { code: "ENOENT" });
-      assert.equal(
-        await readFile(path.join(project, ".agents/skills/gsap-core/SKILL.md"), "utf8"),
-        "pinned\n",
-        "a failed copy must not destroy the previous install",
-      );
-
-      // Managed IDs and IDs already installed in .agents/skills leave one copy; the rest stays.
-      for (const name of ["old-managed", "kept"]) {
-        await mkdir(path.join(project, ".opencode/skills", name), { recursive: true });
-        await writeFile(opencodeSkill(name), "copy");
-      }
-
-      await dedupeSkills(["old-managed"], project);
-
-      await assert.rejects(readFile(opencodeSkill("old-managed")), { code: "ENOENT" });
-      await assert.rejects(readFile(opencodeSkill("gsap-core")), { code: "ENOENT" });
-      assert.equal(await readFile(opencodeSkill("kept"), "utf8"), "copy");
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

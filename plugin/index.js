@@ -12,6 +12,7 @@ import {
   securityAgentRoles,
 } from "../src/cruzness-config.mjs";
 import { registerExtensionContent } from "../src/extension-plugin.mjs";
+import { prepareExtensionSkills } from "../src/extension-skill-cache.mjs";
 import { readSkills } from "../src/skill-files.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -41,6 +42,13 @@ export default Plugin.define({
     const directory = context.location?.directory;
     if (!directory) return;
     const config = await readCruznessConfig(directory);
+    const frontendDirectory = path.join(root, "extensions", "frontend");
+    const frontendSkillsDirectory = await prepareExtensionSkills({
+      projectDirectory: directory,
+      extensionDirectory: frontendDirectory,
+      extension: "frontend",
+      enabled: config.frontend,
+    });
 
     if (config.frontend) {
       await registerFrontendMcpServers(context, {
@@ -49,10 +57,11 @@ export default Plugin.define({
         directory,
       });
       await registerExtensionContent(context, {
-        directory: path.join(root, "extensions", "frontend"),
+        directory: frontendDirectory,
         name: "frontend",
         roles: frontendAgentRoles,
         permissions: frontendAgentPermissions(config.frontendTools),
+        skillsDirectory: frontendSkillsDirectory,
         Skill,
       });
     }

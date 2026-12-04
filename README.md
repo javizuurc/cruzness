@@ -114,6 +114,7 @@ The local CruzNess OpenCode plugin reads this file from its TUI part and listens
 
 The plugin also registers CruzNess's MCP servers, so projects only need to load the plugin; server definitions stay with the harness.
 The GitHub MCP reads `GITHUB_PERSONAL_ACCESS_TOKEN` from the OpenCode process environment and remains disabled when it is unset.
+The local Git MCP is scoped to the current project directory; its tools can read and modify that repository. It requires Node.js 20+ and Git.
 
 ### Development methodology (optional)
 

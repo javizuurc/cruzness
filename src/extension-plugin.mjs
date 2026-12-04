@@ -2,16 +2,17 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { readSkills, splitFrontmatter } from "./skill-files.mjs";
 
-/** Register an extension package's agents and vendored skills from its directory. */
+/** Register an extension package's agents and skills from its configured directory. */
 export async function registerExtensionContent(context, options) {
   const { directory, name, roles, permissions, Skill } = options;
+  const skillsDirectory = options.skillsDirectory ?? path.join(directory, "skills");
   const agents = await Promise.all(
     roles.map(async (role) => ({
       role,
       ...splitFrontmatter(await readFile(path.join(directory, "agents", `${role}.md`), "utf8")),
     })),
   );
-  const skills = await readSkills(path.join(directory, "skills"));
+  const skills = await readSkills(skillsDirectory);
   await context.agent.transform((editor) => {
     for (const { role, metadata, content } of agents) {
       const id = `${name}/${role}`;

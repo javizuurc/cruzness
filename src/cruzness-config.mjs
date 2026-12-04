@@ -35,6 +35,10 @@ const mcpServers = {
     type: "local",
     command: ["npx", "-y", "codebase-memory-mcp"],
   },
+  git: {
+    type: "local",
+    command: ["npx", "-y", "@cyanheads/git-mcp-server@latest"],
+  },
   mermaid: {
     type: "local",
     command: ["npx", "-y", "@fay-i/mermaid-mcp", "./data/mermaid-artifacts"],
@@ -44,8 +48,13 @@ const mcpServers = {
 
 export function registerCruznessMcpServers(context, environment = process.env) {
   const githubAuth = environment.GITHUB_PERSONAL_ACCESS_TOKEN;
+  const projectDirectory = context.location?.directory ?? process.cwd();
   const servers = {
     ...mcpServers,
+    git: {
+      ...mcpServers.git,
+      environment: { GIT_BASE_DIR: projectDirectory },
+    },
     github: {
       ...mcpServers.github,
       ...(githubAuth ? { headers: { Authorization: `Bearer ${githubAuth}` } } : { disabled: true }),

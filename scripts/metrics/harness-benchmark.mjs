@@ -33,7 +33,7 @@ async function readExternalSkills(base) {
   const lock = JSON.parse(
     await readFile(path.join(base, "extensions", "frontend", "skills-lock.json"), "utf8"),
   );
-  return { installed, locked: Object.keys(lock.skills ?? {}).length };
+  return { installed, locked: Object.keys(lock.external ?? {}).length };
 }
 
 export async function benchmarkHarness(base = root) {
@@ -41,7 +41,11 @@ export async function benchmarkHarness(base = root) {
   const baseSkills = await readSkills(path.join(base, "skills"));
   const baseSkillsMs = clock() - skillStart;
 
-  const frontendSkills = await readSkills(path.join(base, "extensions", "frontend", "skills"));
+  const frontendSkills = Object.keys(
+    JSON.parse(
+      await readFile(path.join(base, "extensions", "frontend", "skills-lock.json"), "utf8"),
+    ).skills ?? {},
+  ).sort();
   const frontendAgents = await Promise.all(
     frontendAgentRoles.map(async (role) => {
       const file = path.join(base, "extensions", "frontend", "agents", `${role}.md`);
@@ -68,7 +72,6 @@ export async function benchmarkHarness(base = root) {
 
   const staticText = [
     ...baseSkills.map((skill) => skill.content),
-    ...frontendSkills.map((skill) => skill.content),
     ...frontendAgents.map((agent) => agent.content),
   ];
   const staticTextBytes = bytes(staticText);
@@ -93,8 +96,9 @@ export async function benchmarkHarness(base = root) {
     },
     frontendSkills: {
       count: frontendSkills.length,
-      ids: frontendSkills.map(({ id }) => id),
-      bytes: bytes(frontendSkills.map((skill) => skill.content)),
+      ids: frontendSkills,
+      bytes: 0,
+      downloadedOnActivation: true,
     },
     externalSkills: await readExternalSkills(base),
     staticTextBytes,
@@ -113,7 +117,7 @@ function print(report) {
   );
   line(
     "frontend skills",
-    `${report.frontendSkills.count}, ${kilobytes(report.frontendSkills.bytes)} KB`,
+    `${report.frontendSkills.count}, downloaded when enabled`,
   );
   line(
     "external skills",

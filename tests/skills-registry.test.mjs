@@ -18,7 +18,8 @@ const script = fileURLToPath(
 
 test("REGISTRY.md matches the lock and detects drift", async () => {
   const document = await readFile(registryFile, "utf8");
-  const skills = JSON.parse(await readFile(lockFile, "utf8")).skills;
+  const lock = JSON.parse(await readFile(lockFile, "utf8"));
+  const skills = lock.skills ?? {};
   assert.equal(withTable(document, renderTable(skills)), document);
   assert.notEqual(
     withTable(document, renderTable({ ...skills, extra: { source: "owner/extra" } })),
