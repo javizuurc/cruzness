@@ -44,7 +44,8 @@ describe("baseline smoke", () => {
 
   it("cruzness.yml.example is valid and every base skill parses", async () => {
     const config = parse(await readFile(path.join(root, "cruzness.yml.example"), "utf8"));
-    assert.equal(config.notifications.task_complete, true);
+    assert.equal(config.chats.notifications, true);
+    assert.equal(config.chats.delete_days, 30);
     assert.equal(config.extensions.frontend.enabled, false);
     assert.equal(config.development.method, "sdd");
 

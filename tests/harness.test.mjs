@@ -32,7 +32,7 @@ function credentialLeaks(contents) {
 describe("environment configuration", () => {
   it("provides an example with the task-completion preference", async () => {
     const config = await readFile(new URL("../cruzness.yml.example", import.meta.url), "utf8");
-    assert.match(config, /^notifications:\r?\n  task_complete: (?:true|false)\r?$/m);
+    assert.match(config, /^chats:\r?\n  notifications: (?:true|false)\r?$/m);
     assert.match(config, /^extensions:\r?\n  frontend:\r?\n    enabled: (?:true|false)\r?$/m);
     assert.ok(!config.includes("frontend_mcp"), "no legacy frontend_mcp key");
   });
@@ -145,7 +145,7 @@ describe("environment configuration", () => {
         new URL("../cruzness.yml.example", import.meta.url),
         path.join(repo, "cruzness.yml.example"),
       );
-      await writeFile(path.join(repo, "cruzness.yml"), "notifications:\n  task_complete: true\n");
+      await writeFile(path.join(repo, "cruzness.yml"), "chats:\n  notifications: true\n");
       await writeFile(path.join(repo, ".env.local"), "MY_CUSTOM_TOOL_TOKEN=secret\n");
       await writeFile(path.join(repo, ".env"), "MY_CUSTOM_TOOL_TOKEN=secret\n");
       await writeFile(path.join(repo, ".env.example"), "MY_CUSTOM_TOOL_TOKEN=your-token-here\n");

@@ -67,7 +67,7 @@ describe("CruzNess project configuration", () => {
     const directory = await scratchDirectory();
     try {
       assert.deepEqual(await readCruznessConfig(directory), {
-        notifications: { task_complete: false },
+        chats: { notifications: false, delete_days: null },
         frontend: false,
         frontendTools: {},
         security: false,
@@ -86,7 +86,7 @@ describe("CruzNess project configuration", () => {
       await writeFile(path.join(directory, "cruzness.yml"), example);
 
       assert.deepEqual(await readCruznessConfig(directory), {
-        notifications: { task_complete: true },
+        chats: { notifications: true, delete_days: 30 },
         frontend: false,
         frontendTools: {
           seo: { name: "my-seo", type: "remote", url: "https://example.test/mcp" },
@@ -111,11 +111,11 @@ describe("CruzNess project configuration", () => {
     try {
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: false\nextensions:\n  frontend:\n    enabled: true\n",
+        "chats:\n  notifications: false\nextensions:\n  frontend:\n    enabled: true\n",
       );
 
       assert.deepEqual(await readCruznessConfig(directory), {
-        notifications: { task_complete: false },
+        chats: { notifications: false, delete_days: null },
         frontend: true,
         frontendTools: {},
         security: false,
@@ -136,7 +136,7 @@ describe("CruzNess project configuration", () => {
       );
 
       assert.deepEqual(await readCruznessConfig(directory), {
-        notifications: { task_complete: false },
+        chats: { notifications: false, delete_days: null },
         frontend: false,
         frontendTools: {},
         security: true,
@@ -162,7 +162,7 @@ describe("CruzNess project configuration", () => {
         "development:\n  method: sdd\n  tool: spec-kit\n",
       );
       assert.deepEqual(await readCruznessConfig(directory), {
-        notifications: { task_complete: false },
+        chats: { notifications: false, delete_days: null },
         frontend: false,
         frontendTools: {},
         security: false,
@@ -190,30 +190,66 @@ describe("CruzNess project configuration", () => {
     }
   });
 
-  it("rejects a non-boolean task completion preference", async () => {
+  it("rejects a non-boolean chat notification preference", async () => {
     const directory = await scratchDirectory();
     try {
-      await writeFile(
-        path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: yes\n",
-      );
-      await assert.rejects(
-        readCruznessConfig(directory),
-        /notifications\.task_complete must be a boolean/,
-      );
+      await writeFile(path.join(directory, "cruzness.yml"), "chats:\n  notifications: yes\n");
+      await assert.rejects(readCruznessConfig(directory), /chats\.notifications must be a boolean/);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
   });
 
-  it("rejects unsupported notification keys (sound is fixed)", async () => {
+  it("rejects unsupported chat keys and the legacy notifications mapping", async () => {
     const directory = await scratchDirectory();
     try {
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\n  sound: custom\n",
+        "chats:\n  notifications: true\n  sound: custom\n",
       );
-      await assert.rejects(readCruznessConfig(directory), /only task_complete/);
+      await assert.rejects(
+        readCruznessConfig(directory),
+        /chats\.sound is not supported \(only notifications, delete_days\)/,
+      );
+      await writeFile(
+        path.join(directory, "cruzness.yml"),
+        "notifications:\n  task_complete: true\n",
+      );
+      await assert.rejects(
+        readCruznessConfig(directory),
+        /notifications moved under chats\.notifications/,
+      );
+      await writeFile(path.join(directory, "cruzness.yml"), "chats: true\n");
+      await assert.rejects(readCruznessConfig(directory), /chats must be a YAML mapping/);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("reads and validates chats.delete_days retention", async () => {
+    const directory = await scratchDirectory();
+    try {
+      await writeFile(
+        path.join(directory, "cruzness.yml"),
+        "chats:\n  notifications: false\n  delete_days: 30\n",
+      );
+      assert.deepEqual((await readCruznessConfig(directory)).chats, {
+        notifications: false,
+        delete_days: 30,
+      });
+
+      for (const [source, message] of [
+        ["chats:\n  delete_days: 0\n", /chats\.delete_days must be a positive integer or null/],
+        ["chats:\n  delete_days: -5\n", /chats\.delete_days must be a positive integer or null/],
+        ["chats:\n  delete_days: 1.5\n", /chats\.delete_days must be a positive integer or null/],
+        ["chats:\n  delete_days: soon\n", /chats\.delete_days must be a positive integer or null/],
+      ]) {
+        await writeFile(path.join(directory, "cruzness.yml"), source);
+        await assert.rejects(readCruznessConfig(directory), message);
+      }
+
+      await writeFile(path.join(directory, "cruzness.yml"), "chats:\n  delete_days: null\n");
+      assert.equal((await readCruznessConfig(directory)).chats.delete_days, null);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -224,7 +260,7 @@ describe("CruzNess project configuration", () => {
     try {
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\nextensions:\n  frontend:\n    enabled: yes\n",
+        "chats:\n  notifications: true\nextensions:\n  frontend:\n    enabled: yes\n",
       );
       await assert.rejects(
         readCruznessConfig(directory),
@@ -240,11 +276,11 @@ describe("CruzNess project configuration", () => {
     try {
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\nextensions:\n  frontend:\n    enabled: true\n    tools:\n      seo:\n        name: my-seo\n        type: remote\n        url: https://example.test/mcp\n",
+        "chats:\n  notifications: true\nextensions:\n  frontend:\n    enabled: true\n    tools:\n      seo:\n        name: my-seo\n        type: remote\n        url: https://example.test/mcp\n",
       );
 
       assert.deepEqual(await readCruznessConfig(directory), {
-        notifications: { task_complete: true },
+        chats: { notifications: true, delete_days: null },
         frontend: true,
         frontendTools: { seo: { name: "my-seo", type: "remote", url: "https://example.test/mcp" } },
         security: false,
@@ -261,13 +297,13 @@ describe("CruzNess project configuration", () => {
     try {
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\nextensions:\n  frontend:\n    enabled: true\nfrontend_mcp:\n  openseo: false\n",
+        "chats:\n  notifications: true\nextensions:\n  frontend:\n    enabled: true\nfrontend_mcp:\n  openseo: false\n",
       );
       await assert.rejects(readCruznessConfig(directory), /replaced by frontendTools/);
 
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\nextensions:\n  frontend:\n    enabled: true\n    tools:\n      unknown-role: openseo\n",
+        "chats:\n  notifications: true\nextensions:\n  frontend:\n    enabled: true\n    tools:\n      unknown-role: openseo\n",
       );
       await assert.rejects(
         readCruznessConfig(directory),
@@ -276,7 +312,7 @@ describe("CruzNess project configuration", () => {
 
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\nextensions:\n  frontend:\n    enabled: true\n    tools:\n      seo: 42\n",
+        "chats:\n  notifications: true\nextensions:\n  frontend:\n    enabled: true\n    tools:\n      seo: 42\n",
       );
       await assert.rejects(
         readCruznessConfig(directory),
@@ -285,7 +321,7 @@ describe("CruzNess project configuration", () => {
 
       await writeFile(
         path.join(directory, "cruzness.yml"),
-        "notifications:\n  task_complete: true\nextensions:\n  frontend:\n    enabled: true\n    tools:\n      - seo\n",
+        "chats:\n  notifications: true\nextensions:\n  frontend:\n    enabled: true\n    tools:\n      - seo\n",
       );
       await assert.rejects(
         readCruznessConfig(directory),

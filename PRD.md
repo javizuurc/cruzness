@@ -38,12 +38,12 @@ Out of v1, per scope decision (opencode only):
 
 #### P0 (Must Have)
 
-| ID     | Requirement                             | Acceptance Criteria                                                                                                                                                                         |
-| ------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR-001 | Installable OpenCode npm plugin         | Installing the package globally or adding it to a project config loads its server and TUI parts without copying source files                                                                |
-| FR-002 | Plugin resources shipped in npm package | The packed npm artifact contains runtime code, skills, and extension assets needed by the plugin                                                                                            |
-| FR-003 | Base agents shipped with the plugin     | Each documented agent is invokable from opencode and its purpose is described in one line                                                                                                   |
-| FR-004 | Project preferences in `cruzness.yml`   | The OpenCode plugin reads the local YAML; `notifications.task_complete: true` notifies on successful task completion, `false` suppresses it, and the tracked `.example` provides a template |
+| ID     | Requirement                             | Acceptance Criteria                                                                                                                                                                                                                                                               |
+| ------ | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR-001 | Installable OpenCode npm plugin         | Installing the package globally or adding it to a project config loads its server and TUI parts without copying source files                                                                                                                                                      |
+| FR-002 | Plugin resources shipped in npm package | The packed npm artifact contains runtime code, skills, and extension assets needed by the plugin                                                                                                                                                                                  |
+| FR-003 | Base agents shipped with the plugin     | Each documented agent is invokable from opencode and its purpose is described in one line                                                                                                                                                                                         |
+| FR-004 | Project preferences in `cruzness.yml`   | The OpenCode plugin reads the local YAML; `chats.notifications: true` notifies on successful task completion, `false` suppresses it, `chats.delete_days` prunes sessions older than N days (pinned preserved, `null` disables it), and the tracked `.example` provides a template |
 
 #### P1 (Should Have)
 
