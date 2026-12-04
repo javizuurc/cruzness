@@ -55,7 +55,6 @@ it(
     try {
       await mkdir(plugins, { recursive: true });
       await mkdir(globalConfig, { recursive: true });
-      await mkdir(path.join(root, ".opencode", "fixtures"));
       execFileSync("git", ["init", "--quiet"], { cwd: root });
       for (const dir of ["extensions/frontend", "src"]) {
         await cp(new URL(`../${dir}/`, import.meta.url), path.join(root, dir), { recursive: true });
@@ -95,10 +94,6 @@ it(
         {
           recursive: true,
         },
-      );
-      await cp(
-        new URL("../.opencode/plugins/cruzness-frontend.js", import.meta.url),
-        path.join(root, ".opencode", "fixtures", "frontend-under-test.mjs"),
       );
       await cp(
         new URL("../.opencode/plugins/cruzness-notifications/", import.meta.url),

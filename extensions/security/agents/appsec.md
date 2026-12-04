@@ -1,6 +1,6 @@
 ---
 description: Application security specialist for threat modeling, auth, secrets, dependencies, and code review.
-mode: subagent
+mode: all
 ---
 
 # Application security agent

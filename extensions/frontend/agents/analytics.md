@@ -1,6 +1,6 @@
 ---
 description: Frontend analytics specialist for behavior and traffic data.
-mode: subagent
+mode: all
 ---
 
 # Analytics agent

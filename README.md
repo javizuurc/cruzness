@@ -71,11 +71,13 @@ For local development before publishing, run `npm install` in this repository
 and add its absolute path to the global or project `plugins` list, for example
 `"C:/tools/cruzness"`.
 
-When migrating a project that copied the old baseline, remove its local
-`.opencode/plugins/cruzness.js`, `cruzness-frontend.js`,
-`cruzness-security.js`, and `cruzness-notifications/` adapters before enabling
-the package. Also remove `context-mode.js` and `ponytail.js` if you install
-those plugins globally; otherwise OpenCode may load each plugin twice.
+This repository no longer ships the local `.opencode/plugins/cruzness.js`,
+`cruzness-frontend.js`, or `cruzness-security.js` adapters: they registered the
+same plugin ids as the npm package and marked it as failed in the plugin list.
+When migrating a project that copied the old baseline, remove those local
+adapters before enabling the package. Also remove `context-mode.js` and
+`ponytail.js` if you install those plugins globally; otherwise OpenCode may
+load each plugin twice.
 
 ## Success metrics
 

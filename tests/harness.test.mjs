@@ -72,12 +72,15 @@ describe("environment configuration", () => {
       await readFile(new URL("../.opencode/plugins/ponytail.js", import.meta.url), "utf8"),
       /from ["']@dietrichgebert\/ponytail["']/,
     );
-    const cruznessServer = await readFile(
-      new URL("../.opencode/plugins/cruzness.js", import.meta.url),
-      "utf8",
-    );
-    assert.match(cruznessServer, /id:\s*"cruzness"/);
-    assert.match(cruznessServer, /registerCruznessMcpServers/);
+    // The npm package is the only "cruzness" plugin id: the legacy local
+    // adapters registered duplicate ids and marked the package as failed.
+    for (const file of ["cruzness.js", "cruzness-frontend.js", "cruzness-security.js"]) {
+      await assert.rejects(
+        readFile(new URL(`../.opencode/plugins/${file}`, import.meta.url), "utf8"),
+        { code: "ENOENT" },
+        `${file} must stay removed so the npm package loads without duplicate ids`,
+      );
+    }
     const cruznessTui = await readFile(
       new URL("../.opencode/plugins/cruzness-notifications/tui.js", import.meta.url),
       "utf8",
@@ -92,7 +95,7 @@ describe("environment configuration", () => {
     assert.match(notificationsServer, /from ["']@opencode\/plugin["']/);
     assert.doesNotMatch(notificationsServer, /@opencode\/plugin\/tui/);
     // A flat file under .opencode/plugins loads as the server part, where the TUI context is absent.
-    for (const file of ["context-mode.js", "cruzness.js", "cruzness-frontend.js", "ponytail.js"]) {
+    for (const file of ["context-mode.js", "ponytail.js"]) {
       const source = await readFile(
         new URL(`../.opencode/plugins/${file}`, import.meta.url),
         "utf8",
@@ -104,13 +107,6 @@ describe("environment configuration", () => {
         `${file} must not use TUI context`,
       );
     }
-    const cruznessFrontend = await readFile(
-      new URL("../.opencode/plugins/cruzness-frontend.js", import.meta.url),
-      "utf8",
-    );
-    assert.match(cruznessFrontend, /id:\s*"cruzness\.frontend"/);
-    assert.match(cruznessFrontend, /registerFrontendMcpServers/);
-    assert.match(cruznessFrontend, /config\.frontend/);
     const contextMode = await readFile(
       new URL("../.opencode/plugins/context-mode.js", import.meta.url),
       "utf8",

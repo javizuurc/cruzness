@@ -1,6 +1,6 @@
 ---
 description: Frontend UI specialist for landing pages, portfolios, and component visuals.
-mode: subagent
+mode: all
 ---
 
 # UI agent

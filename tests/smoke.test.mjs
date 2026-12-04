@@ -25,7 +25,17 @@ async function pluginFiles(directory = plugins) {
 describe("baseline smoke", () => {
   it("every plugin parses and its relative imports resolve", async () => {
     const files = await pluginFiles();
-    assert.ok(files.length >= 5);
+    // Only third-party shims and the notifications adapter live here: the
+    // CruzNess adapters were removed so the npm package keeps unique ids.
+    assert.deepEqual(
+      files.map((file) => path.relative(plugins, file).replaceAll("\\", "/")).sort(),
+      [
+        "context-mode.js",
+        "cruzness-notifications/index.js",
+        "cruzness-notifications/tui.js",
+        "ponytail.js",
+      ],
+    );
     for (const file of files) {
       const check = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
       assert.equal(check.status, 0, `${file}: ${check.stderr}`);

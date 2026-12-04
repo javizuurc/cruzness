@@ -52,7 +52,6 @@ it(
     try {
       await mkdir(plugins, { recursive: true });
       await mkdir(globalConfig, { recursive: true });
-      await mkdir(path.join(root, ".opencode", "fixtures"));
       execFileSync("git", ["init", "--quiet"], { cwd: root });
       for (const dir of ["extensions/security", "src"]) {
         await cp(new URL(`../${dir}/`, import.meta.url), path.join(root, dir), { recursive: true });
@@ -61,10 +60,6 @@ it(
         path.dirname(require.resolve("yaml/package.json")),
         path.join(root, "node_modules", "yaml"),
         { recursive: true },
-      );
-      await cp(
-        new URL("../.opencode/plugins/cruzness-security.js", import.meta.url),
-        path.join(root, ".opencode", "fixtures", "security-under-test.mjs"),
       );
       await cp(
         new URL("./fixtures/isolated-security-plugin.mjs", import.meta.url),

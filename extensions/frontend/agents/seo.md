@@ -1,6 +1,6 @@
 ---
 description: Frontend SEO specialist for audits, metadata, and search visibility.
-mode: subagent
+mode: all
 ---
 
 # SEO agent

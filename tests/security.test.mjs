@@ -147,7 +147,7 @@ describe("CruzNess security package", () => {
     for (const role of securityAgentRoles) {
       const agent = await readFile(new URL(`${role}.md`, directory), "utf8");
       assert.match(agent, /^description: .+$/m);
-      assert.match(agent, /^mode: subagent$/m);
+      assert.match(agent, /^mode: all$/m);
       assert.ok(agent.includes("user-provided") || agent.includes("user configured"));
       assert.doesNotMatch(agent, /^tools:/m);
       assert.doesNotMatch(
