@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  CHAT_LIST_LIMIT,
   DAY_MS,
+  SESSION_LIST_PAGE_SIZE,
   expiredSessionIds,
   listProjectSessions,
   pruneChats,
@@ -69,25 +69,57 @@ describe("chat retention", () => {
     assert.equal(called, false);
   });
 
-  it("lists sessions through the opencode CLI with a bounded page", async () => {
-    const sessions = [session("a", 1)];
-    let seen;
-    const result = await listProjectSessions("C:/project", async (...args) => {
-      seen = args;
-      return { stdout: JSON.stringify(sessions) };
+  it("follows cursor pages until the history is exhausted", async () => {
+    const calls = [];
+    const apiSession = (id, ageDays) => ({
+      id,
+      time: { created: NOW - ageDays * DAY_MS, updated: NOW - ageDays * DAY_MS },
     });
-    assert.deepEqual(result, sessions);
-    assert.deepEqual(seen, [
+    const result = await listProjectSessions("C:/project", async (...args) => {
+      calls.push(args);
+      if (calls.length === 1) {
+        return {
+          stdout: JSON.stringify({
+            data: [apiSession("a", 1)],
+            cursor: { next: "cursor-2" },
+          }),
+        };
+      }
+      return { stdout: JSON.stringify({ data: [apiSession("b", 40)], cursor: {} }) };
+    });
+    assert.deepEqual(result, [
+      { id: "a", updated: NOW - DAY_MS, pinned: false },
+      { id: "b", updated: NOW - 40 * DAY_MS, pinned: false },
+    ]);
+    assert.deepEqual(calls[0], [
       "opencode",
-      ["session", "list", "--format", "json", "--max-count", String(CHAT_LIST_LIMIT)],
+      [
+        "api",
+        "session.list",
+        "--param",
+        "directory=C:/project",
+        "--param",
+        `limit=${SESSION_LIST_PAGE_SIZE}`,
+      ],
       { cwd: "C:/project" },
     ]);
+    assert.deepEqual(calls[1][1].slice(-2), ["--param", "cursor=cursor-2"]);
+  });
+
+  it("keeps the pinned flag when the API surfaces it", async () => {
+    const result = await listProjectSessions("C:/project", async () => ({
+      stdout: JSON.stringify({
+        data: [{ id: "a", time: { updated: NOW }, pinned: true }],
+        cursor: {},
+      }),
+    }));
+    assert.deepEqual(result, [{ id: "a", updated: NOW, pinned: true }]);
   });
 
   it("rejects non-array session listings", async () => {
     await assert.rejects(
       listProjectSessions("C:/project", async () => ({ stdout: "{}" })),
-      /must return a JSON array/,
+      /must return a data array/,
     );
   });
 
