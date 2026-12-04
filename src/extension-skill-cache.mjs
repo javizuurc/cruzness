@@ -57,9 +57,7 @@ async function git(args, label) {
 async function cacheIsReady(directory, key, skillIds) {
   try {
     if ((await readFile(path.join(directory, cacheMarker), "utf8")) !== key) return false;
-    await Promise.all(
-      skillIds.map((id) => access(path.join(directory, "skills", id, "SKILL.md"))),
-    );
+    await Promise.all(skillIds.map((id) => access(path.join(directory, "skills", id, "SKILL.md"))));
     return true;
   } catch {
     return false;
@@ -99,14 +97,21 @@ export async function prepareExtensionSkills({
     return undefined;
   }
 
-  const lock = JSON.parse(await readFile(path.join(extensionDirectory, "skills-lock.json"), "utf8"));
+  const lock = JSON.parse(
+    await readFile(path.join(extensionDirectory, "skills-lock.json"), "utf8"),
+  );
   const skills = lock.skills ?? {};
   const ids = Object.keys(skills).sort();
   const key = lockHash(skills);
   const versionDirectory = path.join(cacheRoot, key);
   const skillDirectory = path.join(versionDirectory, "skills");
   if (await cacheIsReady(versionDirectory, key, ids)) return skillDirectory;
-  if (await stat(versionDirectory).then(() => true, () => false)) {
+  if (
+    await stat(versionDirectory).then(
+      () => true,
+      () => false,
+    )
+  ) {
     await rm(versionDirectory, { recursive: true, force: true });
   }
 
@@ -131,7 +136,14 @@ export async function prepareExtensionSkills({
       const directories = [...new Set(group.skills.map(([, entry]) => sourceDirectory(entry)))];
       const label = `${group.source}@${group.commit}`;
       await git(
-        ["clone", "--filter=blob:none", "--no-checkout", "--quiet", sourceUrl(group.source), repository],
+        [
+          "clone",
+          "--filter=blob:none",
+          "--no-checkout",
+          "--quiet",
+          sourceUrl(group.source),
+          repository,
+        ],
         label,
       );
       await git(["-C", repository, "sparse-checkout", "init", "--cone"], label);
@@ -147,7 +159,9 @@ export async function prepareExtensionSkills({
       throw new Error("Downloaded frontend skills do not match skills-lock.json");
     }
     if (await cacheIsReady(versionDirectory, key, ids)) return skillDirectory;
-    await Promise.all(repositories.map((repository) => rm(repository, { recursive: true, force: true })));
+    await Promise.all(
+      repositories.map((repository) => rm(repository, { recursive: true, force: true })),
+    );
     await writeFile(path.join(staging, cacheMarker), key);
     try {
       await rename(staging, versionDirectory);

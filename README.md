@@ -210,7 +210,7 @@ Candidates from tooling research, not adopted and not measured yet. Each one is 
 | [RTK](https://github.com/rtk-ai/rtk)        | Compresses command output for OpenCode                                             | Measure whether it saves beyond context-mode; the advertised saving is on command output, not total cost    |
 | [tgrep](https://github.com/microsoft/tgrep) | Indexes a repository for repeated searches                                         | Trial in large repos only; it has no native OpenCode integration and its benchmarks assume a prebuilt index |
 | Parallel CI jobs                            | Splits lint, format, and test into parallel jobs, keeping one required final check | High fit with the current sequential `ci.yml`; each job repeats `npm ci`, so compare runner minutes         |
-| Knip                                        | Reports unused files, exports, and dependencies                                    | Confirm it finds real problems that `oxlint` does not cover                                                 |
+| Knip (adopted: `npm run knip`, also in CI)  | Reports unused files, exports, and dependencies                                    | Already covering what `oxlint` does not; keep `knip.json` ignores minimal                                   |
 | Landmines                                   | Extra Oxlint rules for CI                                                          | Verify compatibility with the pinned `oxlint` version and no duplicated rules                               |
 | Matt Pocock skills                          | TDD, clarify-before-implement, and error-triage ideas                              | Adapt the useful ideas as OpenCode skills; do not vendor the Claude Code package                            |
 
@@ -224,7 +224,7 @@ Scalability and technical constraints stay with [ARCHITECTURE 05](ARCHITECTURE.m
 
 ## Contributing
 
-Early project: open an issue first to discuss any change.
+Early project: open an issue first to discuss any change. `npm install` enables the pre-commit hook (lint + format check); CI also runs `knip` and the test suite.
 
 ## License
 

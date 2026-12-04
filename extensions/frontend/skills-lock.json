@@ -78,9 +78,7 @@
       "sourceType": "github",
       "commit": "9eb7c2884b645e85d6da1731fcaa96f5146f01a6",
       "sourceSkillPath": "skills/modern-web-guidance/SKILL.md",
-      "files": [
-        "SKILL.md"
-      ]
+      "files": ["SKILL.md"]
     },
     "transitions-dev": {
       "source": "Jakubantalik/transitions.dev",

@@ -32,13 +32,10 @@ describe("CruzNess project configuration", () => {
     transform({
       set: (name, config) => servers.set(name, config),
     });
-    assert.deepEqual([...servers.keys()], [
-      "context7",
-      "github",
-      "codebase-memory",
-      "git",
-      "mermaid",
-    ]);
+    assert.deepEqual(
+      [...servers.keys()],
+      ["context7", "github", "codebase-memory", "git", "mermaid"],
+    );
     assert.equal(servers.has("context-mode"), false);
     assert.deepEqual(servers.get("git"), {
       type: "local",

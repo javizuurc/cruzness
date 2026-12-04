@@ -115,10 +115,7 @@ function print(report) {
     "frontend agents",
     `${report.frontendAgents.count}, ${kilobytes(report.frontendAgents.bytes)} KB`,
   );
-  line(
-    "frontend skills",
-    `${report.frontendSkills.count}, downloaded when enabled`,
-  );
+  line("frontend skills", `${report.frontendSkills.count}, downloaded when enabled`);
   line(
     "external skills",
     `${report.externalSkills.installed} installed / ${report.externalSkills.locked} locked`,

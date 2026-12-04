@@ -38,8 +38,10 @@
     "benchmark:harness": "node scripts/metrics/harness-benchmark.mjs",
     "skills:registry": "node extensions/frontend/scripts/skills-registry.mjs",
     "lint": "oxlint",
+    "knip": "knip",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
+    "prepare": "husky",
     "setup:development": "node scripts/setup-development.mjs"
   },
   "dependencies": {
@@ -47,6 +49,8 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
+    "husky": "^9.1.7",
+    "knip": "^6.51.1",
     "oxfmt": "^0.80.0",
     "oxlint": "^1.95.0"
   },

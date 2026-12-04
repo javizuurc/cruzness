@@ -4,10 +4,7 @@ import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:f
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import {
-  extensionSkillsCacheRoot,
-  prepareExtensionSkills,
-} from "../src/extension-skill-cache.mjs";
+import { extensionSkillsCacheRoot, prepareExtensionSkills } from "../src/extension-skill-cache.mjs";
 
 test("downloads pinned skills into an extension cache and removes only that cache when disabled", async () => {
   const project = await mkdtemp(path.join(os.tmpdir(), "cruzness-skill-cache-"));
@@ -59,10 +56,7 @@ test("downloads pinned skills into an extension cache and removes only that cach
       extension: "frontend",
       enabled: true,
     });
-    assert.deepEqual(
-      (await readdir(installed)).sort(),
-      ["minimal", "sample"],
-    );
+    assert.deepEqual((await readdir(installed)).sort(), ["minimal", "sample"]);
     assert.equal(
       (await readFile(path.join(installed, "sample", "guide.md"), "utf8")).replace(/\r\n/g, "\n"),
       "sample guide\n",

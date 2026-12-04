@@ -1,0 +1,7 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // .opencode/ holds local agent wiring, not shipped code.
+  "ignore": [".opencode/**"],
+  // solid-js is provided by the desktop host (plugin/gui-experimental.cjs).
+  "ignoreDependencies": ["solid-js"]
+}
