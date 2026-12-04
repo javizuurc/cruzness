@@ -96,11 +96,6 @@ it(
         },
       );
       await cp(
-        new URL("../.opencode/plugins/cruzness-notifications/", import.meta.url),
-        path.join(plugins, "cruzness-notifications"),
-        { recursive: true },
-      );
-      await cp(
         new URL("./fixtures/isolated-frontend-plugin.mjs", import.meta.url),
         path.join(plugins, "cruzness-frontend.js"),
       );

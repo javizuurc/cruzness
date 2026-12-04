@@ -1,12 +1,18 @@
 import { Plugin } from "@opencode/plugin/tui";
-import { readCruznessConfig, registerTaskCompletionNotification } from "../src/cruzness-config.mjs";
+import { onTaskCompletion } from "./gui-experimental.cjs";
 
 export default Plugin.define({
   id: "cruzness.tui",
-  async setup(context) {
-    const location = context.location ?? context.data.location.default();
-    if (!location?.directory) return;
-    const config = await readCruznessConfig(location.directory);
-    return registerTaskCompletionNotification(context, config.notifications.task_complete);
+  setup(context) {
+    return onTaskCompletion(
+      context.data,
+      () => context.client,
+      (notification) =>
+        context.attention.notify({
+          ...notification,
+          notification: { when: "blurred" },
+          sound: { name: "done", when: "always" },
+        }),
+    );
   },
 });

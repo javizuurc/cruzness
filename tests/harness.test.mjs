@@ -45,6 +45,7 @@ describe("environment configuration", () => {
     assert.equal(packageJson.private, undefined);
     assert.equal(packageJson.exports["."], "./plugin/index.js");
     assert.equal(packageJson.exports["./tui"], "./plugin/tui.js");
+    assert.equal(packageJson.exports["./gui-experimental"], "./plugin/gui-experimental.cjs");
     assert.equal(packageJson.bin["cruzness-setup-development"], "./scripts/setup-development.mjs");
     assert.ok(packageJson.files.includes("scripts/setup-development.mjs"));
     assert.equal(packageJson.dependencies["@opencode/plugin"], "2.4.4");
@@ -63,7 +64,7 @@ describe("environment configuration", () => {
     assert.match(packageServer, /registerExtensionContent/);
     const packageTui = await readFile(new URL("../plugin/tui.js", import.meta.url), "utf8");
     assert.match(packageTui, /@opencode\/plugin\/tui/);
-    assert.match(packageTui, /registerTaskCompletionNotification/);
+    assert.match(packageTui, /onTaskCompletion/);
     assert.match(
       await readFile(new URL("../.opencode/plugins/context-mode.js", import.meta.url), "utf8"),
       /from ["']context-mode["']/,
@@ -81,19 +82,6 @@ describe("environment configuration", () => {
         `${file} must stay removed so the npm package loads without duplicate ids`,
       );
     }
-    const cruznessTui = await readFile(
-      new URL("../.opencode/plugins/cruzness-notifications/tui.js", import.meta.url),
-      "utf8",
-    );
-    assert.match(cruznessTui, /id:\s*"cruzness\.notifications\.tui"/);
-    assert.match(cruznessTui, /@opencode\/plugin\/tui/);
-    assert.match(cruznessTui, /registerTaskCompletionNotification/);
-    const notificationsServer = await readFile(
-      new URL("../.opencode/plugins/cruzness-notifications/index.js", import.meta.url),
-      "utf8",
-    );
-    assert.match(notificationsServer, /from ["']@opencode\/plugin["']/);
-    assert.doesNotMatch(notificationsServer, /@opencode\/plugin\/tui/);
     // A flat file under .opencode/plugins loads as the server part, where the TUI context is absent.
     for (const file of ["context-mode.js", "ponytail.js"]) {
       const source = await readFile(

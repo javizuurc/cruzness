@@ -3,11 +3,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import {
-  readCruznessConfig,
-  registerCruznessMcpServers,
-  registerTaskCompletionNotification,
-} from "../src/cruzness-config.mjs";
+import { onTaskCompletion, taskCompletionPreferences } from "../plugin/gui-experimental.cjs";
+import { readCruznessConfig, registerCruznessMcpServers } from "../src/cruzness-config.mjs";
 
 async function scratchDirectory() {
   const parent = path.join(tmpdir(), "opencode");
@@ -342,30 +339,55 @@ describe("CruzNess project configuration", () => {
     }
   });
 
-  it("registers a system notification only when the preference is enabled", async () => {
+  it("uses the completed task's project preference and stops notifying on unload", async () => {
+    const enabled = { directory: path.resolve("enabled") };
+    const disabled = { directory: path.resolve("disabled") };
     const events = new Map();
     const notifications = [];
-    const context = {
-      data: {
-        on: (event, callback) => {
-          events.set(event, callback);
-          return () => events.delete(event);
-        },
+    const lookedUpLocations = [];
+    const data = {
+      on(event, callback) {
+        events.set(event, callback);
+        return () => events.delete(event);
       },
-      attention: {
-        notify: async (notification) => notifications.push(notification),
+    };
+    let finishLookup;
+    const client = {
+      rpc(definition) {
+        assert.equal(definition, taskCompletionPreferences);
+        return {
+          taskComplete: (_, { location }) => {
+            lookedUpLocations.push(location);
+            return new Promise((resolve) => {
+              finishLookup = (enabled) => resolve({ enabled });
+            });
+          },
+        };
       },
     };
 
-    registerTaskCompletionNotification(context, true);
-    assert.equal(events.size, 1);
-    assert.ok(events.has("session.execution.succeeded"));
-    await events.get("session.execution.succeeded")();
-    assert.equal(notifications.length, 1);
-    assert.equal(notifications[0].message, "Task completed");
+    const stop = onTaskCompletion(
+      data,
+      () => client,
+      (notification) => notifications.push(notification),
+    );
+    const completed = events.get("session.execution.succeeded");
+    const quietTask = completed({ location: disabled });
+    finishLookup(false);
+    await quietTask;
+    assert.deepEqual(notifications, []);
 
-    events.clear();
-    registerTaskCompletionNotification(context, false);
+    const loudTask = completed({ location: enabled });
+    finishLookup(true);
+    await loudTask;
+    assert.deepEqual(notifications, [{ title: "CruzNess", message: "Task completed" }]);
+
+    const pendingTask = completed({ location: enabled });
+    stop();
+    finishLookup(true);
+    await pendingTask;
+    assert.equal(notifications.length, 1);
     assert.equal(events.size, 0);
+    assert.deepEqual(lookedUpLocations, [disabled, enabled, enabled]);
   });
 });

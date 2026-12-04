@@ -167,15 +167,3 @@ export async function readCruznessConfig(directory) {
     development,
   };
 }
-
-export function registerTaskCompletionNotification(context, enabled) {
-  if (!enabled) return;
-
-  return context.data.on("session.execution.succeeded", () =>
-    context.attention.notify({
-      title: "CruzNess",
-      message: "Task completed",
-      notification: { when: "blurred" },
-    }),
-  );
-}

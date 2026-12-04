@@ -71,12 +71,10 @@ For local development before publishing, run `npm install` in this repository
 and add its absolute path to the global or project `plugins` list, for example
 `"C:/tools/cruzness"`.
 
-This repository no longer ships the local `.opencode/plugins/cruzness.js`,
-`cruzness-frontend.js`, or `cruzness-security.js` adapters: they registered the
-same plugin ids as the npm package and marked it as failed in the plugin list.
-When migrating a project that copied the old baseline, remove those local
-adapters before enabling the package. Also remove `context-mode.js` and
-`ponytail.js` if you install those plugins globally; otherwise OpenCode may
+When migrating a project that copied the old baseline, remove the local
+`.opencode/plugins/cruzness.js`, `cruzness-frontend.js`, `cruzness-security.js`,
+and `cruzness-notifications/` adapters before enabling the package.
+Also remove `context-mode.js` and `ponytail.js` if you install those plugins globally; otherwise OpenCode may
 load each plugin twice.
 
 ## Success metrics
@@ -105,14 +103,16 @@ Structure and data flow: [ARCHITECTURE](ARCHITECTURE.md).
 
 ## Configuration
 
-`cruzness.yml` holds project-level CruzNess preferences. It is ignored by Git; start by copying `cruzness.yml.example`. Set `notifications.task_complete` to `true` to receive a system notification after a successful task in the OpenCode TUI, or `false` to opt out:
+`cruzness.yml` holds project-level CruzNess preferences. It is ignored by Git; start by copying `cruzness.yml.example`. `notifications.task_complete` enables or disables CruzNess task-completion alerts in both OpenCode Desktop and the TUI:
 
 ```yaml
 notifications:
   task_complete: true
 ```
 
-The local CruzNess OpenCode plugin reads this file from its TUI part and listens for task completion. Notifications appear when the TUI is blurred, subject to operating-system notification settings. OpenCode Desktop's own notifications remain independently controlled by its app and operating-system settings.
+With `true`, CruzNess requests a sound after a successful task even when the client has focus, and a system notification when it is in the background. OpenCode and the operating system still apply their sound and notification settings. `false` turns off CruzNess alerts in both clients; OpenCode's built-in alerts have their own settings.
+
+To load the Desktop integration, install the plugin globally. The preference still comes from each project's `cruzness.yml`.
 
 The plugin also registers CruzNess's MCP servers, so projects only need to load the plugin; server definitions stay with the harness.
 The GitHub MCP reads `GITHUB_PERSONAL_ACCESS_TOKEN` from the OpenCode process environment and remains disabled when it is unset.

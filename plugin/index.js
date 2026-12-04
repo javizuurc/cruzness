@@ -14,6 +14,7 @@ import {
 import { registerExtensionContent } from "../src/extension-plugin.mjs";
 import { prepareExtensionSkills } from "../src/extension-skill-cache.mjs";
 import { readSkills } from "../src/skill-files.mjs";
+import { taskCompletionPreferences } from "./gui-experimental.cjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -41,6 +42,12 @@ export default Plugin.define({
 
     const directory = context.location?.directory;
     if (!directory) return;
+    await context.rpc.register(taskCompletionPreferences, {
+      async taskComplete() {
+        const config = await readCruznessConfig(directory);
+        return { enabled: config.notifications.task_complete };
+      },
+    });
     const config = await readCruznessConfig(directory);
     const frontendDirectory = path.join(root, "extensions", "frontend");
     const frontendSkillsDirectory = await prepareExtensionSkills({
