@@ -1,5 +1,6 @@
-notifications:
-  task_complete: true
+chats:
+  notifications: true
+  delete_days: 30
 extensions:
   frontend:
     enabled: false

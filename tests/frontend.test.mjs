@@ -203,7 +203,7 @@ describe("CruzNess frontend package", () => {
   it("shows real frontendTools usage with no commented examples", async () => {
     const example = await readFile(new URL("../cruzness.yml.example", import.meta.url), "utf8");
     assert.match(example, /^extensions:\r?\n  frontend:\r?\n    enabled: false\r?$/m);
-    assert.match(example, /^notifications:\r?\n  task_complete: true\r?$/m);
+    assert.match(example, /^chats:\r?\n  notifications: true\r?$/m);
     assert.ok(!example.includes("frontend_mcp"), "no legacy frontend_mcp key");
     assert.ok(!example.includes("#"), "no commented examples");
     assert.match(example, /^    tools:\r?$/m);

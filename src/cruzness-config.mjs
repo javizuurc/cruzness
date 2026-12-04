@@ -75,7 +75,7 @@ export async function readCruznessConfig(directory) {
   } catch (error) {
     if (error.code === "ENOENT") {
       return {
-        notifications: { task_complete: false },
+        chats: { notifications: false, delete_days: null },
         frontend: false,
         frontendTools: {},
         security: false,
@@ -91,20 +91,29 @@ export async function readCruznessConfig(directory) {
     throw new TypeError("cruzness.yml must contain a YAML mapping");
   }
 
-  const notifications = config.notifications ?? {};
-  if (typeof notifications !== "object" || Array.isArray(notifications)) {
-    throw new TypeError("notifications must be a YAML mapping");
+  if (config.notifications !== undefined) {
+    throw new TypeError("notifications moved under chats.notifications");
   }
 
-  for (const key of Object.keys(notifications)) {
-    if (key !== "task_complete") {
-      throw new TypeError(`notifications.${key} is not supported (only task_complete)`);
+  const chats = config.chats ?? {};
+  if (typeof chats !== "object" || Array.isArray(chats)) {
+    throw new TypeError("chats must be a YAML mapping");
+  }
+
+  for (const key of Object.keys(chats)) {
+    if (key !== "notifications" && key !== "delete_days") {
+      throw new TypeError(`chats.${key} is not supported (only notifications, delete_days)`);
     }
   }
 
-  const taskComplete = notifications.task_complete ?? false;
-  if (typeof taskComplete !== "boolean") {
-    throw new TypeError("notifications.task_complete must be a boolean");
+  const chatNotifications = chats.notifications ?? false;
+  if (typeof chatNotifications !== "boolean") {
+    throw new TypeError("chats.notifications must be a boolean");
+  }
+
+  const deleteDays = chats.delete_days ?? null;
+  if (deleteDays !== null && (!Number.isInteger(deleteDays) || deleteDays < 1)) {
+    throw new TypeError("chats.delete_days must be a positive integer or null");
   }
 
   const extensions = config.extensions ?? {};
@@ -165,7 +174,7 @@ export async function readCruznessConfig(directory) {
   }
 
   return {
-    notifications: { task_complete: taskComplete },
+    chats: { notifications: chatNotifications, delete_days: deleteDays },
     frontend,
     frontendTools,
     security,

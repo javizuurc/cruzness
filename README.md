@@ -103,14 +103,17 @@ Structure and data flow: [ARCHITECTURE](ARCHITECTURE.md).
 
 ## Configuration
 
-`cruzness.yml` holds project-level CruzNess preferences. It is ignored by Git; start by copying `cruzness.yml.example`. `notifications.task_complete` enables or disables CruzNess task-completion alerts in both OpenCode Desktop and the TUI:
+`cruzness.yml` holds project-level CruzNess preferences. It is ignored by Git; start by copying `cruzness.yml.example`. `chats.notifications` enables or disables CruzNess task-completion alerts in both OpenCode Desktop and the TUI:
 
 ```yaml
-notifications:
-  task_complete: true
+chats:
+  notifications: true
+  delete_days: 30
 ```
 
-With `true`, CruzNess requests its fixed default sound after a successful task even when the client has focus (TUI: `done`, Desktop: default sound), and a system notification when it is in the background. The sound is not configurable via `cruzness.yml`; only `task_complete` is supported there. OpenCode and the operating system still apply their sound and notification settings. `false` turns off CruzNess alerts in both clients; OpenCode's built-in alerts have their own settings.
+With `notifications: true`, CruzNess requests its fixed default sound after a successful task even when the client has focus (TUI: `done`, Desktop: default sound), and a system notification when it is in the background. The sound is not configurable via `cruzness.yml`. `false` turns off CruzNess alerts in both clients; OpenCode's built-in alerts have their own settings.
+
+`chats.delete_days` keeps chat hygiene: on startup the plugin deletes sessions of the current project older than that many days, always preserving pinned sessions. It is retention, not a full wipe, and it never touches the context-mode store. Omit it or set it to `null` to disable pruning.
 
 To load the Desktop integration, install the plugin globally. The preference still comes from each project's `cruzness.yml`.
 

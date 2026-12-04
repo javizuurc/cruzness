@@ -11,6 +11,7 @@ import {
   securityAgentPermissions,
   securityAgentRoles,
 } from "../src/cruzness-config.mjs";
+import { pruneChats } from "../src/chats-prune.mjs";
 import { registerExtensionContent } from "../src/extension-plugin.mjs";
 import { prepareExtensionSkills } from "../src/extension-skill-cache.mjs";
 import { readSkills } from "../src/skill-files.mjs";
@@ -45,10 +46,15 @@ export default Plugin.define({
     await context.rpc.register(taskCompletionPreferences, {
       async taskComplete() {
         const config = await readCruznessConfig(directory);
-        return { enabled: config.notifications.task_complete };
+        return { enabled: config.chats.notifications };
       },
     });
     const config = await readCruznessConfig(directory);
+    // Retention only: old sessions of this project, never pinned, never the
+    // context-mode store. Best effort so a prune failure never breaks load.
+    pruneChats({ directory, deleteDays: config.chats.delete_days }).catch((error) => {
+      console.warn("CruzNess could not prune old chats", error);
+    });
     const frontendDirectory = path.join(root, "extensions", "frontend");
     const frontendSkillsDirectory = await prepareExtensionSkills({
       projectDirectory: directory,
