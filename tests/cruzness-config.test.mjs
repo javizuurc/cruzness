@@ -206,6 +206,19 @@ describe("CruzNess project configuration", () => {
     }
   });
 
+  it("rejects unsupported notification keys (sound is fixed)", async () => {
+    const directory = await scratchDirectory();
+    try {
+      await writeFile(
+        path.join(directory, "cruzness.yml"),
+        "notifications:\n  task_complete: true\n  sound: custom\n",
+      );
+      await assert.rejects(readCruznessConfig(directory), /only task_complete/);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it("rejects a non-boolean frontend toggle", async () => {
     const directory = await scratchDirectory();
     try {

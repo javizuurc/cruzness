@@ -110,7 +110,7 @@ notifications:
   task_complete: true
 ```
 
-With `true`, CruzNess requests a sound after a successful task even when the client has focus, and a system notification when it is in the background. OpenCode and the operating system still apply their sound and notification settings. `false` turns off CruzNess alerts in both clients; OpenCode's built-in alerts have their own settings.
+With `true`, CruzNess requests its fixed default sound after a successful task even when the client has focus (TUI: `done`, Desktop: default sound), and a system notification when it is in the background. The sound is not configurable via `cruzness.yml`; only `task_complete` is supported there. OpenCode and the operating system still apply their sound and notification settings. `false` turns off CruzNess alerts in both clients; OpenCode's built-in alerts have their own settings.
 
 To load the Desktop integration, install the plugin globally. The preference still comes from each project's `cruzness.yml`.
 

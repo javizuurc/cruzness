@@ -96,6 +96,12 @@ export async function readCruznessConfig(directory) {
     throw new TypeError("notifications must be a YAML mapping");
   }
 
+  for (const key of Object.keys(notifications)) {
+    if (key !== "task_complete") {
+      throw new TypeError(`notifications.${key} is not supported (only task_complete)`);
+    }
+  }
+
   const taskComplete = notifications.task_complete ?? false;
   if (typeof taskComplete !== "boolean") {
     throw new TypeError("notifications.task_complete must be a boolean");
