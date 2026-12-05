@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3 — 2026-12-05
+
+- Fix TUI plugin loading by accessing the CommonJS notification handler through the module's default export.
+
 ## 1.0.2 — 2026-12-05
 
 - Replace legacy project-local plugin adapters with the CruzNess npm plugin.

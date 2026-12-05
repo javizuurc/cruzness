@@ -1,10 +1,10 @@
 import { Plugin } from "@opencode/plugin/tui";
-import { onTaskCompletion } from "./gui-experimental.cjs";
+import guiExperimental from "./gui-experimental.cjs";
 
 export default Plugin.define({
   id: "cruzness.tui",
   setup(context) {
-    return onTaskCompletion(
+    return guiExperimental.onTaskCompletion(
       context.data,
       () => context.client,
       (notification) =>
