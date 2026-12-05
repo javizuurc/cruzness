@@ -37,7 +37,7 @@ describe("environment configuration", () => {
     assert.ok(!config.includes("frontend_mcp"), "no legacy frontend_mcp key");
   });
 
-  it("keeps third-party plugins optional and auto-discovers local adapters", async () => {
+  it("keeps third-party plugins optional and avoids local duplicate adapters", async () => {
     const packageJson = JSON.parse(
       await readFile(new URL("../package.json", import.meta.url), "utf8"),
     );
@@ -47,7 +47,9 @@ describe("environment configuration", () => {
     assert.equal(packageJson.exports["./tui"], "./plugin/tui.js");
     assert.equal(packageJson.exports["./gui-experimental"], "./plugin/gui-experimental.cjs");
     assert.equal(packageJson.bin["cruzness-setup-development"], "./scripts/setup-development.mjs");
+    assert.equal(packageJson.bin["cruzness-setup-plugins"], "./scripts/setup-plugins.mjs");
     assert.ok(packageJson.files.includes("scripts/setup-development.mjs"));
+    assert.ok(packageJson.files.includes("scripts/setup-plugins.mjs"));
     assert.equal(packageJson.dependencies["@opencode/plugin"], "2.4.4");
     assert.equal(packageJson.repository.url, "https://github.com/javizuurc/cruzness.git");
     const publishWorkflow = await readFile(
@@ -58,6 +60,11 @@ describe("environment configuration", () => {
     assert.match(publishWorkflow, /npm publish --access public/);
     assert.equal(packageJson.dependencies["context-mode"], undefined);
     assert.equal(packageJson.dependencies["@dietrichgebert/ponytail"], undefined);
+    for (const file of ["context-mode.js", "ponytail.js"]) {
+      await assert.rejects(readFile(new URL(`../.opencode/plugins/${file}`, import.meta.url)), {
+        code: "ENOENT",
+      });
+    }
     const packageServer = await readFile(new URL("../plugin/index.js", import.meta.url), "utf8");
     assert.match(packageServer, /id:\s*"cruzness"/);
     assert.match(packageServer, /registerCruznessMcpServers/);
@@ -70,14 +77,6 @@ describe("environment configuration", () => {
       await readFile(new URL("../plugin/gui-experimental.cjs", import.meta.url), "utf8"),
       /sound:\s*true/,
     );
-    assert.match(
-      await readFile(new URL("../.opencode/plugins/context-mode.js", import.meta.url), "utf8"),
-      /from ["']context-mode["']/,
-    );
-    assert.match(
-      await readFile(new URL("../.opencode/plugins/ponytail.js", import.meta.url), "utf8"),
-      /from ["']@dietrichgebert\/ponytail["']/,
-    );
     // The npm package is the only "cruzness" plugin id: the legacy local
     // adapters registered duplicate ids and marked the package as failed.
     for (const file of ["cruzness.js", "cruzness-frontend.js", "cruzness-security.js"]) {
@@ -87,29 +86,6 @@ describe("environment configuration", () => {
         `${file} must stay removed so the npm package loads without duplicate ids`,
       );
     }
-    // A flat file under .opencode/plugins loads as the server part, where the TUI context is absent.
-    for (const file of ["context-mode.js", "ponytail.js"]) {
-      const source = await readFile(
-        new URL(`../.opencode/plugins/${file}`, import.meta.url),
-        "utf8",
-      );
-      assert.doesNotMatch(source, /@opencode\/plugin\/tui/, `${file} must not load the TUI SDK`);
-      assert.doesNotMatch(
-        source,
-        /context\.(?:data|attention)\./,
-        `${file} must not use TUI context`,
-      );
-    }
-    const contextMode = await readFile(
-      new URL("../.opencode/plugins/context-mode.js", import.meta.url),
-      "utf8",
-    );
-    assert.match(contextMode, /export\s+\{\s*default\s*\}\s+from\s+["']context-mode["']/);
-    const ponytail = await readFile(
-      new URL("../.opencode/plugins/ponytail.js", import.meta.url),
-      "utf8",
-    );
-    assert.match(ponytail, /export\s+\{\s*default\s*\}\s+from\s+["']@dietrichgebert\/ponytail["']/);
     await assert.rejects(readFile(new URL("../opencode.json", import.meta.url)), {
       code: "ENOENT",
     });

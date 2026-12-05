@@ -53,7 +53,7 @@ A simplified view of the folder structure.
   README.md            # global/per-project plugin setup
   package.json         # npm package manifest and runtime dependencies
   plugin/              # OpenCode server and TUI package entry points
-  .opencode/plugins/   # third-party shims and notifications; CruzNess ships as the npm package
+  .opencode/plugins/   # notifications adapter; CruzNess ships as the npm package
   cruzness.yml.example # tracked project preference template
   skills/              # base skills, registered by the cruzness plugin through the SDK
   src/                 # config, extension-package pattern, and skill-file helpers
@@ -82,10 +82,9 @@ A simplified view of the folder structure.
   registers its agents, skills, SonarQube, and any declared extras only when
   `extensions.security.enabled` is true.
 - `cruzness.yml.example`: tracked template; the local `cruzness.yml` is Git-ignored.
-- `.opencode/plugins/`: third-party shims (context-mode, ponytail) and the
-  notifications adapter. The CruzNess adapters used to live here too, but they
-  were removed: they registered the same plugin, agent, skill, and MCP ids as
-  the npm package and marked it as failed.
+- `.opencode/plugins/`: notifications adapter only. CruzNess and optional
+  third-party plugins are installed separately through OpenCode's package
+  plugin configuration, avoiding duplicate local/global discovery.
 
 ## 04 Extension Packages
 

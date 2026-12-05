@@ -60,12 +60,14 @@ To load it only in one project, add it to that project's `opencode.json`:
 
 Create `cruzness.yml` in each project root, using the bundled `cruzness.yml.example` as a starting point. The plugin reads only `cruzness.yml`; project settings remain separate from the globally installed plugin.
 
-Context Mode and Ponytail are separate OpenCode plugins; add them separately if you want those integrations:
+Run CruzNess's plugin setup once to enable Context Mode and Ponytail:
 
 ```sh
-opencode plugin add context-mode@2.2.4
-opencode plugin add @dietrichgebert/ponytail@5.3.3
+npx --yes --package=@javizuurc/cruzness cruzness-setup-plugins
 ```
+
+The setup checks project configuration and the global OpenCode plugin list
+before installing each package, and skips anything already present.
 
 For local development before publishing, run `npm install` in this repository
 and add its absolute path to the global or project `plugins` list, for example
@@ -74,8 +76,8 @@ and add its absolute path to the global or project `plugins` list, for example
 When migrating a project that copied the old baseline, remove the local
 `.opencode/plugins/cruzness.js`, `cruzness-frontend.js`, `cruzness-security.js`,
 and `cruzness-notifications/` adapters before enabling the package.
-Also remove `context-mode.js` and `ponytail.js` if you install those plugins globally; otherwise OpenCode may
-load each plugin twice.
+Context Mode and Ponytail are not bundled as local adapters; the setup command
+manages them without creating duplicate project/global installations.
 
 ## Success metrics
 

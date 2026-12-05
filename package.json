@@ -7,13 +7,15 @@
     "url": "https://github.com/javizuurc/cruzness.git"
   },
   "bin": {
-    "cruzness-setup-development": "./scripts/setup-development.mjs"
+    "cruzness-setup-development": "./scripts/setup-development.mjs",
+    "cruzness-setup-plugins": "./scripts/setup-plugins.mjs"
   },
   "files": [
     "plugin/",
     "src/",
     "skills/",
     "scripts/setup-development.mjs",
+    "scripts/setup-plugins.mjs",
     "extensions/frontend/agents/",
     "extensions/frontend/scripts/",
     "extensions/frontend/README.md",
@@ -32,7 +34,7 @@
   },
   "scripts": {
     "test": "node --test \"tests/*.test.mjs\"",
-    "test:unit": "node --test \"tests/cruzness-config.test.mjs\" \"tests/chats-prune.test.mjs\" \"tests/frontend.test.mjs\" \"tests/security.test.mjs\" \"tests/extensions.test.mjs\" \"tests/metrics.test.mjs\" \"tests/benchmark.test.mjs\" \"tests/benchmark-report.test.mjs\" \"tests/benchmark-docs.test.mjs\" \"tests/setup-development.test.mjs\" \"tests/skill-files.test.mjs\" \"tests/skills-registry.test.mjs\" \"tests/harness-benchmark.test.mjs\"",
+    "test:unit": "node --test \"tests/cruzness-config.test.mjs\" \"tests/chats-prune.test.mjs\" \"tests/frontend.test.mjs\" \"tests/security.test.mjs\" \"tests/extensions.test.mjs\" \"tests/metrics.test.mjs\" \"tests/benchmark.test.mjs\" \"tests/benchmark-report.test.mjs\" \"tests/benchmark-docs.test.mjs\" \"tests/setup-development.test.mjs\" \"tests/setup-plugins.test.mjs\" \"tests/skill-files.test.mjs\" \"tests/skills-registry.test.mjs\" \"tests/harness-benchmark.test.mjs\"",
     "test:integration": "node --test \"tests/opencode-isolated.test.mjs\" \"tests/security-opencode.test.mjs\" \"tests/harness.test.mjs\"",
     "test:smoke": "node --test \"tests/smoke.test.mjs\"",
     "benchmark:harness": "node scripts/metrics/harness-benchmark.mjs",

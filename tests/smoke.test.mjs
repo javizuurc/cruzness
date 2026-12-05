@@ -27,7 +27,7 @@ describe("baseline smoke", () => {
     const files = await pluginFiles();
     assert.deepEqual(
       files.map((file) => path.relative(plugins, file).replaceAll("\\", "/")).sort(),
-      ["context-mode.js", "ponytail.js"],
+      [],
     );
     for (const file of files) {
       const check = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
