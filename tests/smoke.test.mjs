@@ -12,6 +12,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const plugins = fileURLToPath(new URL("../.opencode/plugins/", import.meta.url));
 
 async function pluginFiles(directory = plugins) {
+  if (!existsSync(directory)) return [];
   const entries = await readdir(directory, { withFileTypes: true });
   const files = [];
   for (const entry of entries) {
