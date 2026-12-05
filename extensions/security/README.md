@@ -5,7 +5,7 @@ este documento solo recoge lo específico de seguridad. El [paquete frontend](..
 es la implementación de referencia.
 
 Dos agentes (`appsec` y `pentest`), una skill vendorizada (`threat-model`),
-`security-review` en el baseline core, SonarQube integrado y MCPs opcionales que
+`security-review` en el baseline core, REA y SonarQube integrados, y MCPs opcionales que
 declares bajo `extensions.security.tools`. No es un escáner por sí mismo; conecta los que el
 usuario tenga y verifica sus hallazgos.
 
@@ -43,9 +43,10 @@ extensions:
         url: http://127.0.0.1:9876/mcp
 ```
 
-- Con `extensions.security.enabled: true`, SonarQube se registra siempre. `extensions.security.tools`
-  solo añade extras: Semgrep, Trivy, un SaaS o Burp/ZAP. Los extras que necesitan
-  binario o cuenta los instalas tú; SonarQube no es opcional.
+- Con `extensions.security.enabled: true`, REA y SonarQube se registran siempre.
+  `extensions.security.tools` solo añade extras: Semgrep, Trivy, un SaaS o Burp/ZAP.
+  REA se descarga con `npx` al iniciar su servidor; no requiere declararlo en el YAML.
+  Los extras que necesitan binario o cuenta los instalas tú.
 - `extensions.security.tools.appsec` admite varias definiciones, pero se recomienda **un
   solo proveedor SaaS** para no solapar escáneres ni duplicar credenciales.
 - `extensions.security.tools.pentest` admite una sola definición. El agente no requiere un
@@ -56,10 +57,10 @@ extensions:
 Dos especialistas con MCPs disjuntos, igual que frontend. No hay un tercero de
 cloud: IaC, contenedores y cloud pertenecen a Deploy, no a Security.
 
-| Agente  | Fichero                                 | MCPs                                                                            | Skills                                                                                                                                 | Cobertura                                                                     |
-| ------- | --------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| AppSec  | `extensions/security/agents/appsec.md`  | `sonarqube` (base) y `extensions.security.tools.appsec` (Semgrep, Trivy o SaaS) | `security-review`, `threat-model`, `owasp-security`, `differential-review`, `static-analysis`, `supply-chain-risk-auditor`, `fp-check` | Revisión de código, authn/authz, secretos, dependencias, IaC, threat modeling |
-| Pentest | `extensions/security/agents/pentest.md` | Ningún MCP requerido                                                            | Ninguna skill requerida                                                                                                                | Revisión de evidencia dinámica existente de un objetivo autorizado            |
+| Agente  | Fichero                                 | MCPs                                                                                       | Skills                                                                                                                                 | Cobertura                                                                                                 |
+| ------- | --------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| AppSec  | `extensions/security/agents/appsec.md`  | `rea` y `sonarqube` (base), más `extensions.security.tools.appsec` (Semgrep, Trivy o SaaS) | `security-review`, `threat-model`, `owasp-security`, `differential-review`, `static-analysis`, `supply-chain-risk-auditor`, `fp-check` | Revisión de código, authn/authz, secretos, dependencias, IaC, threat modeling y reverse engineering local |
+| Pentest | `extensions/security/agents/pentest.md` | Ningún MCP requerido                                                                       | Ninguna skill requerida                                                                                                                | Revisión de evidencia dinámica existente de un objetivo autorizado                                        |
 
 `security/appsec` puede leer y buscar en el proyecto, cargar skills y usar sus
 MCP asignados. `security/pentest` solo puede leer archivos del proyecto:
@@ -69,7 +70,19 @@ evidencia. Ninguno tiene edición, shell, delegación ni Code Mode.
 
 ## MCPs
 
-### Recomendados, sin cuenta
+### REA (base)
+
+Se registra siempre al activar el paquete; no se declara en `cruzness.yml`.
+OpenCode lo inicia con `npx -y rea-agents@6.9.0 mcp`, que descarga esa versión
+fijada si no está disponible localmente. Requiere Node.js. Para decompilación
+nativa puede necesitar además un proveedor compatible, que se configura aparte.
+
+REA permite investigar artefactos locales sin código fuente. Úsalo solo con
+software propio o autorizado; pregunta antes de lanzar el objetivo o realizar
+análisis dinámico. No lo uses para escanear servicios remotos ni sustituye la
+verificación de hallazgos contra el código fuente.
+
+### Opcionales, sin cuenta
 
 No se registran por defecto. Se declaran bajo `extensions.security.tools.appsec` como
 `type: local` cuando el binario esté instalado en la máquina.
@@ -94,7 +107,7 @@ del plan contratado. No lo vendas como escáner de secretos si usas el plan OSS.
 los agentes de este paquete solo reciben los suyos, así que no lo usan, y
 declararlo en `extensions.security.tools` falla por nombre reservado.
 
-Recomendación sin coste: `semgrep` + `trivy`. Añadir Snyk solo si ya está
+Recomendación sin coste adicional: REA (base) + `semgrep` + `trivy`. Añadir Snyk solo si ya está
 contratado; Socket si el problema es la cadena de suministro; GitGuardian solo si
 la organización lo usa.
 
@@ -120,7 +133,7 @@ no es una opción del yml.
 ### Otras herramientas
 
 `extensions.security.tools.appsec` y `extensions.security.tools.pentest` siguen disponibles para
-Snyk, Socket, GitGuardian, Burp o ZAP. Son opcionales; SonarQube no.
+Snyk, Socket, GitGuardian, Burp o ZAP. Son opcionales; REA y SonarQube no.
 
 ### Pentest, opt-in
 

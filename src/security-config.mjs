@@ -3,9 +3,14 @@ import { createExtensionPackage } from "./extension-package.mjs";
 const roles = ["appsec", "pentest"];
 export const securityAgentRoles = [...roles];
 
-// SonarQube is part of the package, not a yml option. The token and URL come
-// from the OpenCode process environment (see .env.example); Docker inherits
-// them through `-e NAME` without putting secrets in the config.
+// REA and SonarQube are part of the package, not yml options. SonarQube's
+// token and URL come from the OpenCode process environment (see .env.example).
+const rea = {
+  type: "local",
+  command: ["npx", "-y", "rea-agents@6.9.0", "mcp"],
+  disabled: false,
+};
+
 const sonarqube = {
   type: "local",
   command: [
@@ -23,7 +28,10 @@ const sonarqube = {
   disabled: false,
 };
 
-const builtinServers = { sonarqube: () => ({ ...sonarqube }) };
+const builtinServers = {
+  rea: () => ({ ...rea }),
+  sonarqube: () => ({ ...sonarqube }),
+};
 export const securityBuiltinMcpNames = Object.keys(builtinServers);
 
 const securityPackage = createExtensionPackage({

@@ -113,7 +113,7 @@ it(
           agentIds,
         );
         assert.deepEqual((await probe("fixture-security-skills.json", [])).sort(), skillIds);
-        for (const name of ["sonarqube", "socket", "burp"]) {
+        for (const name of ["rea", "sonarqube", "socket", "burp"]) {
           assert.equal(Object.hasOwn(mcps, name), true, name);
         }
         for (const role of ["appsec", "pentest"]) {
@@ -125,9 +125,11 @@ it(
           );
         }
         assert.ok(allows(rolePermissions("appsec"), "sonarqube_*"));
+        assert.ok(allows(rolePermissions("appsec"), "rea_*"));
         assert.ok(!allows(rolePermissions("appsec"), "burp_*"));
         assert.ok(!allows(rolePermissions("pentest"), "burp_*"));
         assert.ok(!allows(rolePermissions("pentest"), "sonarqube_*"));
+        assert.ok(!allows(rolePermissions("pentest"), "rea_*"));
         assert.ok(!allows(rolePermissions("pentest"), "shell"));
         assert.doesNotMatch(await log(), /failed to load plugin/);
       });

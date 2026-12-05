@@ -26,7 +26,7 @@ async function registeredServers(options) {
 }
 
 describe("CruzNess security package", () => {
-  it("registers SonarQube and the configured role servers", async () => {
+  it("registers built-in REA and SonarQube alongside configured role servers", async () => {
     const servers = await registeredServers({
       enabled: true,
       tools: {
@@ -35,7 +35,8 @@ describe("CruzNess security package", () => {
       },
     });
 
-    assert.deepEqual([...servers.keys()], ["socket", "burp", "sonarqube"]);
+    assert.deepEqual([...servers.keys()], ["socket", "burp", "rea", "sonarqube"]);
+    assert.deepEqual(servers.get("rea").command, ["npx", "-y", "rea-agents@6.9.0", "mcp"]);
     assert.equal(servers.get("sonarqube").type, "local");
     assert.ok(servers.get("sonarqube").command.includes("sonarsource/sonarqube-mcp"));
     assert.equal(servers.get("sonarqube").environment, undefined);
@@ -64,11 +65,11 @@ describe("CruzNess security package", () => {
     }
   });
 
-  it("registers nothing while disabled and SonarQube alone when enabled", async () => {
+  it("registers nothing while disabled and built-ins when enabled", async () => {
     assert.equal((await registeredServers({ enabled: false })).size, 0);
     assert.deepEqual(
       [...(await registeredServers({ enabled: true, tools: {} })).keys()],
-      ["sonarqube"],
+      ["rea", "sonarqube"],
     );
   });
 
@@ -238,7 +239,9 @@ describe("CruzNess security package", () => {
     assert.deepEqual(Object.keys(permissions).sort(), ["appsec", "pentest"]);
     assert.deepEqual(permissions.appsec[0], { action: "*", resource: "*", effect: "deny" });
     assert.deepEqual(permissions.pentest[0], permissions.appsec[0]);
-    assert.ok(allows("appsec", "sonarqube_*") && allows("appsec", "socket_*"));
+    assert.ok(
+      allows("appsec", "rea_*") && allows("appsec", "sonarqube_*") && allows("appsec", "socket_*"),
+    );
     assert.ok(allows("appsec", "opencode_read_mcp_resource", "socket:*"));
     assert.ok(!allows("appsec", "burp_*") && !allows("appsec", "edit"));
     assert.deepEqual(
