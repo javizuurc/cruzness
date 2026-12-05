@@ -14,6 +14,8 @@ const taskCompletionPreferences = {
   events: {},
 };
 
+// Desktop loads this CommonJS adapter independently; its handler stays local
+// instead of importing the ESM TUI/server module across module systems.
 function onTaskCompletion(data, getClient, notify) {
   const pending = new AbortController();
   const stop = data.on("session.execution.succeeded", async (event) => {

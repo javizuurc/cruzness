@@ -16,7 +16,7 @@ import { pruneChats } from "../src/chats-prune.mjs";
 import { registerExtensionContent } from "../src/extension-plugin.mjs";
 import { prepareExtensionSkills } from "../src/extension-skill-cache.mjs";
 import { readSkills } from "../src/skill-files.mjs";
-import { taskCompletionPreferences } from "./gui-experimental.cjs";
+import { taskCompletionPreferences } from "./task-completion.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 

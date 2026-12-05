@@ -5,6 +5,10 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { onTaskCompletion, taskCompletionPreferences } from "../plugin/gui-experimental.cjs";
 import {
+  onTaskCompletion as onTaskCompletionEsm,
+  taskCompletionPreferences as taskCompletionPreferencesEsm,
+} from "../plugin/task-completion.mjs";
+import {
   readCruznessConfig,
   readProjectGitHubToken,
   registerCruznessMcpServers,
@@ -474,5 +478,39 @@ describe("CruzNess project configuration", () => {
     assert.equal(notifications.length, 1);
     assert.equal(events.size, 0);
     assert.deepEqual(lookedUpLocations, [disabled, enabled, enabled]);
+  });
+
+  it("runs the ESM task-completion handler without the GUI CommonJS adapter", async () => {
+    let completed;
+    let stopped = false;
+    const notifications = [];
+    const data = {
+      on(event, callback) {
+        assert.equal(event, "session.execution.succeeded");
+        completed = callback;
+        return () => {
+          stopped = true;
+        };
+      },
+    };
+    const client = {
+      rpc(definition) {
+        assert.equal(definition, taskCompletionPreferencesEsm);
+        return { taskComplete: async () => ({ enabled: true }) };
+      },
+    };
+
+    const stop = onTaskCompletionEsm(
+      data,
+      () => client,
+      (notification) => {
+        notifications.push(notification);
+      },
+    );
+    await completed({ location: { directory: path.resolve("project") } });
+
+    assert.deepEqual(notifications, [{ title: "CruzNess", message: "Task completed" }]);
+    stop();
+    assert.equal(stopped, true);
   });
 });

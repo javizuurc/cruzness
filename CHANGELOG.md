@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4 — 2026-12-05
+
+- Load task-completion logic from an ESM module in the TUI and server plugins, isolated from the Desktop CommonJS adapter.
+
 ## 1.0.3 — 2026-12-05
 
 - Fix TUI plugin loading by accessing the CommonJS notification handler through the module's default export.
