@@ -65,7 +65,7 @@ describe("environment configuration", () => {
     const packageTui = await readFile(new URL("../plugin/tui.js", import.meta.url), "utf8");
     assert.match(packageTui, /@opencode\/plugin\/tui/);
     assert.match(packageTui, /onTaskCompletion/);
-    assert.match(packageTui, /sound:\s*\{\s*name:\s*"done",\s*when:\s*"always"\s*\}/);
+    assert.match(packageTui, /sound:\s*\{\s*name:\s*"done",\s*when:\s*"focused"\s*\}/);
     assert.match(
       await readFile(new URL("../plugin/gui-experimental.cjs", import.meta.url), "utf8"),
       /sound:\s*true/,

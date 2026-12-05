@@ -68,6 +68,32 @@ export function registerCruznessMcpServers(context, environment = process.env) {
   });
 }
 
+export async function readProjectGitHubToken(directory, environment) {
+  const env = environment ?? process.env;
+  if (directory) {
+    try {
+      const source = await readFile(path.join(directory, ".env.local"), "utf8");
+      const assignment = source.match(
+        /^\s*(?:export\s+)?GITHUB_PERSONAL_ACCESS_TOKEN\s*\x3d\s*(.*?)\s*$/m,
+      );
+      if (assignment) {
+        let value = assignment[1];
+        if (
+          value.length >= 2 &&
+          ((value.startsWith('"') && value.endsWith('"')) ||
+            (value.startsWith("'") && value.endsWith("'")))
+        ) {
+          value = value.slice(1, -1);
+        }
+        if (value) return value;
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
+  return env.GITHUB_PERSONAL_ACCESS_TOKEN;
+}
+
 export async function readCruznessConfig(directory) {
   let source;
   try {

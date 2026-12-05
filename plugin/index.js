@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import {
   frontendAgentPermissions,
   frontendAgentRoles,
+  readProjectGitHubToken,
   readCruznessConfig,
   registerCruznessMcpServers,
   registerFrontendMcpServers,
@@ -38,10 +39,14 @@ async function registerBaseSkills(context) {
 export default Plugin.define({
   id: "cruzness",
   async setup(context) {
-    await registerCruznessMcpServers(context);
+    const directory = context.location?.directory;
+    const githubToken = await readProjectGitHubToken(directory);
+    await registerCruznessMcpServers(context, {
+      ...process.env,
+      ...(githubToken ? { GITHUB_PERSONAL_ACCESS_TOKEN: githubToken } : {}),
+    });
     await registerBaseSkills(context);
 
-    const directory = context.location?.directory;
     if (!directory) return;
     await context.rpc.register(taskCompletionPreferences, {
       async taskComplete() {

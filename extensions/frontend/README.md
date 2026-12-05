@@ -15,7 +15,7 @@ extensions:
 
 ### Por rol (`extensions.frontend.tools`)
 
-Sin `extensions.frontend.tools` se registran `browse`, `imagetooling`, `storybook`,
+Sin `extensions.frontend.tools` se registran `playwright`, `imagetooling`, `storybook`,
 `open-pencil` y `osp-marketing-tools`.
 Para añadir MCPs de SEO, analytics o UI, decláralos bajo el rol correspondiente:
 
@@ -45,11 +45,11 @@ lista.
 Tres especialistas con MCPs disjuntos; cada uno solo ve los suyos. Hay tres
 y no más: un cuarto quedaría solapando a UI.
 
-| Agente    | Fichero                                   | MCPs                                                                                      | Skills                                                                                                                                    |
-| --------- | ----------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| UI        | `extensions/frontend/agents/ui.md`        | `browse`, `imagetooling`, `storybook`, `open-pencil`, más los MCPs que declares bajo `ui` | `frontend-design`, `design-taste-frontend`, `impeccable`, `make-interfaces-feel-better`, `transitions-dev`, `transitions-polish`, GSAP x8 |
-| SEO       | `extensions/frontend/agents/seo.md`       | `osp-marketing-tools` más los MCPs que declares bajo `seo`                                | (sin skills propias en origen; MCP)                                                                                                       |
-| Analytics | `extensions/frontend/agents/analytics.md` | herramientas del rol `analytics` que definas en `extensions.frontend.tools`               | (sin skills propias en origen; MCP)                                                                                                       |
+| Agente    | Fichero                                   | MCPs                                                                                          | Skills                                                                                                                                    |
+| --------- | ----------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| UI        | `extensions/frontend/agents/ui.md`        | `playwright`, `imagetooling`, `storybook`, `open-pencil`, más los MCPs que declares bajo `ui` | `frontend-design`, `design-taste-frontend`, `impeccable`, `make-interfaces-feel-better`, `transitions-dev`, `transitions-polish`, GSAP x8 |
+| SEO       | `extensions/frontend/agents/seo.md`       | `osp-marketing-tools` más los MCPs que declares bajo `seo`                                    | (sin skills propias en origen; MCP)                                                                                                       |
+| Analytics | `extensions/frontend/agents/analytics.md` | herramientas del rol `analytics` que definas en `extensions.frontend.tools`                   | (sin skills propias en origen; MCP)                                                                                                       |
 
 `modern-web-guidance`, Impeccable, GSAP y Transitions son skills incluidas en
 este paquete y se registran solo cuando `extensions.frontend.enabled` es `true`.
@@ -62,7 +62,7 @@ Los MCPs integrados se cargan sin declararlos en `extensions.frontend.tools`.
 
 | Servidor              | Rol                              | Notas                                                                                                                                                                                |
 | --------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `browse`              | UI (browser verification)        | siempre puesto con el frontend, vía `npx -y @opencode/browse mcp` (no se configura en el yml)                                                                                        |
+| `playwright`          | UI (browser automation)          | siempre puesto con el frontend, vía `npx -y @playwright/mcp@latest`; lanza un navegador controlado por Playwright (no se configura en el yml)                                        |
 | `imagetooling`        | UI (transformación de imagen)    | siempre puesto con el frontend, monta el proyecto abierto en `/workspace` (no se configura en el yml)                                                                                |
 | `storybook`           | UI (componentes y documentación) | CruzNess arranca `storybook-mcp` como proceso local; Storybook debe estar sirviendo su índice en `http://localhost:6006/index.json`. El MCP puede descargar Chromium la primera vez. |
 | `open-pencil`         | UI (diseño visual)               | CruzNess arranca `@open-pencil/mcp` con `npx`; requiere tener OpenPencil abierto con un documento cargado.                                                                           |
@@ -86,8 +86,8 @@ pareados) vive en su entorno y no se commitea:
   proceso de OpenCode o autentica cada servidor según sus instrucciones.
 - CruzNess pasa las definiciones personalizadas a OpenCode sin comprobar
   credenciales. Si el servidor no debe conectarse, añade `disabled: true`.
-- El pareado de navegador (si usas verificación en navegador) es por máquina
-  y no sale de ella.
+- Playwright puede necesitar descargar un navegador en el primer uso; sus
+  perfiles y sesiones no se comparten con el navegador habitual.
 
 ## Skills
 

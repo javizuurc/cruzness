@@ -28,11 +28,11 @@ describe("CruzNess frontend package", () => {
 
     assert.deepEqual(
       [...servers.keys()],
-      ["browse", "imagetooling", "storybook", "open-pencil", "osp-marketing-tools"],
+      ["playwright", "imagetooling", "storybook", "open-pencil", "osp-marketing-tools"],
     );
-    assert.deepEqual(servers.get("browse"), {
+    assert.deepEqual(servers.get("playwright"), {
       type: "local",
-      command: ["npx", "-y", "@opencode/browse", "mcp"],
+      command: ["npx", "-y", "@playwright/mcp@latest"],
       disabled: false,
     });
     assert.deepEqual(servers.get("open-pencil"), {
@@ -67,7 +67,7 @@ describe("CruzNess frontend package", () => {
         "my-seo",
         "my-metrics",
         "my-traffic",
-        "browse",
+        "playwright",
         "imagetooling",
         "storybook",
         "open-pencil",
@@ -215,7 +215,7 @@ describe("CruzNess frontend package", () => {
       "openseo",
       "clarity",
       "google-analytics",
-      "browse",
+      "playwright",
       "astro-docs",
       "storybook",
     ]) {
@@ -310,7 +310,7 @@ describe("CruzNess frontend package", () => {
   });
 
   it("rejects normalized MCP namespace collisions before publishing any server", async () => {
-    for (const name of ["browse_preview", "browse.preview", "BROWSE"]) {
+    for (const name of ["playwright_preview", "playwright.preview", "PLAYWRIGHT"]) {
       const connector = { type: "local", command: ["fixture-not-executed"] };
       const servers = new Map([[name, connector]]);
       const context = {
@@ -333,9 +333,9 @@ describe("CruzNess frontend package", () => {
     const allows = (role, name) =>
       permissions[role].some((rule) => rule.action === `${name}_*` && rule.effect === "allow");
 
-    assert.ok(!allows("seo", "browse"));
+    assert.ok(!allows("seo", "playwright"));
     for (const name of names) assert.ok(!allows("analytics", name), name);
-    for (const name of ["browse", "imagetooling", "storybook", "open-pencil"]) {
+    for (const name of ["playwright", "imagetooling", "storybook", "open-pencil"]) {
       assert.ok(allows("ui", name), name);
     }
 

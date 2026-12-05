@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { onTaskCompletion, taskCompletionPreferences } from "../plugin/gui-experimental.cjs";
-import { readCruznessConfig, registerCruznessMcpServers } from "../src/cruzness-config.mjs";
+import {
+  readCruznessConfig,
+  readProjectGitHubToken,
+  registerCruznessMcpServers,
+} from "../src/cruzness-config.mjs";
 
 async function scratchDirectory() {
   const parent = path.join(tmpdir(), "opencode");
@@ -61,6 +65,41 @@ describe("CruzNess project configuration", () => {
     transform({ set: (name, config) => servers.set(name, config) });
     assert.equal(servers.get("github").disabled, true);
     assert.equal(servers.get("github").headers, undefined);
+  });
+
+  it("uses the repository-local GitHub token before the process token", async () => {
+    const directory = await scratchDirectory();
+    try {
+      await writeFile(
+        path.join(directory, ".env.local"),
+        "GITHUB_PERSONAL_ACCESS_TOKEN='repo-token'\n",
+      );
+      const token = await readProjectGitHubToken(directory, {
+        GITHUB_PERSONAL_ACCESS_TOKEN: "global-token",
+      });
+      let transform;
+      await registerCruznessMcpServers(
+        { mcp: { transform: async (callback) => (transform = callback) } },
+        { GITHUB_PERSONAL_ACCESS_TOKEN: token },
+      );
+      const servers = new Map();
+      transform({ set: (name, value) => servers.set(name, value) });
+      assert.deepEqual(servers.get("github").headers, { Authorization: "Bearer repo-token" });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("falls back to the process token when .env.local is absent", async () => {
+    const directory = await scratchDirectory();
+    try {
+      assert.equal(
+        await readProjectGitHubToken(directory, { GITHUB_PERSONAL_ACCESS_TOKEN: "process-token" }),
+        "process-token",
+      );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   it("defaults task-completion notifications to disabled when the local file is absent", async () => {

@@ -10,7 +10,6 @@ test("downloads pinned skills into an extension cache and removes only that cach
   const project = await mkdtemp(path.join(os.tmpdir(), "cruzness-skill-cache-"));
   const source = path.join(project, "source");
   const extension = path.join(project, "extension");
-  const frontendCache = extensionSkillsCacheRoot(project, "frontend");
   const securityCache = extensionSkillsCacheRoot(project, "security");
   const writeSkill = async (id, description) => {
     const directory = path.join(source, "skills", id);

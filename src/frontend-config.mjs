@@ -3,9 +3,9 @@ import { createExtensionPackage } from "./extension-package.mjs";
 const roles = ["seo", "analytics", "ui"];
 export const frontendAgentRoles = [...roles];
 
-const browseBase = {
+const playwrightBase = {
   type: "local",
-  command: ["npx", "-y", "@opencode/browse", "mcp"],
+  command: ["npx", "-y", "@playwright/mcp@latest"],
   disabled: false,
 };
 
@@ -57,7 +57,7 @@ function imagetoolingConfig(projectRoot) {
 }
 
 const builtinServers = {
-  browse: () => ({ ...browseBase }),
+  playwright: () => ({ ...playwrightBase }),
   imagetooling: imagetoolingConfig,
   storybook: () => ({ ...storybook }),
   "open-pencil": () => ({ ...openPencil }),

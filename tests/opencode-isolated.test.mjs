@@ -151,7 +151,7 @@ it(
           (await readdir(path.join(root, ".cruzness/cache/extensions/frontend"))).length > 0,
         );
         for (const name of [
-          "browse",
+          "playwright",
           "imagetooling",
           "storybook",
           "open-pencil",
@@ -200,7 +200,7 @@ it(
           JSON.stringify({
             mcp: {
               servers: {
-                BROWSE: { type: "local", command: ["fixture-not-executed"], disabled: true },
+                PLAYWRIGHT: { type: "local", command: ["fixture-not-executed"], disabled: true },
               },
             },
           }),

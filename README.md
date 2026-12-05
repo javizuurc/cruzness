@@ -111,14 +111,14 @@ chats:
   delete_days: 30
 ```
 
-With `notifications: true`, CruzNess requests its fixed default sound after a successful task even when the client has focus (TUI: `done`, Desktop: default sound), and a system notification when it is in the background. The sound is not configurable via `cruzness.yml`. `false` turns off CruzNess alerts in both clients; OpenCode's built-in alerts have their own settings.
+With `notifications: true`, CruzNess plays its fixed sound after a successful task only when the client has focus (TUI: `done`, Desktop: default sound), and shows a system notification when it is in the background. The sound is not configurable via `cruzness.yml`. `false` turns off CruzNess alerts in both clients; OpenCode's built-in alerts have their own settings.
 
 `chats.delete_days` keeps chat hygiene: on startup the plugin deletes sessions of the current project older than that many days, always preserving pinned sessions. It is retention, not a full wipe, and it never touches the context-mode store. Omit it or set it to `null` to disable pruning.
 
 To load the Desktop integration, install the plugin globally. The preference still comes from each project's `cruzness.yml`.
 
 The plugin also registers CruzNess's MCP servers, so projects only need to load the plugin; server definitions stay with the harness.
-The GitHub MCP reads `GITHUB_PERSONAL_ACCESS_TOKEN` from the OpenCode process environment and remains disabled when it is unset.
+The GitHub MCP reads `GITHUB_PERSONAL_ACCESS_TOKEN` from the ignored, project-local `.env.local` first, then falls back to the OpenCode process environment. Add the token to `.env.local` to use a different GitHub account per repository; keep token values out of `cruzness.yml`. GitHub MCP remains disabled when neither source provides a token.
 The local Git MCP is scoped to the current project directory; its tools can read and modify that repository. It requires Node.js 20+ and Git.
 
 ### Development methodology (optional)
@@ -143,7 +143,7 @@ CruzNess never runs the setup automatically.
 ### Frontend package (optional)
 
 `extensions.frontend.enabled: true` enables UI, SEO and analytics agents and their vendored
-skills through the OpenCode plugin SDK, and starts the bundled `browse`,
+skills through the OpenCode plugin SDK, and starts the bundled `playwright`,
 `imagetooling` and Storybook MCPs. It is off by default. Reload OpenCode after
 changing the flag. Configure additional SEO, analytics or UI MCPs under
 `extensions.frontend.tools`:
