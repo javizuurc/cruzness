@@ -145,14 +145,10 @@ describe("CruzNess frontend package", () => {
   });
 
   it("pins every frontend skill for on-demand loading", async () => {
-    for (const skill of ["frontend-design", "design-taste-frontend"]) {
-      const wrapper = await readFile(
-        new URL(`../extensions/frontend/skills/${skill}/SKILL.md`, import.meta.url),
-        "utf8",
-      );
-      assert.match(wrapper, /^name: /m);
-      assert.match(wrapper, /^description: /m);
-    }
+    assert.deepEqual(
+      (await readdir(new URL("../extensions/frontend/skills/", import.meta.url))).sort(),
+      ["REGISTRY.md"],
+    );
 
     const registry = await readFile(
       new URL("../extensions/frontend/skills/REGISTRY.md", import.meta.url),

@@ -184,6 +184,42 @@ describe("CruzNess security package", () => {
     assert.match(threat, /STRIDE/);
   });
 
+  it("pins every security skill for on-demand loading", async () => {
+    const registry = await readFile(
+      new URL("../extensions/security/skills/REGISTRY.md", import.meta.url),
+      "utf8",
+    );
+    const lock = JSON.parse(
+      await readFile(new URL("../extensions/security/skills-lock.json", import.meta.url), "utf8"),
+    );
+    const packageManifest = JSON.parse(
+      await readFile(new URL("../package.json", import.meta.url), "utf8"),
+    );
+    assert.ok(packageManifest.files.includes("extensions/security/skills-lock.json"));
+    assert.ok(packageManifest.files.includes("extensions/security/skills/REGISTRY.md"));
+    assert.ok(packageManifest.files.includes("extensions/security/skills/threat-model/SKILL.md"));
+    assert.ok(packageManifest.files.includes("extensions/security/scripts/"));
+    assert.ok(!packageManifest.files.includes("extensions/security/"));
+    assert.deepEqual(
+      Object.keys(lock.skills).sort(),
+      [
+        "codeql",
+        "cvss-scoring",
+        "differential-review",
+        "fp-check",
+        "owasp-security",
+        "sarif-parsing",
+        "semgrep",
+        "supply-chain-risk-auditor",
+      ].sort(),
+    );
+    for (const skill of Object.keys(lock.skills)) {
+      assert.ok(registry.includes(`\`${skill}\``), `registry must list locked skill ${skill}`);
+      assert.match(lock.skills[skill].commit, /^[0-9a-f]{40}$/);
+      assert.ok(lock.skills[skill].sourceSkillPath.endsWith("/SKILL.md"));
+    }
+  });
+
   it("registers both agents and the vendored skill through the shared helper", async () => {
     const agents = new Map();
     const skills = new Map();

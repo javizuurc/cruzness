@@ -84,18 +84,36 @@ export default Plugin.define({
       });
     }
 
+    const securityDirectory = path.join(root, "extensions", "security");
+    const securitySkillsDirectory = await prepareExtensionSkills({
+      projectDirectory: directory,
+      extensionDirectory: securityDirectory,
+      extension: "security",
+      enabled: config.security,
+    });
+
     if (config.security) {
       await registerSecurityMcpServers(context, {
         enabled: true,
         tools: config.securityTools,
       });
-      await registerExtensionContent(context, {
-        directory: path.join(root, "extensions", "security"),
+      await registerExtensionContent({
+        directory: securityDirectory,
         name: "security",
         roles: securityAgentRoles,
         permissions: securityAgentPermissions(config.securityTools),
         Skill,
       });
+      if (securitySkillsDirectory) {
+        await registerExtensionContent({
+          directory: securityDirectory,
+          name: "security",
+          roles: [],
+          permissions: {},
+          skillsDirectory: securitySkillsDirectory,
+          Skill,
+        });
+      }
     }
   },
 });

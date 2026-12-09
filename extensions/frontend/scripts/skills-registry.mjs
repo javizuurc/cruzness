@@ -53,21 +53,27 @@ export function withTable(document, table) {
   return `${head}${eol}${eol}${block}${eol}${eol}${tail}`;
 }
 
-async function main() {
-  const lock = JSON.parse(await readFile(lockFile, "utf8"));
+/** Sync one `skills-lock.json` into its `skills/REGISTRY.md` (shared by packages). */
+export async function syncPair(registryPath, lockPath, check) {
+  const lock = JSON.parse(await readFile(lockPath, "utf8"));
   const skills = lock.skills ?? {};
-  const document = await readFile(registryFile, "utf8");
+  const document = await readFile(registryPath, "utf8");
   const next = withTable(document, renderTable(skills));
-  if (process.argv.includes("--check")) {
+  if (check) {
     if (next !== document) {
       console.error(
-        "REGISTRY.md is out of date; run node extensions/frontend/scripts/skills-registry.mjs",
+        `REGISTRY.md is out of date: ${path.relative(root, registryPath)}; run npm run skills:registry`,
       );
       process.exitCode = 1;
     }
     return;
   }
-  await writeFile(registryFile, next);
+  await writeFile(registryPath, next);
+}
+
+async function main() {
+  const check = process.argv.includes("--check");
+  await syncPair(registryFile, lockFile, check);
 }
 
 const invoked =

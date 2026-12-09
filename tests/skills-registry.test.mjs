@@ -15,6 +15,9 @@ import {
 const script = fileURLToPath(
   new URL("../extensions/frontend/scripts/skills-registry.mjs", import.meta.url),
 );
+const securityScript = fileURLToPath(
+  new URL("../extensions/security/scripts/skills-registry.mjs", import.meta.url),
+);
 
 test("REGISTRY.md matches the lock and detects drift", async () => {
   const document = await readFile(registryFile, "utf8");
@@ -28,8 +31,25 @@ test("REGISTRY.md matches the lock and detects drift", async () => {
 
   const check = spawnSync(process.execPath, [script, "--check"], { encoding: "utf8" });
   assert.equal(check.status, 0, check.stderr);
+
+  const securityCheck = spawnSync(process.execPath, [securityScript, "--check"], {
+    encoding: "utf8",
+  });
+  assert.equal(securityCheck.status, 0, securityCheck.stderr);
 });
 
+test("security REGISTRY.md matches the lock", async () => {
+  const { registryFile: securityRegistry, lockFile: securityLock } =
+    await import("../extensions/security/scripts/skills-registry.mjs");
+  const document = await readFile(securityRegistry, "utf8");
+  const lock = JSON.parse(await readFile(securityLock, "utf8"));
+  const skills = lock.skills ?? {};
+  assert.equal(withTable(document, renderTable(skills)), document);
+  assert.notEqual(
+    withTable(document, renderTable({ ...skills, extra: { source: "owner/extra" } })),
+    document,
+  );
+});
 test("renders every lock entry sorted with commit and hash", () => {
   const table = renderTable({
     zebra: { source: "owner/zebra", commit: "0123456789abcdef", computedHash: "fedcba9876543210" },

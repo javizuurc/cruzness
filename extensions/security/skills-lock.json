@@ -1,0 +1,53 @@
+{
+  "version": 3,
+  "skills": {
+    "codeql": {
+      "source": "trailofbits/skills",
+      "sourceType": "github",
+      "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "sourceSkillPath": "plugins/static-analysis/skills/codeql/SKILL.md"
+    },
+    "cvss-scoring": {
+      "source": "trailofbits/skills",
+      "sourceType": "github",
+      "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "sourceSkillPath": "plugins/cvss-scoring/skills/cvss-scoring/SKILL.md"
+    },
+    "differential-review": {
+      "source": "trailofbits/skills",
+      "sourceType": "github",
+      "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "sourceSkillPath": "plugins/differential-review/skills/differential-review/SKILL.md"
+    },
+    "fp-check": {
+      "source": "trailofbits/skills",
+      "sourceType": "github",
+      "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "sourceSkillPath": "plugins/fp-check/skills/fp-check/SKILL.md"
+    },
+    "owasp-security": {
+      "source": "agamm/claude-code-owasp",
+      "sourceType": "github",
+      "commit": "1ae29cb22518560e3625d77f2ae64f61647d9201",
+      "sourceSkillPath": ".claude/skills/owasp-security/SKILL.md"
+    },
+    "sarif-parsing": {
+      "source": "trailofbits/skills",
+      "sourceType": "github",
+      "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "sourceSkillPath": "plugins/static-analysis/skills/sarif-parsing/SKILL.md"
+    },
+    "semgrep": {
+      "source": "trailofbits/skills",
+      "sourceType": "github",
+      "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "sourceSkillPath": "plugins/static-analysis/skills/semgrep/SKILL.md"
+    },
+    "supply-chain-risk-auditor": {
+      "source": "trailofbits/skills",
+      "sourceType": "github",
+      "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "sourceSkillPath": "plugins/supply-chain-risk-auditor/skills/supply-chain-risk-auditor/SKILL.md"
+    }
+  }
+}

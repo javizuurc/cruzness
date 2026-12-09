@@ -57,10 +57,10 @@ extensions:
 Dos especialistas con MCPs disjuntos, igual que frontend. No hay un tercero de
 cloud: IaC, contenedores y cloud pertenecen a Deploy, no a Security.
 
-| Agente  | Fichero                                 | MCPs                                                                                       | Skills                                                                                                                                 | Cobertura                                                                                                 |
-| ------- | --------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| AppSec  | `extensions/security/agents/appsec.md`  | `rea` y `sonarqube` (base), más `extensions.security.tools.appsec` (Semgrep, Trivy o SaaS) | `security-review`, `threat-model`, `owasp-security`, `differential-review`, `static-analysis`, `supply-chain-risk-auditor`, `fp-check` | Revisión de código, authn/authz, secretos, dependencias, IaC, threat modeling y reverse engineering local |
-| Pentest | `extensions/security/agents/pentest.md` | Ningún MCP requerido                                                                       | Ninguna skill requerida                                                                                                                | Revisión de evidencia dinámica existente de un objetivo autorizado                                        |
+| Agente  | Fichero                                 | MCPs                                                                                       | Skills                                                                                                                                                                    | Cobertura                                                                                                 |
+| ------- | --------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| AppSec  | `extensions/security/agents/appsec.md`  | `rea` y `sonarqube` (base), más `extensions.security.tools.appsec` (Semgrep, Trivy o SaaS) | `security-review`, `threat-model`, `owasp-security`, `differential-review`, `codeql`, `semgrep`, `sarif-parsing`, `supply-chain-risk-auditor`, `fp-check`, `cvss-scoring` | Revisión de código, authn/authz, secretos, dependencias, IaC, threat modeling y reverse engineering local |
+| Pentest | `extensions/security/agents/pentest.md` | Ningún MCP requerido                                                                       | Ninguna skill requerida                                                                                                                                                   | Revisión de evidencia dinámica existente de un objetivo autorizado                                        |
 
 `security/appsec` puede leer y buscar en el proyecto, cargar skills y usar sus
 MCP asignados. `security/pentest` solo puede leer archivos del proyecto:
@@ -178,39 +178,40 @@ Límites que hay que decir en voz alta:
 
 `security-review` vive en el baseline core (`skills/security-review/`) porque su
 flujo sirve a cualquier proyecto sin activar el paquete. El paquete solo aporta
-`threat-model`.
+`threat-model` vendored más 8 externas fijadas en `skills-lock.json`.
 
-### Vendorizada (CruzNess)
-
-| Skill          | Qué hace                                                                                                                      |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `threat-model` | STRIDE sobre el diff o la arquitectura: activos, límites de confianza, casos de abuso y supuestos. Salida corta y accionable. |
+| Skill                                | Origen                                                                | Qué aporta                                                                                                                    |
+| ------------------------------------ | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `threat-model`                       | CruzNess (vendored)                                                   | STRIDE sobre el diff o la arquitectura: activos, límites de confianza, casos de abuso y supuestos. Salida corta y accionable. |
+| `differential-review`                | [trailofbits/skills](https://github.com/trailofbits/skills)           | Revisión diferencial de PRs/diffs con foco en seguridad                                                                       |
+| `codeql`, `semgrep`, `sarif-parsing` | [trailofbits/skills](https://github.com/trailofbits/skills)           | Análisis estático y parseo de SARIF                                                                                           |
+| `supply-chain-risk-auditor`          | [trailofbits/skills](https://github.com/trailofbits/skills)           | Riesgo de cadena de suministro                                                                                                |
+| `fp-check`                           | [trailofbits/skills](https://github.com/trailofbits/skills)           | Verificación de falsos positivos                                                                                              |
+| `cvss-scoring`                       | [trailofbits/skills](https://github.com/trailofbits/skills)           | Severidad CVSS                                                                                                                |
+| `owasp-security`                     | [agamm/claude-code-owasp](https://github.com/agamm/claude-code-owasp) | OWASP Top 10:2025, ASVS 5.0 y seguridad de agentes                                                                            |
 
 `security-review` (core) toma los informes de los escáneres, deduplica, verifica
 cada hallazgo contra el código y reporta `fichero:línea`, severidad, OWASP/CWE y
 confianza. Funciona sin el paquete; los escáneres son opcionales y solo se usan
 si están instalados.
 
-Son dos porque cubren dos momentos distintos: revisar código y revisar diseño.
+Son dos momentos distintos: revisar código y revisar diseño.
 Un tercer wrapper solaparía con `security-review`.
 
-### Externas (manual)
+### Externas (lock)
 
-| Fuente                    | Skills                                                                                                                                                        | Licencia     | Por qué                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------- |
-| `trailofbits/skills`      | `differential-review`, `static-analysis` (`codeql`, `semgrep`, `sarif-parsing`), `supply-chain-risk-auditor`, `fp-check`, `insecure-defaults`, `cvss-scoring` | CC-BY-SA-4.0 | Auditoría real: revisión diferencial, análisis estático, falsos positivos y severidad |
-| `agamm/claude-code-owasp` | `owasp-security`                                                                                                                                              | MIT          | OWASP Top 10:2025, ASVS 5.0 y seguridad de agentes en una sola skill                  |
-
-Instalación con el mismo CLI que frontend (dos ejemplos; repite con `--skill`
-para el resto):
-
-```sh
-npx -y skills add https://github.com/trailofbits/skills --skill differential-review --agent opencode --copy --yes
-npx -y skills add https://github.com/agamm/claude-code-owasp --skill owasp-security --agent opencode --copy --yes
-```
-
-El CLI instala en `.agents/skills/`. Sin lock, actualizar es volver a ejecutar el
-comando y revisar el diff de la skill.
+- `skills-lock.json` fija el origen y commit de las 8 externas. Cuando
+  `extensions.security.enabled: true`, CruzNess las descarga a
+  `.cruzness/cache/extensions/security/` y las registra con el plugin; al
+  desactivarlo las desregistra y borra esa caché.
+- Las skills no se incluyen en el paquete npm como contenido ni se copian a
+  `.agents/skills/`. La primera activación necesita conexión a GitHub y Git
+  instalado. Las siguientes reutilizan la caché. Cambiar el flag requiere
+  recargar OpenCode.
+- La tabla de `skills/REGISTRY.md` se genera desde el lock: no la edites a
+  mano. Regenera con `npm run skills:registry`.
+- `insecure-defaults` queda fuera: upstream no publica `SKILL.md`
+  (solo commands y references).
 
 CC-BY-SA-4.0 obliga a atribución y a compartir igual; si se vendoriza contenido
 de Trail of Bits hay que conservar licencia y aviso. Las skills se ejecutan con
@@ -247,11 +248,11 @@ Elegir uno por categoría: `gitleaks` **o** `trufflehog`; `osv-scanner` **o**
 
 ## Estado y límites
 
-- El paquete está implementado. Al activarlo registra los dos agentes, las dos
-  skills y SonarQube; los escáneres extra solo si los declaras. No instala
-  binarios.
-- Las skills externas se instalan a mano; añadir el lock es el siguiente trabajo
-  si el paquete se mantiene.
+- El paquete está implementado. Al activarlo registra los dos agentes, la skill
+  vendored y las 8 externas desde la caché, y SonarQube; los escáneres extra
+  solo si los declaras. No instala binarios.
+- Las skills externas se descargan del lock con revisión humana previa;
+  `insecure-defaults` sigue fuera porque upstream no publica `SKILL.md`.
 - SonarQube, Snyk, Socket, GitGuardian y Semgrep no se prueban en CI: son
   servicios o binarios externos. Los tests cubren configuración, registro,
   permisos y el contenido de agentes y skills.

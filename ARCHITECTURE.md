@@ -60,13 +60,15 @@ A simplified view of the folder structure.
   tests/               # npm test; test:unit, test:integration and test:smoke per layer
   extensions/frontend/ # optional frontend package (UI + SEO + analytics), independent of core
     agents/            # ui + seo + analytics specialists, disjoint MCP allowlists
-    skills/            # REGISTRY.md and vendored skill wrappers
+    skills/            # REGISTRY.md only (no vendored wrappers; lock is single source)
     scripts/           # external skill sync and registry generation
     skills-lock.json   # pinned external skill sources
   extensions/security/ # optional appsec + pentest package, independent of core
     agents/            # appsec + pentest specialists, disjoint MCP allowlists
-    skills/            # threat-model wrapper (security-review lives in the core baseline)
-  .agents/skills/      # external frontend skills installed by sync-skills
+    skills/            # REGISTRY.md + threat-model wrapper (security-review lives in the core baseline)
+    scripts/           # registry generation (shared syncPair from the frontend script)
+    skills-lock.json   # pinned external skill sources
+  .agents/skills/      # legacy manual installs; frontend/security now use .cruzness/cache/
 ```
 
 - [`README.md`](README.md): how to install the npm plugin globally or per project.
@@ -76,7 +78,7 @@ A simplified view of the folder structure.
   registers MCPs, skills, and enabled extensions, while the TUI part handles
   notifications.
 - `extensions/frontend/`: optional UI/SEO package; CruzNess registers
-  its agents, vendored skills, and MCPs through the OpenCode plugin SDK only
+  its agents, cached skills from `skills-lock.json`, and MCPs through the OpenCode plugin SDK only
   when `extensions.frontend.enabled` is true.
 - `extensions/security/`: optional appsec/pentest package; CruzNess
   registers its agents, skills, SonarQube, and any declared extras only when
@@ -210,9 +212,9 @@ CruzNess has no standalone runtime. Execution behaviour belongs to OpenCode; its
 1. Developer installs the npm plugin globally or adds it to one project's OpenCode config, then creates that project's `cruzness.yml` from `cruzness.yml.example`.
 2. OpenCode loads the CruzNess package; the plugin registers its MCP servers and base skills from the package, then reads the local YAML.
 3. When `extensions.frontend.enabled` is true, CruzNess registers frontend
-   agents, vendored skills, and MCPs through the OpenCode plugin SDK. When false,
-   it registers none of the optional package. External frontend skills install
-   into `.agents/skills/`, which OpenCode discovers without a second copy.
+   agents, cached skills from `skills-lock.json`, and MCPs through the OpenCode plugin SDK. When false,
+   it registers none of the optional package. External frontend skills download
+   into `.cruzness/cache/extensions/frontend/`, which OpenCode discovers without a second copy.
    Security follows the same contract: it registers the appsec and
    pentest agents, their skills, SonarQube, and any MCPs declared under
    `extensions.security.tools` only when `extensions.security.enabled` is true. Every optional package

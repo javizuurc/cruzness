@@ -77,11 +77,11 @@ Use the [evidence report](benchmark-evidence.md) to include timeouts, per-criter
 | Config read     | Median of 20 `readCruznessConfig` calls on `cruzness.yml.example`                                                 |
 | Base skills     | Count, content bytes and file read time for `skills/*/SKILL.md`                                                   |
 | Frontend agents | Count and content bytes for `extensions/frontend/agents/*.md`                                                     |
-| Frontend skills | Count and content bytes for the two vendored wrappers                                                             |
+| Frontend skills | Count from `skills-lock.json`, downloaded on activation (no vendored wrappers)                                    |
 | External skills | Installed directories under `.agents/skills` versus entries in the lock                                           |
 | Static content  | Sum of the skill and agent content bytes; excludes prompts, tool schemas, conversation and every model-side token |
 
-Sample output on the current tree: 7 base skills (24.5 KB), 3 frontend agents (1.7 KB), 2 vendored skills (1.8 KB), 28 KB of static content (~7,166 tokens at four characters per token), 13 of 13 external skills installed, and a 1.07 ms median config read. Treat it as a regression baseline, not as billed cost.
+Sample output on the current tree: 7 base skills (24.5 KB), 3 frontend agents (1.7 KB), 0 vendored skills, 15 frontend skills from the lock downloaded on activation, 28 KB of static content (~7,166 tokens at four characters per token), 13 of 13 external skills installed, and a 1.07 ms median config read. Treat it as a regression baseline, not as billed cost.
 
 ## Observed evidence so far
 
