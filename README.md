@@ -117,6 +117,8 @@ With `notifications: true`, CruzNess plays its fixed sound after a successful ta
 
 `chats.delete_days` keeps chat hygiene: on startup the plugin deletes sessions of the current project older than that many days, always preserving pinned sessions. It is retention, not a full wipe, and it never touches the context-mode store. Omit it or set it to `null` to disable pruning.
 
+The plugin locally records the tool names visible at the OpenCode context hook, with session, agent, model, and timestamp metadata. Records append to `.cruzness/observability/tool-inventory.jsonl`, are Git-ignored, and contain no prompts, schemas, arguments, or tool results. No `cruzness.yml` setting is needed. The hook snapshot is the registered tool catalog at CruzNess's place in hook order, before OpenCode applies permission rules and other later transforms; it can include tools the model never received.
+
 To load the Desktop integration, install the plugin globally. The preference still comes from each project's `cruzness.yml`.
 
 The plugin also registers CruzNess's MCP servers, so projects only need to load the plugin; server definitions stay with the harness.

@@ -6,6 +6,26 @@ Use the [standard benchmark](benchmark.md) to collect and score attempts. Then g
 node scripts/metrics/benchmark-report.mjs /scratch/attempts.json
 ```
 
+For a standalone export, use the same report with a one-attempt manifest and omit `criteria` and `rubric`; this needs no vanilla/CruzNess pair:
+
+```json
+{
+  "toolInventory": "tool-inventory.jsonl",
+  "attempts": [
+    {
+      "task": "docs",
+      "setup": "cruzness",
+      "repetition": 1,
+      "model": "provider/model",
+      "promptHash": "sha256:example",
+      "sessionExport": "session.json"
+    }
+  ]
+}
+```
+
+Each task includes `tools`, grouped by tool and agent, with calls, distinct sessions, terminal states, availability, use rate and mean duration where supported. Availability is joined by session ID from the optional JSONL snapshot; `null` use rate means no matching snapshot, not zero use. The snapshot is what CruzNess's `session.context` hook saw, not the final provider payload: OpenCode applies permission rules after that hook, so a tool denied to the model can still appear as available and depress its use rate. Filter with `--task <id>`, `--model <id>`, and/or `--agent <id>`. `toolCoverage` calls out that internal Code Mode calls and live retry events are not inferred. Server identity is unknown unless later exports identify it reliably. The report omits session IDs, paths, prompts, arguments, tool results and error text. Keep manifests and exports outside the repository.
+
 ## Prepare the attempt manifest
 
 Keep this manifest and any exports outside the repository. Use the same task, model and exact prompt hash across repetitions of each task. Include **all attempts**, not just successful runs. The following is an illustrative manifest, not a live result:

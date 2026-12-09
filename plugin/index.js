@@ -17,6 +17,7 @@ import { registerExtensionContent } from "../src/extension-plugin.mjs";
 import { prepareExtensionSkills } from "../src/extension-skill-cache.mjs";
 import { readSkills } from "../src/skill-files.mjs";
 import { taskCompletionPreferences } from "./task-completion.mjs";
+import { recordToolInventory } from "../src/tool-inventory.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -55,6 +56,11 @@ export default Plugin.define({
       },
     });
     const config = await readCruznessConfig(directory);
+    await context.session.hook("context", (event) =>
+      recordToolInventory(directory, event).catch((error) => {
+        console.warn("CruzNess could not record tool inventory", error);
+      }),
+    );
     // Retention only: old sessions of this project, never pinned, never the
     // context-mode store. Best effort so a prune failure never breaks load.
     pruneChats({ directory, deleteDays: config.chats.delete_days }).catch((error) => {

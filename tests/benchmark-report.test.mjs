@@ -11,12 +11,15 @@ async function fixture(t) {
   const dir = await mkdtemp(join(tmpdir(), "benchmark-evidence-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const save = async (name, value) => {
-    await writeFile(join(dir, name), JSON.stringify(value));
+    await writeFile(join(dir, name), typeof value === "string" ? value : JSON.stringify(value));
     return name;
   };
-  const report = async (value) => {
+  const report = async (value, args = []) => {
     await save("attempts.json", value);
-    return spawnSync(process.execPath, [cli, "attempts.json"], { cwd: dir, encoding: "utf8" });
+    return spawnSync(process.execPath, [cli, "attempts.json", ...args], {
+      cwd: dir,
+      encoding: "utf8",
+    });
   };
   return { save, report };
 }
@@ -158,4 +161,196 @@ test("rejects duplicate attempts and conflicting pairing identity", async (t) =>
     assert.equal(result.stdout, "");
     assert.match(result.stderr, error);
   }
+});
+
+test("reports tool usage from standalone exports without exposing export data or requiring pairs", async (t) => {
+  const { save, report } = await fixture(t);
+  const sessionExport = await save("session.json", {
+    info: { id: "ses_private" },
+    messages: [
+      {
+        type: "assistant",
+        agent: "build",
+        content: [
+          {
+            type: "tool",
+            tool: "filesystem_read",
+            state: {
+              status: "completed",
+              time: { start: 100, end: 145 },
+              input: { path: "secret/path" },
+              output: "secret output",
+            },
+          },
+          { type: "tool", tool: "shell", state: { status: "error", error: "secret error" } },
+          { type: "tool", tool: "codemode", state: { status: "running" } },
+          {
+            type: "tool",
+            name: "browser_search",
+            state: { status: "completed" },
+            time: { created: 10, ran: 20, completed: 50 },
+          },
+        ],
+      },
+    ],
+  });
+  const result = await report({
+    attempts: [
+      {
+        task: "docs",
+        setup: "cruzness",
+        repetition: 1,
+        model: "provider/model",
+        promptHash: "sha256:example",
+        sessionExport,
+      },
+    ],
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stdout, /ses_private|secret|path|output/);
+  const reportJSON = JSON.parse(result.stdout);
+  assert.equal(reportJSON.tasks.docs.pairs.length, 0);
+  assert.equal(reportJSON.tasks.docs.attempts[0].outcome, "unscored");
+  assert.deepEqual(reportJSON.tasks.docs.tools, [
+    {
+      name: "filesystem_read",
+      server: null,
+      agent: "build",
+      calls: 1,
+      completed: 1,
+      failed: 0,
+      unknown: 0,
+      sessions: 1,
+      availableSessions: null,
+      observedSessions: null,
+      useRate: null,
+      meanDurationMs: 45,
+      tasks: ["docs"],
+      models: ["provider/model"],
+      setups: ["cruzness"],
+    },
+    {
+      name: "shell",
+      server: null,
+      agent: "build",
+      calls: 1,
+      completed: 0,
+      failed: 1,
+      unknown: 0,
+      sessions: 1,
+      availableSessions: null,
+      observedSessions: null,
+      useRate: null,
+      meanDurationMs: null,
+      tasks: ["docs"],
+      models: ["provider/model"],
+      setups: ["cruzness"],
+    },
+    {
+      name: "codemode",
+      server: null,
+      agent: "build",
+      calls: 1,
+      completed: 0,
+      failed: 0,
+      unknown: 1,
+      sessions: 1,
+      availableSessions: null,
+      observedSessions: null,
+      useRate: null,
+      meanDurationMs: null,
+      tasks: ["docs"],
+      models: ["provider/model"],
+      setups: ["cruzness"],
+    },
+    {
+      name: "browser_search",
+      server: null,
+      agent: "build",
+      calls: 1,
+      completed: 1,
+      failed: 0,
+      unknown: 0,
+      sessions: 1,
+      availableSessions: null,
+      observedSessions: null,
+      useRate: null,
+      meanDurationMs: 30,
+      tasks: ["docs"],
+      models: ["provider/model"],
+      setups: ["cruzness"],
+    },
+  ]);
+  assert.match(reportJSON.tasks.docs.toolCoverage[0], /internal Code Mode calls unavailable/);
+  const filtered = await report(
+    {
+      attempts: [
+        ["docs", "cruzness", 1, "provider/model", sessionExport],
+        ["tests", "cruzness", 1, "provider/model", sessionExport],
+      ].map(([task, setup, repetition, model, sessionExport]) => ({
+        task,
+        setup,
+        repetition,
+        model,
+        promptHash: "sha256:example",
+        sessionExport,
+      })),
+    },
+    ["--task", "docs", "--model", "provider/model", "--agent", "build"],
+  );
+  assert.equal(filtered.status, 0, filtered.stderr);
+  assert.deepEqual(Object.keys(JSON.parse(filtered.stdout).tasks), ["docs"]);
+});
+
+test("joins context-hook availability by session and reports use rates only with matching evidence", async (t) => {
+  const { save, report } = await fixture(t);
+  const sessionExport = await save("session.json", {
+    info: { id: "ses_join" },
+    messages: [
+      {
+        type: "assistant",
+        agent: "build",
+        content: [{ type: "tool", tool: "read", state: { status: "completed" } }],
+      },
+    ],
+  });
+  const toolInventory = await save(
+    "tool-inventory.jsonl",
+    `${JSON.stringify({
+      source: "session.context",
+      sessionID: "ses_join",
+      agent: "build",
+      tools: ["read", "write"],
+    })}\n`,
+  );
+  const result = await report({
+    toolInventory,
+    attempts: [
+      {
+        task: "fix",
+        setup: "cruzness",
+        repetition: 1,
+        model: "provider/model",
+        promptHash: "sha256:example",
+        sessionExport,
+      },
+    ],
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const { tools, toolAvailability } = JSON.parse(result.stdout).tasks.fix;
+  assert.deepEqual(
+    tools.map(({ name, sessions, availableSessions, observedSessions, useRate }) => ({
+      name,
+      sessions,
+      availableSessions,
+      observedSessions,
+      useRate,
+    })),
+    [
+      { name: "read", sessions: 1, availableSessions: 1, observedSessions: 1, useRate: 1 },
+      { name: "write", sessions: 0, availableSessions: 1, observedSessions: 1, useRate: 0 },
+    ],
+  );
+  assert.equal(toolAvailability.enabled, true);
+  assert.deepEqual(toolAvailability.sessionsObserved, 1);
 });
