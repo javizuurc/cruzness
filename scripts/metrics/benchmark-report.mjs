@@ -38,6 +38,32 @@ function toolErrors(session) {
   return tools.filter((part) => part.state.status === "error").length;
 }
 
+function toolUsage(session) {
+  if (!session) return { calls: [], coverage: "session export unavailable" };
+  const messages = session.messages.filter(
+    (message) => message?.type === "assistant" || message?.info?.role === "assistant",
+  );
+  if (!messages.length) return { calls: [], coverage: "assistant messages unavailable" };
+  const calls = messages.flatMap((message) =>
+    (message.content ?? message.parts ?? [])
+      .filter((part) => part?.type === "tool")
+      .map((part) => {
+        const status = part.state?.status;
+        const start = part.state?.time?.start ?? part.time?.ran ?? part.time?.created;
+        const end = part.state?.time?.end ?? part.time?.completed;
+        return {
+          name: part.tool ?? part.name ?? "unknown",
+          agent: message.agent ?? message.info?.agent ?? null,
+          status: ["completed", "error"].includes(status) ? status : "unknown",
+          durationMs:
+            Number.isFinite(start) && Number.isFinite(end) && end >= start ? end - start : null,
+          server: null,
+        };
+      }),
+  );
+  return { calls, coverage: "tool names/statuses observed; internal Code Mode calls unavailable" };
+}
+
 function sessionUsage(session) {
   const id = session?.info?.id;
   const parent = session?.info?.parentID ?? null;
@@ -117,9 +143,11 @@ async function normalize(attempt, criteria, dir) {
     "sessionTree requires a completeness flag and child export paths",
   );
   const completed = status === "completed";
-  const rubric = completed ? score(criteria, attempt.rubric) : null;
+  const rubric = completed && criteria.length ? score(criteria, attempt.rubric) : null;
   const outcome = !rubric
-    ? status
+    ? status === "completed"
+      ? "unscored"
+      : status
     : rubric.failed
       ? "failed"
       : rubric.unknown
@@ -140,14 +168,96 @@ async function normalize(attempt, criteria, dir) {
       sessionTreeTokens: await treeTokens(session, sessionTree, dir),
     };
   }
+  const exportSession = await readExport(dir, attempt.sessionExport);
+  const tools = toolUsage(exportSession);
   return {
     setup,
     repetition,
     outcome,
     rubric,
     measurements,
+    toolUsage: tools,
     verifiedCostUsd: verifiedCostUsd ?? null,
   };
+}
+
+function summarizeTools(rows) {
+  const tools = new Map();
+  const toolKey = (name, agent) => `${name}\0${agent ?? ""}`;
+  const getTool = (name, agent) => {
+    const key = toolKey(name, agent);
+    if (!tools.has(key)) {
+      tools.set(key, {
+        name,
+        server: null,
+        agent,
+        calls: 0,
+        sessions: new Set(),
+        completed: 0,
+        failed: 0,
+        unknown: 0,
+        durationsMs: [],
+        tasks: new Set(),
+        models: new Set(),
+        setups: new Set(),
+        availableSessions: new Set(),
+        observedSessions: new Set(),
+      });
+    }
+    return tools.get(key);
+  };
+  for (const row of rows) {
+    for (const call of row.toolUsage.calls) {
+      const summary = getTool(call.name, call.agent);
+      summary.calls++;
+      summary.sessions.add(row.sessionID);
+      summary[
+        call.status === "completed" ? "completed" : call.status === "error" ? "failed" : "unknown"
+      ]++;
+      if (call.durationMs !== null) summary.durationsMs.push(call.durationMs);
+      summary.tasks.add(row.task);
+      summary.models.add(row.model);
+      summary.setups.add(row.setup);
+    }
+    for (const snapshot of row.inventory ?? []) {
+      for (const name of snapshot.tools) {
+        const summary = getTool(name, snapshot.agent);
+        summary.availableSessions.add(row.sessionID);
+        summary.tasks.add(row.task);
+        summary.models.add(row.model);
+        summary.setups.add(row.setup);
+      }
+      for (const summary of tools.values()) {
+        if (summary.agent === snapshot.agent) summary.observedSessions.add(row.sessionID);
+      }
+    }
+  }
+  return [...tools.values()].map(
+    ({
+      sessions,
+      durationsMs,
+      tasks,
+      models,
+      setups: setupNames,
+      availableSessions,
+      observedSessions,
+      ...tool
+    }) => {
+      const usedAndAvailable = [...sessions].filter((id) => availableSessions.has(id)).length;
+      const observed = observedSessions.size > 0;
+      return {
+        ...tool,
+        sessions: sessions.size,
+        availableSessions: observed ? availableSessions.size : null,
+        observedSessions: observed ? observedSessions.size : null,
+        useRate: availableSessions.size ? usedAndAvailable / availableSessions.size : null,
+        meanDurationMs: durationsMs.length ? mean(durationsMs) : null,
+        tasks: [...tasks].sort(),
+        models: [...models].sort(),
+        setups: [...setupNames].sort(),
+      };
+    },
+  );
 }
 
 function summarize(rows, criteria) {
@@ -196,11 +306,18 @@ function pair(rows) {
 }
 
 try {
-  requireValid(
-    process.argv.length === 3,
-    "Usage: node scripts/metrics/benchmark-report.mjs <attempts.json>",
-  );
-  const file = resolve(process.argv[2]);
+  const [inputPath, ...args] = process.argv.slice(2);
+  const filters = new Map();
+  for (let index = 0; index < args.length; index += 2) {
+    const option = args[index];
+    requireValid(
+      ["--task", "--model", "--agent"].includes(option) && args[index + 1] && !filters.has(option),
+      "Usage: node scripts/metrics/benchmark-report.mjs <attempts.json> [--task <id>] [--model <id>] [--agent <id>]",
+    );
+    filters.set(option, args[index + 1]);
+  }
+  requireValid(inputPath, "Missing attempts manifest");
+  const file = resolve(inputPath);
   let input;
   try {
     input = JSON.parse(await readFile(file, "utf8"));
@@ -208,9 +325,70 @@ try {
     throw new Error("Could not read the benchmark attempt manifest as JSON");
   }
   requireValid(
-    object(input?.criteria) && input.attempts?.length && Array.isArray(input.attempts),
-    "Expected criteria and a non-empty attempts array",
+    object(input) && Array.isArray(input.attempts) && input.attempts.length,
+    "Expected a non-empty attempts array",
   );
+  const inventory = new Map();
+  if (input.toolInventory !== undefined) {
+    requireValid(
+      typeof input.toolInventory === "string" && input.toolInventory,
+      "toolInventory must be a JSONL path",
+    );
+    const text = await readFile(resolve(dirname(file), input.toolInventory), "utf8");
+    for (const [index, line] of text.split(/\r?\n/).entries()) {
+      if (!line.trim()) continue;
+      let snapshot;
+      try {
+        snapshot = JSON.parse(line);
+      } catch {
+        throw new Error(`Invalid tool inventory JSON on line ${index + 1}`);
+      }
+      requireValid(
+        object(snapshot) &&
+          snapshot.source === "session.context" &&
+          identity(snapshot.sessionID) &&
+          identity(snapshot.agent) &&
+          Array.isArray(snapshot.tools) &&
+          snapshot.tools.every(identity),
+        `Invalid tool inventory record on line ${index + 1}`,
+      );
+      const key = `${snapshot.sessionID}\0${snapshot.agent}`;
+      const existing = inventory.get(key) ?? { tools: new Set(), snapshots: 0 };
+      for (const name of snapshot.tools) existing.tools.add(name);
+      existing.snapshots++;
+      inventory.set(key, existing);
+    }
+  }
+  input.attempts = input.attempts.filter(({ task, model }) => {
+    return (
+      (!filters.has("--task") || task === filters.get("--task")) &&
+      (!filters.has("--model") || model === filters.get("--model"))
+    );
+  });
+  if (filters.has("--agent")) {
+    const agent = filters.get("--agent");
+    const selected = [];
+    for (const attempt of input.attempts) {
+      const session = await readExport(dirname(file), attempt.sessionExport);
+      if (
+        session?.messages?.some(
+          (message) =>
+            (message.type === "assistant" || message.info?.role === "assistant") &&
+            (message.agent ?? message.info?.agent) === agent,
+        ) ||
+        (session?.info?.id && inventory.has(`${session.info.id}\0${agent}`))
+      )
+        selected.push(attempt);
+    }
+    input.attempts = selected;
+  }
+  requireValid(input.attempts.length, "No attempts match the requested filters");
+  if (!input.criteria) {
+    input.criteria = Object.fromEntries(input.attempts.map(({ task }) => [task, []]));
+    for (const attempt of input.attempts) attempt.status ??= "completed";
+    for (const attempt of input.attempts) attempt.rubric ??= {};
+  }
+  requireValid(object(input.criteria), "Expected criteria object");
   const groups = new Map();
   for (const attempt of input.attempts) {
     const { task, model, promptHash } = attempt ?? {};
@@ -218,7 +396,6 @@ try {
     requireValid(
       key(task) &&
         Array.isArray(criteria) &&
-        criteria.length &&
         criteria.every(key) &&
         new Set(criteria).size === criteria.length,
       "Invalid task or criteria",
@@ -231,7 +408,24 @@ try {
       group.model === model && group.promptHash === promptHash,
       "Mismatched model or prompt hash within a task",
     );
+    const exportSession = await readExport(dirname(file), attempt.sessionExport);
+    const sessionID = exportSession?.info?.id;
+    const snapshots = sessionID
+      ? [...inventory.entries()]
+          .filter(([key]) => key.startsWith(`${sessionID}\0`))
+          .map(([key, snapshot]) => ({
+            agent: key.slice(sessionID.length + 1),
+            tools: [...snapshot.tools],
+            snapshots: snapshot.snapshots,
+          }))
+      : [];
     const normalized = await normalize(attempt, criteria, dirname(file));
+    Object.defineProperties(normalized, {
+      task: { value: task },
+      model: { value: model },
+      sessionID: { value: sessionID ?? `${task}:${normalized.setup}:${attempt.repetition}` },
+      inventory: { value: snapshots },
+    });
     const attemptKey = `${normalized.setup}:${normalized.repetition}`;
     requireValid(!group.seen.has(attemptKey), "Duplicate setup and repetition within a task");
     group.seen.add(attemptKey);
@@ -244,6 +438,22 @@ try {
         task,
         {
           attempts: rows,
+          tools: summarizeTools(rows),
+          toolCoverage: [...new Set(rows.map((row) => row.toolUsage.coverage))],
+          toolAvailability: {
+            enabled: input.toolInventory !== undefined,
+            source: input.toolInventory
+              ? "OpenCode context-hook snapshots; not guaranteed to equal the final provider payload"
+              : null,
+            snapshots: rows.reduce(
+              (total, row) =>
+                total + row.inventory.reduce((sum, snapshot) => sum + snapshot.snapshots, 0),
+              0,
+            ),
+            sessionsObserved: new Set(
+              rows.filter((row) => row.inventory.length).map((row) => row.sessionID),
+            ).size,
+          },
           setups: Object.fromEntries(
             setups.map((setup) => [
               setup,
