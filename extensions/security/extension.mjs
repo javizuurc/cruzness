@@ -1,7 +1,8 @@
 import { createExtensionPackage } from "../../src/extension-package.mjs";
 
 // REA and SonarQube are part of the package, not yml options. SonarQube's
-// token and URL come from the OpenCode process environment (see .env.example).
+// token, URL and optional org come from the OpenCode process environment
+// (see .env.example).
 const rea = {
   type: "local",
   command: ["npx", "-y", "rea-agents@6.9.0", "mcp"],
@@ -20,6 +21,8 @@ const sonarqube = {
     "SONARQUBE_TOKEN",
     "-e",
     "SONARQUBE_URL",
+    "-e",
+    "SONARQUBE_ORG",
     "sonarsource/sonarqube-mcp",
   ],
   disabled: false,

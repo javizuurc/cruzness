@@ -181,8 +181,9 @@ how to provide credentials without committing them. SonarQube lives in the
 `extensions.security.enabled: true` enables the `appsec` and `pentest` agents, their
 skills (`threat-model` vendored plus 8 cached from `skills-lock.json`), and SonarQube. SonarQube is part of the package, not a YAML
 option: it needs Docker and the `SONARQUBE_TOKEN` and `SONARQUBE_URL` variables
-documented in `.env.example`. If they are missing, the MCP reports a connection
-failure and the agents keep working.
+documented in `.env.example`. `SONARQUBE_ORG` is optional and only needed on
+SonarQube Cloud when the token cannot list organizations. If the variables are
+missing, the MCP reports a connection failure and the agents keep working.
 
 ```yaml
 extensions:

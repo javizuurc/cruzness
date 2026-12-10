@@ -11,6 +11,7 @@ import { registerExtensions, registerSkills } from "../src/extension-plugin.mjs"
 import { readSkills } from "../src/skill-files.mjs";
 import { taskCompletionPreferences } from "./task-completion.mjs";
 import { recordToolInventory } from "../src/tool-inventory.mjs";
+import { beginToolCall, recordToolUsage } from "../src/tool-usage.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -38,6 +39,12 @@ export default Plugin.define({
     await context.session.hook("context", (event) =>
       recordToolInventory(directory, event).catch((error) => {
         console.warn("CruzNess could not record tool inventory", error);
+      }),
+    );
+    await context.tool.hook("execute.before", beginToolCall);
+    await context.tool.hook("execute.after", (event) =>
+      recordToolUsage(directory, event).catch((error) => {
+        console.warn("CruzNess could not record tool usage", error);
       }),
     );
     // Retention only: old sessions of this project, never pinned, never the

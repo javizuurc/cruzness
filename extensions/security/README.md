@@ -118,9 +118,11 @@ Requiere Docker y dos variables del entorno, documentadas en `.env.example`:
 
 - `SONARQUBE_TOKEN`: token de tipo USER (Server) o de Cloud.
 - `SONARQUBE_URL`: URL del servidor (también en Cloud).
+- `SONARQUBE_ORG`: opcional; solo en Cloud, cuando el token no puede listar
+  organizaciones (error "Failed to list SonarQube Cloud organizations").
 
-Solo esas dos variables se pasan al contenedor (`-e SONARQUBE_TOKEN -e
-SONARQUBE_URL`); no hay secretos en el repositorio. El servidor no se puede
+Esas variables se pasan al contenedor (`-e SONARQUBE_TOKEN -e SONARQUBE_URL -e
+SONARQUBE_ORG`); no hay secretos en el repositorio. El servidor no se puede
 desactivar desde el yml: si faltan las variables, el MCP falla al conectar y el
 resto de agentes sigue funcionando.
 
