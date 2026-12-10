@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 — 2026-12-10
+
+- Track and log tool usage per session for observability.
+
 ## 1.1.0 — 2026-12-10
 
 - Add the optional security extension package: appsec and pentest agents, SonarQube and REA MCPs, and pinned security skills.
