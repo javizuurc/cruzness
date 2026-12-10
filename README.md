@@ -196,7 +196,7 @@ for scanner choices, role boundaries, and external skills.
 ### Deploy package (optional)
 
 `extensions.deploy.enabled: true` enables the `ci` and `release` agents, their
-skills (`release-checklist` vendored plus `docker-build-strategies` cached from `skills-lock.json`),
+skills (Docker builds, GitHub Actions workflows and release runbooks, pinned in `skills-lock.json`),
 and Dokploy. Dokploy is part of the package, not a YAML option: it needs the
 `DOKPLOY_URL` and `DOKPLOY_API_KEY` variables documented in `.env.example`. If
 they are missing, the MCP reports a connection failure and the agents keep

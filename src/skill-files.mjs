@@ -12,8 +12,11 @@ export function splitFrontmatter(markdown) {
 }
 
 /** List skill IDs under a directory; the directory name is the skill ID. */
-export async function listSkillIds(directory) {
-  const entries = await readdir(directory, { withFileTypes: true });
+export async function listSkillIds(directory, { optional = false } = {}) {
+  const entries = await readdir(directory, { withFileTypes: true }).catch((error) => {
+    if (optional && error.code === "ENOENT") return [];
+    throw error;
+  });
   return entries
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
@@ -21,8 +24,8 @@ export async function listSkillIds(directory) {
 }
 
 /** Read every `<id>/SKILL.md` under a skills directory, sorted by id. */
-export async function readSkills(directory) {
-  const ids = await listSkillIds(directory);
+export async function readSkills(directory, options) {
+  const ids = await listSkillIds(directory, options);
   return Promise.all(
     ids.map(async (id) => {
       const file = path.join(directory, id, "SKILL.md");

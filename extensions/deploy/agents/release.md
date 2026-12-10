@@ -19,6 +19,7 @@ the CI artifact, and the health of the application. Keep what is observed
 separate from what is inferred. Redact tokens, passwords, connection strings,
 and personal data from anything you quote.
 
-Use the `release-checklist` skill to structure the verification. Finish with:
+Use `authoring-release-runbook` when preparing a runbook. Preserve the existing
+deployment strategy and use the project's template when available. Finish with:
 current state, evidence, health signals checked, rollback target and its exact
 steps, and any gap you could not verify.

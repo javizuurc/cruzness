@@ -109,16 +109,10 @@ describe("CruzNess project configuration", () => {
   it("defaults task-completion notifications to disabled when the local file is absent", async () => {
     const directory = await scratchDirectory();
     try {
-      assert.deepEqual(await readCruznessConfig(directory), {
-        chats: { notifications: false, delete_days: null },
-        frontend: false,
-        frontendTools: {},
-        security: false,
-        securityTools: {},
-        deploy: false,
-        deployTools: {},
-        development: null,
-      });
+      const { chats, extensions, development } = await readCruznessConfig(directory);
+      assert.deepEqual(chats, { notifications: false, delete_days: null });
+      assert.ok(Object.values(extensions).every(({ enabled }) => !enabled));
+      assert.equal(development, null);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -130,117 +124,9 @@ describe("CruzNess project configuration", () => {
       const example = await readFile(new URL("../cruzness.yml.example", import.meta.url), "utf8");
       await writeFile(path.join(directory, "cruzness.yml"), example);
 
-      assert.deepEqual(await readCruznessConfig(directory), {
-        chats: { notifications: true, delete_days: 30 },
-        frontend: false,
-        frontendTools: {
-          seo: { name: "my-seo", type: "remote", url: "https://example.test/mcp" },
-          analytics: [
-            { name: "my-analytics", type: "remote", url: "https://example.test/mcp" },
-            { name: "my-traffic", type: "remote", url: "https://example.test/mcp" },
-          ],
-        },
-        security: false,
-        securityTools: {
-          appsec: [{ name: "my-security", type: "remote", url: "https://example.test/mcp" }],
-        },
-        deploy: false,
-        deployTools: {},
-        development: { method: "sdd", tool: "spec-kit" },
-      });
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
-  });
-
-  it("reads the frontend toggle independently of the core", async () => {
-    const directory = await scratchDirectory();
-    try {
-      await writeFile(
-        path.join(directory, "cruzness.yml"),
-        "chats:\n  notifications: false\nextensions:\n  frontend:\n    enabled: true\n",
-      );
-
-      assert.deepEqual(await readCruznessConfig(directory), {
-        chats: { notifications: false, delete_days: null },
-        frontend: true,
-        frontendTools: {},
-        security: false,
-        securityTools: {},
-        deploy: false,
-        deployTools: {},
-        development: null,
-      });
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
-  });
-
-  it("reads the security toggle and tools independently of frontend", async () => {
-    const directory = await scratchDirectory();
-    try {
-      await writeFile(
-        path.join(directory, "cruzness.yml"),
-        "extensions:\n  security:\n    enabled: true\n    tools:\n      appsec:\n        name: semgrep\n        type: local\n        command: [semgrep, mcp]\n",
-      );
-
-      assert.deepEqual(await readCruznessConfig(directory), {
-        chats: { notifications: false, delete_days: null },
-        frontend: false,
-        frontendTools: {},
-        security: true,
-        securityTools: {
-          appsec: {
-            name: "semgrep",
-            type: "local",
-            command: ["semgrep", "mcp"],
-          },
-        },
-        deploy: false,
-        deployTools: {},
-        development: null,
-      });
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
-  });
-
-  it("reads the deploy toggle and tools independently of the other packages", async () => {
-    const directory = await scratchDirectory();
-    try {
-      await writeFile(
-        path.join(directory, "cruzness.yml"),
-        "extensions:\n  deploy:\n    enabled: true\n    tools:\n      ci:\n        name: build-logs\n        type: remote\n        url: https://example.test/mcp\n",
-      );
-
-      assert.deepEqual(await readCruznessConfig(directory), {
-        chats: { notifications: false, delete_days: null },
-        frontend: false,
-        frontendTools: {},
-        security: false,
-        securityTools: {},
-        deploy: true,
-        deployTools: {
-          ci: { name: "build-logs", type: "remote", url: "https://example.test/mcp" },
-        },
-        development: null,
-      });
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
-  });
-
-  it("rejects a non-boolean deploy toggle", async () => {
-    const directory = await scratchDirectory();
-    try {
-      await writeFile(
-        path.join(directory, "cruzness.yml"),
-        "extensions:\n  deploy:\n    enabled: yes\n",
-      );
-      await assert.rejects(
-        readCruznessConfig(directory),
-        /extensions\.deploy\.enabled must be a boolean/,
-      );
+      const { chats, development } = await readCruznessConfig(directory);
+      assert.deepEqual(chats, { notifications: true, delete_days: 30 });
+      assert.deepEqual(development, { method: "sdd", tool: "spec-kit" });
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -253,15 +139,9 @@ describe("CruzNess project configuration", () => {
         path.join(directory, "cruzness.yml"),
         "development:\n  method: sdd\n  tool: spec-kit\n",
       );
-      assert.deepEqual(await readCruznessConfig(directory), {
-        chats: { notifications: false, delete_days: null },
-        frontend: false,
-        frontendTools: {},
-        security: false,
-        securityTools: {},
-        deploy: false,
-        deployTools: {},
-        development: { method: "sdd", tool: "spec-kit" },
+      assert.deepEqual((await readCruznessConfig(directory)).development, {
+        method: "sdd",
+        tool: "spec-kit",
       });
     } finally {
       await rm(directory, { recursive: true, force: true });
@@ -349,46 +229,7 @@ describe("CruzNess project configuration", () => {
     }
   });
 
-  it("rejects a non-boolean frontend toggle", async () => {
-    const directory = await scratchDirectory();
-    try {
-      await writeFile(
-        path.join(directory, "cruzness.yml"),
-        "chats:\n  notifications: true\nextensions:\n  frontend:\n    enabled: yes\n",
-      );
-      await assert.rejects(
-        readCruznessConfig(directory),
-        /extensions\.frontend\.enabled must be a boolean/,
-      );
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
-  });
-
-  it("reads frontendTools roles from cruzness.yml", async () => {
-    const directory = await scratchDirectory();
-    try {
-      await writeFile(
-        path.join(directory, "cruzness.yml"),
-        "chats:\n  notifications: true\nextensions:\n  frontend:\n    enabled: true\n    tools:\n      seo:\n        name: my-seo\n        type: remote\n        url: https://example.test/mcp\n",
-      );
-
-      assert.deepEqual(await readCruznessConfig(directory), {
-        chats: { notifications: true, delete_days: null },
-        frontend: true,
-        frontendTools: { seo: { name: "my-seo", type: "remote", url: "https://example.test/mcp" } },
-        security: false,
-        securityTools: {},
-        deploy: false,
-        deployTools: {},
-        development: null,
-      });
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
-  });
-
-  it("rejects frontend_mcp and invalid frontendTools", async () => {
+  it("rejects legacy extension keys and a non-mapping extension configuration", async () => {
     const directory = await scratchDirectory();
     try {
       await writeFile(
@@ -397,93 +238,10 @@ describe("CruzNess project configuration", () => {
       );
       await assert.rejects(readCruznessConfig(directory), /replaced by frontendTools/);
 
-      await writeFile(
-        path.join(directory, "cruzness.yml"),
-        "chats:\n  notifications: true\nextensions:\n  frontend:\n    enabled: true\n    tools:\n      unknown-role: openseo\n",
-      );
-      await assert.rejects(
-        readCruznessConfig(directory),
-        /unknown extensions\.frontend\.tools role "unknown-role"/,
-      );
-
-      await writeFile(
-        path.join(directory, "cruzness.yml"),
-        "chats:\n  notifications: true\nextensions:\n  frontend:\n    enabled: true\n    tools:\n      seo: 42\n",
-      );
-      await assert.rejects(
-        readCruznessConfig(directory),
-        /extensions\.frontend\.tools\.seo must be/,
-      );
-
-      await writeFile(
-        path.join(directory, "cruzness.yml"),
-        "chats:\n  notifications: true\nextensions:\n  frontend:\n    enabled: true\n    tools:\n      - seo\n",
-      );
-      await assert.rejects(
-        readCruznessConfig(directory),
-        /extensions\.frontend\.tools must be a YAML mapping/,
-      );
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
-  });
-
-  it("rejects extension blocks outside the extensions mapping", async () => {
-    const directory = await scratchDirectory();
-    try {
       await writeFile(path.join(directory, "cruzness.yml"), "frontend:\n  enabled: true\n");
       await assert.rejects(readCruznessConfig(directory), /frontend moved under extensions/);
       await writeFile(path.join(directory, "cruzness.yml"), "extensions: [frontend]\n");
       await assert.rejects(readCruznessConfig(directory), /extensions must be a YAML mapping/);
-      await writeFile(path.join(directory, "cruzness.yml"), "extensions:\n  security: true\n");
-      await assert.rejects(
-        readCruznessConfig(directory),
-        /extensions\.security must be a YAML mapping/,
-      );
-      await writeFile(path.join(directory, "cruzness.yml"), "deploy:\n  enabled: true\n");
-      await assert.rejects(readCruznessConfig(directory), /deploy moved under extensions/);
-      await writeFile(path.join(directory, "cruzness.yml"), "extensions:\n  deploy: true\n");
-      await assert.rejects(
-        readCruznessConfig(directory),
-        /extensions\.deploy must be a YAML mapping/,
-      );
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
-  });
-
-  it("rejects role cardinality and MCP name collisions before registering servers", async () => {
-    const directory = await scratchDirectory();
-    const definition = { type: "remote", url: "https://example.test/mcp" };
-    try {
-      for (const [tools, message] of [
-        [{ seo: [definition, definition] }, /single.*seo|seo.*single/i],
-        [{ analytics: [definition, definition] }, /duplicate.*analytics/i],
-        [{ analytics: [[definition]] }, /server definition/i],
-        [{ seo: { ...definition, name: "storybook" } }, /reserved.*storybook/i],
-        [{ seo: { ...definition, name: "dokploy" } }, /reserved.*dokploy/i],
-        [{ seo: { ...definition, name: "context7" } }, /reserved.*context7/i],
-        [{ seo: { ...definition, name: "opencode" } }, /reserved.*opencode/i],
-      ]) {
-        await writeFile(
-          path.join(directory, "cruzness.yml"),
-          JSON.stringify({ extensions: { frontend: { enabled: true, tools } } }),
-        );
-        await assert.rejects(readCruznessConfig(directory), message);
-      }
-      await writeFile(
-        path.join(directory, "cruzness.yml"),
-        JSON.stringify({
-          extensions: {
-            frontend: { enabled: true, tools: { seo: { ...definition, name: "shared" } } },
-            security: {
-              enabled: true,
-              tools: { appsec: { ...definition, name: "shared_scan" } },
-            },
-          },
-        }),
-      );
-      await assert.rejects(readCruznessConfig(directory), /reserved.*shared_scan/i);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

@@ -1,19 +1,12 @@
 #!/usr/bin/env node
 /**
- * Generate the skills table in `extensions/frontend/skills/REGISTRY.md` from the lock,
- * so the registry is a view instead of a second source of truth.
- *
- * Usage:
- *   node extensions/frontend/scripts/skills-registry.mjs           # rewrite the table
- *   node extensions/frontend/scripts/skills-registry.mjs --check   # exit 1 when stale
+ * Generate or check all extension registries from their skill locks.
  */
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadExtensionPackages } from "../src/extensions.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-export const registryFile = path.join(root, "extensions", "frontend", "skills", "REGISTRY.md");
-export const lockFile = path.join(root, "extensions", "frontend", "skills-lock.json");
 export const START = "<!-- generated:skills start -->";
 export const END = "<!-- generated:skills end -->";
 
@@ -53,27 +46,34 @@ export function withTable(document, table) {
   return `${head}${eol}${eol}${block}${eol}${eol}${tail}`;
 }
 
-/** Sync one `skills-lock.json` into its `skills/REGISTRY.md` (shared by packages). */
-export async function syncPair(registryPath, lockPath, check) {
-  const lock = JSON.parse(await readFile(lockPath, "utf8"));
+/** Sync one `skills-lock.json` into its `REGISTRY.md`. */
+async function syncRegistry(directory, check) {
+  const registryPath = path.join(directory, "REGISTRY.md");
+  const source = await readFile(path.join(directory, "skills-lock.json"), "utf8").catch((error) => {
+    if (error.code === "ENOENT") return undefined;
+    throw error;
+  });
+  if (source === undefined) return;
+  const lock = JSON.parse(source);
   const skills = lock.skills ?? {};
   const document = await readFile(registryPath, "utf8");
   const next = withTable(document, renderTable(skills));
+  if (next === document) return;
   if (check) {
-    if (next !== document) {
-      console.error(
-        `REGISTRY.md is out of date: ${path.relative(root, registryPath)}; run npm run skills:registry`,
-      );
-      process.exitCode = 1;
-    }
-    return;
+    console.error(
+      `REGISTRY.md is out of date: ${path.relative(process.cwd(), registryPath)}; run npm run skills:registry`,
+    );
+    process.exitCode = 1;
+  } else {
+    await writeFile(registryPath, next);
   }
-  await writeFile(registryPath, next);
 }
 
 async function main() {
   const check = process.argv.includes("--check");
-  await syncPair(registryFile, lockFile, check);
+  for (const { directory } of await loadExtensionPackages()) {
+    await syncRegistry(directory, check);
+  }
 }
 
 const invoked =

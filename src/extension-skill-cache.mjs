@@ -97,9 +97,14 @@ export async function prepareExtensionSkills({
     return undefined;
   }
 
-  const lock = JSON.parse(
-    await readFile(path.join(extensionDirectory, "skills-lock.json"), "utf8"),
+  const source = await readFile(path.join(extensionDirectory, "skills-lock.json"), "utf8").catch(
+    (error) => {
+      if (error.code === "ENOENT") return undefined;
+      throw error;
+    },
   );
+  if (source === undefined) return undefined;
+  const lock = JSON.parse(source);
   const skills = lock.skills ?? {};
   const ids = Object.keys(skills).sort();
   const key = lockHash(skills);

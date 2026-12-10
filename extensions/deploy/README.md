@@ -3,8 +3,7 @@
 Implementa el [contrato de paquetes de extensión](../../ARCHITECTURE.md#04-extension-packages);
 este documento solo cubre lo específico de despliegue.
 
-Dos agentes (`ci` y `release`), una skill vendorizada (`release-checklist`),
-`docker-build-strategies` fijada en `skills-lock.json`, el MCP de GitHub del core
+Dos agentes (`ci` y `release`), tres skills externas fijadas en `skills-lock.json`, el MCP de GitHub del core
 restringido a lectura de Actions, y Dokploy integrado para consultar despliegues.
 El paquete diagnostica y prepara; los pipelines publican y despliegan.
 
@@ -43,10 +42,10 @@ extensions:
 
 Dos especialistas con MCPs disjuntos; cada uno solo ve los suyos.
 
-| Agente  | Fichero                               | MCPs                                                                                                                                                | Skills                    | Cobertura                                                            |
-| ------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | -------------------------------------------------------------------- |
-| CI      | `extensions/deploy/agents/ci.md`      | GitHub (core): `actions_list`, `actions_get`, `get_job_logs`; más `extensions.deploy.tools.ci`                                                      | `docker-build-strategies` | Diagnóstico de checks fallidos, workflows, builds e imágenes         |
-| Release | `extensions/deploy/agents/release.md` | `dokploy`: `project-all`, `application-one`, `application-readLogs`, `deployment-all`, `deployment-readLogs`; más `extensions.deploy.tools.release` | `release-checklist`       | Estado desplegado, investigación de fallos y preparación de rollback |
+| Agente  | Fichero                               | MCPs                                                                                                                                                | Skills                                                  | Cobertura                                                            |
+| ------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------- |
+| CI      | `extensions/deploy/agents/ci.md`      | GitHub (core): `actions_list`, `actions_get`, `get_job_logs`; más `extensions.deploy.tools.ci`                                                      | `authoring-github-workflows`, `docker-build-strategies` | Diagnóstico de checks fallidos, workflows, builds e imágenes         |
+| Release | `extensions/deploy/agents/release.md` | `dokploy`: `project-all`, `application-one`, `application-readLogs`, `deployment-all`, `deployment-readLogs`; más `extensions.deploy.tools.release` | `authoring-release-runbook`                             | Estado desplegado, investigación de fallos y preparación de rollback |
 
 `deploy/ci` puede leer, buscar, editar y cargar skills: solo toca el proyecto,
 nunca relanza ni cancela un pipeline. `deploy/release` puede leer, buscar y
@@ -81,22 +80,23 @@ cinco herramientas de lectura listadas arriba: los filtros por tags reducen lo
 que se carga, no lo que se permite.
 
 Para habilitar más herramientas hay que editar `agentMcpTools` en
-`src/deploy-config.mjs`; no es una opción del yml. Los extras que declares bajo
+[`extension.mjs`](extension.mjs); no es una opción del yml. Los extras que declares bajo
 `extensions.deploy.tools.<rol>` sí reciben su namespace completo, como en los
 demás paquetes.
 
 ## Skills
 
-- `release-checklist` es propia y vive vendorizada en
-  `extensions/deploy/skills/`: identifica artefacto y destino, comprueba gates,
-  registra el camino de vuelta, verifica después y decide con evidencia.
+- `authoring-release-runbook` (`bm629/agent-skills`, MIT) cubre los pasos de
+  release, criterios de verificación y rollback.
+- `authoring-github-workflows` (`dotnet/skills`, MIT) cubre sintaxis y revisión
+  de workflows de GitHub Actions. El agente usa la guía; CI valida el workflow.
 - `docker-build-strategies` se fija desde `docker/skills` en `skills-lock.json`
   (Apache-2.0). Cubre multi-stage, caché, `.dockerignore`, usuario no root y
   tamaño de imagen; la validación del build sigue en CI.
 - Las externas se descargan a `.cruzness/cache/extensions/deploy/` solo cuando el
   flag está activo y se desregistran al desactivarlo. La primera activación
   necesita conexión a GitHub y Git instalado.
-- `skills/REGISTRY.md` se genera desde el lock: no lo edites a mano.
+- [`REGISTRY.md`](REGISTRY.md) se genera desde el lock: no lo edites a mano.
   Regenera con `npm run skills:registry`.
 
 ## Fuera de alcance

@@ -35,12 +35,10 @@ function validateDefinition(label, role, value) {
 
 /**
  * Shared mechanics for an optional extension package: tool validation, role
- * isolation, and MCP registration. Each package supplies its roles, built-in
- * servers, and the label used in configuration errors.
+ * isolation, and MCP registration. Roles come from the agent tool policies.
  */
 export function createExtensionPackage({
-  label,
-  roles,
+  name,
   agentTools,
   agentMcpTools = {},
   noAgentMcp = [],
@@ -49,14 +47,16 @@ export function createExtensionPackage({
   builtinRole,
   builtinRoles = {},
 }) {
+  const roles = Object.keys(agentTools);
   const builtinNames = Object.keys(builtinServers);
+  const label = `extensions.${name}.tools`;
 
   function normalize(tools = {}, reserved = []) {
     if (typeof tools !== "object" || Array.isArray(tools) || tools === null) {
       throw new TypeError(`${label} must be a YAML mapping`);
     }
     const reservedNames = [...nativeActions, ...builtinNames, ...reserved];
-    const usedNames = new Set();
+    const servers = [];
     for (const [role, value] of Object.entries(tools)) {
       if (!roles.includes(role)) {
         throw new TypeError(`unknown ${label} role "${role}" (known: ${roles.join(", ")})`);
@@ -69,7 +69,8 @@ export function createExtensionPackage({
       }
       for (const entry of Array.isArray(value) ? value : [value]) {
         validateDefinition(label, role, entry);
-        const name = entry.name ?? role;
+        const { name: configuredName, ...config } = entry;
+        const name = configuredName ?? role;
         if (typeof name !== "string" || !/^[a-z0-9][a-z0-9_-]*$/.test(name)) {
           throw new TypeError(
             `${label}.${role} name must use lowercase letters, digits, hyphens or underscores`,
@@ -78,29 +79,20 @@ export function createExtensionPackage({
         if (reservedNames.some((other) => overlap(name, other))) {
           throw new TypeError(`${label}.${role} uses a reserved MCP name or tool prefix: ${name}`);
         }
-        if ([...usedNames].some((other) => overlap(name, other))) {
+        if (servers.some((other) => overlap(name, other.name))) {
           throw new TypeError(`${label}.${role} uses a duplicate or overlapping MCP name: ${name}`);
         }
-        usedNames.add(name);
+        servers.push({ role, name, config });
       }
     }
-    return tools;
+    return servers;
   }
 
-  function* customServers(tools) {
-    for (const role of roles) {
-      const value = tools[role];
-      if (value === undefined) continue;
-      for (const { name = role, ...config } of Array.isArray(value) ? value : [value]) {
-        yield { role, name: name ?? role, config };
-      }
-    }
-  }
-
-  function agentPermissions(tools = {}) {
-    const servers = [...customServers(normalize(tools))];
-    for (const name of builtinNames)
-      servers.push({ name, role: builtinRoles[name] ?? builtinRole });
+  function agentPermissions(customServers) {
+    const servers = [
+      ...customServers,
+      ...builtinNames.map((name) => ({ name, role: builtinRoles[name] ?? builtinRole })),
+    ];
     const permissions = {};
     for (const role of roles) {
       const rules = [
@@ -113,23 +105,15 @@ export function createExtensionPackage({
       ];
       if (!noAgentMcp.includes(role)) {
         const grants = agentMcpTools[role] ?? {};
-        const owned = servers.filter(({ role: owner }) => owner === role);
-        for (const { name } of owned) {
-          const exact = grants[name];
-          if (exact) {
-            for (const tool of exact) rules.push(allow(`${name}_${tool}`));
-            continue;
-          }
+        for (const { role: owner, name } of servers) {
+          if (owner !== role || Object.hasOwn(grants, name)) continue;
           rules.push(
             allow(`${name}_*`),
             allow("opencode_list_mcp_resources", name),
             allow("opencode_read_mcp_resource", `${name}:*`),
           );
         }
-        // Grantees may name a shared server the role does not own (for example a core MCP).
-        const ownedNames = new Set(owned.map(({ name }) => name));
         for (const [name, exact] of Object.entries(grants)) {
-          if (ownedNames.has(name)) continue;
           for (const tool of exact) rules.push(allow(`${name}_${tool}`));
         }
       }
@@ -138,11 +122,7 @@ export function createExtensionPackage({
     return permissions;
   }
 
-  function registerMcpServers(context, options = {}) {
-    const { enabled = false, tools = {}, directory } = options;
-    if (!enabled) return;
-
-    const servers = [...customServers(normalize(tools))];
+  function registerMcpServers(context, { servers, directory }) {
     if (!servers.length && !builtinNames.length) return;
     return context.mcp.transform((editor) => {
       const existing = editor.list().map(([name]) => ({ name, namespace: toolNamespace(name) }));
@@ -163,5 +143,5 @@ export function createExtensionPackage({
     });
   }
 
-  return { roles: [...roles], normalize, customServers, agentPermissions, registerMcpServers };
+  return { name, roles, builtinNames, normalize, agentPermissions, registerMcpServers };
 }

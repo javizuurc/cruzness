@@ -4,6 +4,17 @@ import { spawnSync } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { loadExtensionPackages } from "../src/extensions.mjs";
+
+async function configSources() {
+  const filePaths = [
+    new URL("../src/cruzness-config.mjs", import.meta.url),
+    ...(await loadExtensionPackages()).map(({ directory }) =>
+      path.join(directory, "extension.mjs"),
+    ),
+  ];
+  return Promise.all(filePaths.map((file) => readFile(file, "utf8")));
+}
 
 const credentialName =
   /(?:api[_-]?key|access[_-]?token|client[_-]?secret|private[_-]?key|password|secret|token)/i;
@@ -68,7 +79,7 @@ describe("environment configuration", () => {
     const packageServer = await readFile(new URL("../plugin/index.js", import.meta.url), "utf8");
     assert.match(packageServer, /id:\s*"cruzness"/);
     assert.match(packageServer, /registerCruznessMcpServers/);
-    assert.match(packageServer, /registerExtensionContent/);
+    assert.match(packageServer, /registerExtensions/);
     const packageTui = await readFile(new URL("../plugin/tui.js", import.meta.url), "utf8");
     assert.match(packageTui, /@opencode\/plugin\/tui/);
     assert.match(packageTui, /import \{ onTaskCompletion \} from "\.\/task-completion\.mjs"/);
@@ -152,19 +163,13 @@ describe("environment configuration", () => {
   });
 
   it("documents every environment variable referenced by the harness configuration", async () => {
-    const coreConfig = await readFile(
-      new URL("../src/cruzness-config.mjs", import.meta.url),
-      "utf8",
-    );
-    const frontendConfig = await readFile(
-      new URL("../src/frontend-config.mjs", import.meta.url),
-      "utf8",
-    );
     const example = await readFile(new URL("../.env.example", import.meta.url), "utf8");
-    const references = [
-      ...coreConfig.matchAll(/process\.env\.([A-Z_][A-Z0-9_]*)/g),
-      ...frontendConfig.matchAll(/process\.env\.([A-Z_][A-Z0-9_]*)/g),
-    ].map((match) => match[1]);
+    const references = (await configSources()).flatMap((source) =>
+      Array.from(
+        source.matchAll(/(?:process\.env\.|\{env:)([A-Z_][A-Z0-9_]*)/g),
+        (match) => match[1],
+      ),
+    );
     const documented = new Set(
       example
         .split(/\r?\n/)
@@ -181,24 +186,7 @@ describe("environment configuration", () => {
   });
 
   it("rejects recognizable hard-coded credentials in the harness configuration", async () => {
-    const coreConfig = await readFile(
-      new URL("../src/cruzness-config.mjs", import.meta.url),
-      "utf8",
-    );
-    const frontendConfig = await readFile(
-      new URL("../src/frontend-config.mjs", import.meta.url),
-      "utf8",
-    );
-    assert.deepEqual(
-      credentialLeaks(coreConfig),
-      [],
-      "Harness plugin configuration contains a hard-coded credential",
-    );
-    assert.deepEqual(
-      credentialLeaks(frontendConfig),
-      [],
-      "Frontend package configuration contains a hard-coded credential",
-    );
+    assert.deepEqual((await configSources()).flatMap(credentialLeaks), []);
   });
 
   it("detects credential-like keys generically without reading .env values", () => {

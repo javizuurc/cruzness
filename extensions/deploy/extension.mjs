@@ -1,7 +1,4 @@
-import { createExtensionPackage } from "./extension-package.mjs";
-
-const roles = ["ci", "release"];
-export const deployAgentRoles = [...roles];
+import { createExtensionPackage } from "../../src/extension-package.mjs";
 
 // Dokploy ships with the package, like SonarQube in security: the URL and API
 // key come from the OpenCode process environment (see .env.example). Tags keep
@@ -21,11 +18,8 @@ const dokploy = {
 const builtinServers = {
   dokploy: () => ({ ...dokploy }),
 };
-export const deployBuiltinMcpNames = Object.keys(builtinServers);
-
-const deployPackage = createExtensionPackage({
-  label: "extensions.deploy.tools",
-  roles,
+export default createExtensionPackage({
+  name: "deploy",
   agentTools: {
     ci: ["read", "glob", "grep", "edit", "skill"],
     release: ["read", "glob", "grep", "skill"],
@@ -47,7 +41,3 @@ const deployPackage = createExtensionPackage({
   builtinServers,
   builtinRole: "release",
 });
-
-export const normalizeDeployTools = deployPackage.normalize;
-export const deployAgentPermissions = deployPackage.agentPermissions;
-export const registerDeployMcpServers = deployPackage.registerMcpServers;

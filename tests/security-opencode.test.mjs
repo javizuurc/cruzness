@@ -56,13 +56,14 @@ it(
       for (const dir of ["extensions/security", "src"]) {
         await cp(new URL(`../${dir}/`, import.meta.url), path.join(root, dir), { recursive: true });
       }
+      await writeFile(path.join(root, "extensions/security/skills-lock.json"), '{"skills":{}}');
       await cp(
         path.dirname(require.resolve("yaml/package.json")),
         path.join(root, "node_modules", "yaml"),
         { recursive: true },
       );
       await cp(
-        new URL("./fixtures/isolated-security-plugin.mjs", import.meta.url),
+        new URL("./fixtures/isolated-extension-plugin.mjs", import.meta.url),
         path.join(plugins, "cruzness-security.js"),
       );
 
@@ -102,17 +103,17 @@ it(
 
         const agents = JSON.parse(run("debug", "agents"));
         run("mcp", "list");
-        const mcps = await probe("fixture-security-mcp.json", {});
+        const mcps = await probe("fixture-mcp.json", {});
         const rolePermissions = (role) =>
           agents.find(({ id }) => id === `security/${role}`).permissions;
         const allows = (rules, action) =>
           rules.some((rule) => rule.action === action && rule.effect === "allow");
 
         assert.deepEqual(
-          (await probe("fixture-security-agents.json", [])).map(({ id }) => id).sort(),
+          (await probe("fixture-agents.json", [])).map(({ id }) => id).sort(),
           agentIds,
         );
-        assert.deepEqual((await probe("fixture-security-skills.json", [])).sort(), skillIds);
+        assert.deepEqual((await probe("fixture-skills.json", [])).sort(), skillIds);
         for (const name of ["rea", "sonarqube", "socket", "burp"]) {
           assert.equal(Object.hasOwn(mcps, name), true, name);
         }

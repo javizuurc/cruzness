@@ -96,7 +96,7 @@ it(
         },
       );
       await cp(
-        new URL("./fixtures/isolated-frontend-plugin.mjs", import.meta.url),
+        new URL("./fixtures/isolated-extension-plugin.mjs", import.meta.url),
         path.join(plugins, "cruzness-frontend.js"),
       );
 

@@ -17,6 +17,8 @@ files.
 
 Keep the fix inside the pipeline, Dockerfile, or build scripts it belongs to.
 Use the `docker-build-strategies` skill when the failure is in an image build.
+Use `authoring-github-workflows` for Actions YAML. Apply its review guidance and
+leave command execution to CI or the user.
 Do not paper over a failure by removing a check or weakening a gate; if the
 check is wrong, explain why and change it explicitly.
 

@@ -1,7 +1,4 @@
-import { createExtensionPackage } from "./extension-package.mjs";
-
-const roles = ["seo", "analytics", "ui"];
-export const frontendAgentRoles = [...roles];
+import { createExtensionPackage } from "../../src/extension-package.mjs";
 
 const playwrightBase = {
   type: "local",
@@ -63,11 +60,8 @@ const builtinServers = {
   "open-pencil": () => ({ ...openPencil }),
   "osp-marketing-tools": () => ({ ...ospMarketingTools }),
 };
-export const frontendBuiltinMcpNames = Object.keys(builtinServers);
-
-const frontendPackage = createExtensionPackage({
-  label: "extensions.frontend.tools",
-  roles,
+export default createExtensionPackage({
+  name: "frontend",
   agentTools: {
     seo: ["read", "glob", "grep", "edit", "skill"],
     analytics: ["read"],
@@ -78,23 +72,3 @@ const frontendPackage = createExtensionPackage({
   builtinRole: "ui",
   builtinRoles: { "osp-marketing-tools": "seo" },
 });
-
-export function normalizeFrontendTools(tools = {}, reserved = []) {
-  return frontendPackage.normalize(tools, reserved);
-}
-export function frontendCustomMcpNames(tools) {
-  return Array.from(frontendPackage.customServers(tools), ({ name }) => name);
-}
-
-export function frontendAgentPermissions(tools = {}) {
-  return frontendPackage.agentPermissions(tools);
-}
-
-export function registerFrontendMcpServers(context, options = {}) {
-  const { enabled = false } = options;
-  if (!enabled) return;
-  if (options.servers !== undefined) {
-    throw new TypeError("frontend_mcp was replaced by frontendTools (rol -> servidor/definicion)");
-  }
-  return frontendPackage.registerMcpServers(context, options);
-}
