@@ -20,6 +20,7 @@ async function setupPlugin(directory) {
         contextHook = callback;
       },
     },
+    tool: { hook: async () => {} },
   });
   return contextHook;
 }
