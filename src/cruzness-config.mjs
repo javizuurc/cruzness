@@ -1,13 +1,24 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
+import { deployBuiltinMcpNames, normalizeDeployTools } from "./deploy-config.mjs";
 import {
   frontendBuiltinMcpNames,
   frontendCustomMcpNames,
   normalizeFrontendTools,
 } from "./frontend-config.mjs";
-import { normalizeSecurityTools, securityBuiltinMcpNames } from "./security-config.mjs";
+import {
+  normalizeSecurityTools,
+  securityBuiltinMcpNames,
+  securityCustomMcpNames,
+} from "./security-config.mjs";
 
+export {
+  deployAgentPermissions,
+  deployAgentRoles,
+  normalizeDeployTools,
+  registerDeployMcpServers,
+} from "./deploy-config.mjs";
 export {
   frontendAgentRoles,
   frontendAgentPermissions,
@@ -106,6 +117,8 @@ export async function readCruznessConfig(directory) {
         frontendTools: {},
         security: false,
         securityTools: {},
+        deploy: false,
+        deployTools: {},
         development: null,
       };
     }
@@ -152,6 +165,9 @@ export async function readCruznessConfig(directory) {
   if (config.security !== undefined) {
     throw new TypeError("security moved under extensions");
   }
+  if (config.deploy !== undefined) {
+    throw new TypeError("deploy moved under extensions");
+  }
 
   const frontendConfig = extensions.frontend ?? {};
   if (typeof frontendConfig !== "object" || Array.isArray(frontendConfig)) {
@@ -172,6 +188,7 @@ export async function readCruznessConfig(directory) {
   const frontendTools = normalizeFrontendTools(frontendConfig.tools ?? {}, [
     ...Object.keys(mcpServers),
     ...securityBuiltinMcpNames,
+    ...deployBuiltinMcpNames,
   ]);
 
   const securityConfig = extensions.security ?? {};
@@ -187,6 +204,24 @@ export async function readCruznessConfig(directory) {
     ...Object.keys(mcpServers),
     ...frontendBuiltinMcpNames,
     ...frontendCustomMcpNames(frontendTools),
+    ...deployBuiltinMcpNames,
+  ]);
+
+  const deployConfig = extensions.deploy ?? {};
+  if (typeof deployConfig !== "object" || Array.isArray(deployConfig)) {
+    throw new TypeError("extensions.deploy must be a YAML mapping");
+  }
+
+  const deploy = deployConfig.enabled ?? false;
+  if (typeof deploy !== "boolean") {
+    throw new TypeError("extensions.deploy.enabled must be a boolean");
+  }
+  const deployTools = normalizeDeployTools(deployConfig.tools ?? {}, [
+    ...Object.keys(mcpServers),
+    ...frontendBuiltinMcpNames,
+    ...frontendCustomMcpNames(frontendTools),
+    ...securityBuiltinMcpNames,
+    ...securityCustomMcpNames(securityTools),
   ]);
 
   const development = config.development ?? null;
@@ -205,6 +240,8 @@ export async function readCruznessConfig(directory) {
     frontendTools,
     security,
     securityTools,
+    deploy,
+    deployTools,
     development,
   };
 }

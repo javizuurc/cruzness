@@ -115,6 +115,8 @@ describe("CruzNess project configuration", () => {
         frontendTools: {},
         security: false,
         securityTools: {},
+        deploy: false,
+        deployTools: {},
         development: null,
       });
     } finally {
@@ -142,6 +144,8 @@ describe("CruzNess project configuration", () => {
         securityTools: {
           appsec: [{ name: "my-security", type: "remote", url: "https://example.test/mcp" }],
         },
+        deploy: false,
+        deployTools: {},
         development: { method: "sdd", tool: "spec-kit" },
       });
     } finally {
@@ -163,6 +167,8 @@ describe("CruzNess project configuration", () => {
         frontendTools: {},
         security: false,
         securityTools: {},
+        deploy: false,
+        deployTools: {},
         development: null,
       });
     } finally {
@@ -190,8 +196,51 @@ describe("CruzNess project configuration", () => {
             command: ["semgrep", "mcp"],
           },
         },
+        deploy: false,
+        deployTools: {},
         development: null,
       });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("reads the deploy toggle and tools independently of the other packages", async () => {
+    const directory = await scratchDirectory();
+    try {
+      await writeFile(
+        path.join(directory, "cruzness.yml"),
+        "extensions:\n  deploy:\n    enabled: true\n    tools:\n      ci:\n        name: build-logs\n        type: remote\n        url: https://example.test/mcp\n",
+      );
+
+      assert.deepEqual(await readCruznessConfig(directory), {
+        chats: { notifications: false, delete_days: null },
+        frontend: false,
+        frontendTools: {},
+        security: false,
+        securityTools: {},
+        deploy: true,
+        deployTools: {
+          ci: { name: "build-logs", type: "remote", url: "https://example.test/mcp" },
+        },
+        development: null,
+      });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects a non-boolean deploy toggle", async () => {
+    const directory = await scratchDirectory();
+    try {
+      await writeFile(
+        path.join(directory, "cruzness.yml"),
+        "extensions:\n  deploy:\n    enabled: yes\n",
+      );
+      await assert.rejects(
+        readCruznessConfig(directory),
+        /extensions\.deploy\.enabled must be a boolean/,
+      );
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -210,6 +259,8 @@ describe("CruzNess project configuration", () => {
         frontendTools: {},
         security: false,
         securityTools: {},
+        deploy: false,
+        deployTools: {},
         development: { method: "sdd", tool: "spec-kit" },
       });
     } finally {
@@ -328,6 +379,8 @@ describe("CruzNess project configuration", () => {
         frontendTools: { seo: { name: "my-seo", type: "remote", url: "https://example.test/mcp" } },
         security: false,
         securityTools: {},
+        deploy: false,
+        deployTools: {},
         development: null,
       });
     } finally {
@@ -387,6 +440,13 @@ describe("CruzNess project configuration", () => {
         readCruznessConfig(directory),
         /extensions\.security must be a YAML mapping/,
       );
+      await writeFile(path.join(directory, "cruzness.yml"), "deploy:\n  enabled: true\n");
+      await assert.rejects(readCruznessConfig(directory), /deploy moved under extensions/);
+      await writeFile(path.join(directory, "cruzness.yml"), "extensions:\n  deploy: true\n");
+      await assert.rejects(
+        readCruznessConfig(directory),
+        /extensions\.deploy must be a YAML mapping/,
+      );
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -401,6 +461,7 @@ describe("CruzNess project configuration", () => {
         [{ analytics: [definition, definition] }, /duplicate.*analytics/i],
         [{ analytics: [[definition]] }, /server definition/i],
         [{ seo: { ...definition, name: "storybook" } }, /reserved.*storybook/i],
+        [{ seo: { ...definition, name: "dokploy" } }, /reserved.*dokploy/i],
         [{ seo: { ...definition, name: "context7" } }, /reserved.*context7/i],
         [{ seo: { ...definition, name: "opencode" } }, /reserved.*opencode/i],
       ]) {

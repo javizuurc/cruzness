@@ -2,11 +2,14 @@ import { Plugin, Skill } from "@opencode/plugin";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  deployAgentPermissions,
+  deployAgentRoles,
   frontendAgentPermissions,
   frontendAgentRoles,
   readProjectGitHubToken,
   readCruznessConfig,
   registerCruznessMcpServers,
+  registerDeployMcpServers,
   registerFrontendMcpServers,
   registerSecurityMcpServers,
   securityAgentPermissions,
@@ -105,12 +108,44 @@ export default Plugin.define({
         Skill,
       });
       if (securitySkillsDirectory) {
-        await registerExtensionContent({
+        await registerExtensionContent(context, {
           directory: securityDirectory,
           name: "security",
           roles: [],
           permissions: {},
           skillsDirectory: securitySkillsDirectory,
+          Skill,
+        });
+      }
+    }
+
+    const deployDirectory = path.join(root, "extensions", "deploy");
+    const deploySkillsDirectory = await prepareExtensionSkills({
+      projectDirectory: directory,
+      extensionDirectory: deployDirectory,
+      extension: "deploy",
+      enabled: config.deploy,
+    });
+
+    if (config.deploy) {
+      await registerDeployMcpServers(context, {
+        enabled: true,
+        tools: config.deployTools,
+      });
+      await registerExtensionContent(context, {
+        directory: deployDirectory,
+        name: "deploy",
+        roles: deployAgentRoles,
+        permissions: deployAgentPermissions(config.deployTools),
+        Skill,
+      });
+      if (deploySkillsDirectory) {
+        await registerExtensionContent(context, {
+          directory: deployDirectory,
+          name: "deploy",
+          roles: [],
+          permissions: {},
+          skillsDirectory: deploySkillsDirectory,
           Skill,
         });
       }

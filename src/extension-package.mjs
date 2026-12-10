@@ -42,6 +42,7 @@ export function createExtensionPackage({
   label,
   roles,
   agentTools,
+  agentMcpTools = {},
   noAgentMcp = [],
   singleRoles = [],
   builtinServers = {},
@@ -111,13 +112,25 @@ export function createExtensionPackage({
         allow("read", "*.env.example"),
       ];
       if (!noAgentMcp.includes(role)) {
-        for (const { role: owner, name } of servers) {
-          if (owner !== role) continue;
+        const grants = agentMcpTools[role] ?? {};
+        const owned = servers.filter(({ role: owner }) => owner === role);
+        for (const { name } of owned) {
+          const exact = grants[name];
+          if (exact) {
+            for (const tool of exact) rules.push(allow(`${name}_${tool}`));
+            continue;
+          }
           rules.push(
             allow(`${name}_*`),
             allow("opencode_list_mcp_resources", name),
             allow("opencode_read_mcp_resource", `${name}:*`),
           );
+        }
+        // Grantees may name a shared server the role does not own (for example a core MCP).
+        const ownedNames = new Set(owned.map(({ name }) => name));
+        for (const [name, exact] of Object.entries(grants)) {
+          if (ownedNames.has(name)) continue;
+          for (const tool of exact) rules.push(allow(`${name}_${tool}`));
         }
       }
       permissions[role] = rules;

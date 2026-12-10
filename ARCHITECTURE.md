@@ -68,7 +68,12 @@ A simplified view of the folder structure.
     skills/            # REGISTRY.md + threat-model wrapper (security-review lives in the core baseline)
     scripts/           # registry generation (shared syncPair from the frontend script)
     skills-lock.json   # pinned external skill sources
-  .agents/skills/      # legacy manual installs; frontend/security now use .cruzness/cache/
+  extensions/deploy/   # optional CI/release package, independent of core
+    agents/            # ci + release specialists, disjoint MCP allowlists
+    skills/            # REGISTRY.md + release-checklist wrapper
+    scripts/           # registry generation (shared syncPair from the frontend script)
+    skills-lock.json   # pinned external skill sources
+  .agents/skills/      # legacy manual installs; frontend/security/deploy use .cruzness/cache/
 ```
 
 - [`README.md`](README.md): how to install the npm plugin globally or per project.
@@ -83,6 +88,9 @@ A simplified view of the folder structure.
 - `extensions/security/`: optional appsec/pentest package; CruzNess
   registers its agents, skills, SonarQube, and any declared extras only when
   `extensions.security.enabled` is true.
+- `extensions/deploy/`: optional CI/release package; CruzNess registers its
+  agents, skills, Dokploy, and any declared extras only when
+  `extensions.deploy.enabled` is true.
 - `cruzness.yml.example`: tracked template; the local `cruzness.yml` is Git-ignored.
 - `.opencode/plugins/`: notifications adapter only. CruzNess and optional
   third-party plugins are installed separately through OpenCode's package
@@ -217,8 +225,9 @@ CruzNess has no standalone runtime. Execution behaviour belongs to OpenCode; its
    into `.cruzness/cache/extensions/frontend/`, which OpenCode discovers without a second copy.
    Security follows the same contract: it registers the appsec and
    pentest agents, their skills, SonarQube, and any MCPs declared under
-   `extensions.security.tools` only when `extensions.security.enabled` is true. Every optional package
-   follows the same [contract](#04-extension-packages).
+   `extensions.security.tools` only when `extensions.security.enabled` is true. Deploy does the
+   same with its ci and release agents, Dokploy, and `extensions.deploy.tools`. Every optional
+   package follows the same [contract](#04-extension-packages).
 4. The developer invokes an agent; OpenCode executes the task.
 5. If enabled, the notification plugin sends a system notification after successful task completion.
 6. Matched benchmark runs track task success and harness overhead to detect regressions ([metrics](PRD.md#4-success-metrics)).

@@ -50,3 +50,6 @@ const securityPackage = createExtensionPackage({
 export const normalizeSecurityTools = securityPackage.normalize;
 export const securityAgentPermissions = securityPackage.agentPermissions;
 export const registerSecurityMcpServers = securityPackage.registerMcpServers;
+export function securityCustomMcpNames(tools) {
+  return Array.from(securityPackage.customServers(tools), ({ name }) => name);
+}

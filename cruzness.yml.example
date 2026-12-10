@@ -23,6 +23,8 @@ extensions:
         - name: my-security
           type: remote
           url: https://example.test/mcp
+  deploy:
+    enabled: false
 development:
   method: sdd
   tool: spec-kit

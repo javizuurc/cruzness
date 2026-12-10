@@ -1,0 +1,11 @@
+{
+  "version": 3,
+  "skills": {
+    "docker-build-strategies": {
+      "source": "docker/skills",
+      "sourceType": "github",
+      "commit": "26e3d50ae89aa12111519455a5e01de4481fa5ab",
+      "sourceSkillPath": "skills/docker-build-strategies/SKILL.md"
+    }
+  }
+}

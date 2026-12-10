@@ -18,6 +18,9 @@ const script = fileURLToPath(
 const securityScript = fileURLToPath(
   new URL("../extensions/security/scripts/skills-registry.mjs", import.meta.url),
 );
+const deployScript = fileURLToPath(
+  new URL("../extensions/deploy/scripts/skills-registry.mjs", import.meta.url),
+);
 
 test("REGISTRY.md matches the lock and detects drift", async () => {
   const document = await readFile(registryFile, "utf8");
@@ -36,6 +39,11 @@ test("REGISTRY.md matches the lock and detects drift", async () => {
     encoding: "utf8",
   });
   assert.equal(securityCheck.status, 0, securityCheck.stderr);
+
+  const deployCheck = spawnSync(process.execPath, [deployScript, "--check"], {
+    encoding: "utf8",
+  });
+  assert.equal(deployCheck.status, 0, deployCheck.stderr);
 });
 
 test("security REGISTRY.md matches the lock", async () => {
