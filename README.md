@@ -17,6 +17,7 @@ Start from the same setup across repositories instead of configuring each one fr
 - Local OpenCode plugin for project notification preferences.
 - Optional frontend package (UI + SEO + analytics agents, MCPs, skills), off unless enabled.
 - Optional security package (appsec + pentest agents, MCPs, skills), off unless enabled.
+- Optional deploy package (CI + release agents, GitHub Actions reads, Dokploy, skills), off unless enabled.
 - Shared [contract](ARCHITECTURE.md#04-extension-packages) for optional extension packages.
 - `cruzness.yml` for project-level CruzNess preferences.
 
@@ -194,6 +195,28 @@ optional and go under `extensions.security.tools.<role>`. `appsec` accepts sever
 `pentest` accepts exactly one. See the [security guide](extensions/security/README.md)
 for scanner choices, role boundaries, and external skills.
 
+### Deploy package (optional)
+
+`extensions.deploy.enabled: true` enables the `ci` and `release` agents, their
+skills (Docker builds, GitHub Actions workflows and release runbooks, pinned in `skills-lock.json`),
+and Dokploy. Dokploy is part of the package, not a YAML option: it needs the
+`DOKPLOY_URL` and `DOKPLOY_API_KEY` variables documented in `.env.example`. If
+they are missing, the MCP reports a connection failure and the agents keep
+working with logs you provide. The release agent gets named read-only Dokploy
+tools, never the whole server.
+
+```yaml
+extensions:
+  deploy:
+    enabled: true
+```
+
+The `ci` agent reuses the core GitHub MCP, limited to read-only Actions tools,
+to diagnose failing checks; `release` verifies deployments and prepares a
+rollback without executing it. Extra MCPs go under
+`extensions.deploy.tools.<role>`. See the [deploy guide](extensions/deploy/README.md)
+for roles, permissions, and credential limits.
+
 ## Roadmap
 
 Future work only; nothing here is committed or scheduled. Every future package follows the [shared package contract](ARCHITECTURE.md#04-extension-packages) and the optional [frontend package](#frontend-package-optional) model: off by default, enabled per project in `cruzness.yml`, and registering only its own agents, skills, and MCPs.
@@ -203,10 +226,9 @@ Future work only; nothing here is committed or scheduled. Every future package f
 | Package | Agents                      | Covers                                                                             |
 | ------- | --------------------------- | ---------------------------------------------------------------------------------- |
 | Review  | testing, code-review        | Quality gates: coverage gaps, flaky-test triage, missing tests, diff and PR review |
-| Deploy  | ci, containers, release     | CI pipelines, container images, release and rollback steps                         |
 | Docs    | api-docs, changelog, guides | API reference, changelogs, user and contributor guides                             |
 
-The Review package registers its tooling once (coverage and test-runner wrappers) and its agents share it, so a project enables one package instead of repeating the same tools per domain. Deploy may ship as `operations`/`devops` instead, merging release and infrastructure agents; infrastructure hardening that is not a review belongs there, not in Review. Boundaries between packages stay open until each one is specified. Security already ships as its own optional package (see [Security package](#security-package-optional)); Review keeps testing and code review.
+The Review package registers its tooling once (coverage and test-runner wrappers) and its agents share it, so a project enables one package instead of repeating the same tools per domain. Boundaries between packages stay open until each one is specified. Security and Deploy already ship as optional packages (see [Security package](#security-package-optional) and [Deploy package](#deploy-package-optional)); Review keeps testing and code review.
 
 ### Tooling to evaluate
 

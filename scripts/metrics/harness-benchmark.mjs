@@ -10,11 +10,11 @@
  *   node scripts/metrics/harness-benchmark.mjs          # human-readable
  *   node scripts/metrics/harness-benchmark.mjs --json   # machine-readable
  */
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readCruznessConfig, frontendAgentRoles } from "../../src/cruzness-config.mjs";
+import { readCruznessConfig } from "../../src/cruzness-config.mjs";
 import { listSkillIds, readSkills, splitFrontmatter } from "../../src/skill-files.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -46,11 +46,13 @@ export async function benchmarkHarness(base = root) {
       await readFile(path.join(base, "extensions", "frontend", "skills-lock.json"), "utf8"),
     ).skills ?? {},
   ).sort();
+  const agentsDirectory = path.join(base, "extensions", "frontend", "agents");
+  const agentFiles = (await readdir(agentsDirectory)).filter((file) => file.endsWith(".md"));
   const frontendAgents = await Promise.all(
-    frontendAgentRoles.map(async (role) => {
-      const file = path.join(base, "extensions", "frontend", "agents", `${role}.md`);
-      return { role, ...splitFrontmatter(await readFile(file, "utf8")) };
-    }),
+    agentFiles.map(async (file) => ({
+      role: path.basename(file, ".md"),
+      ...splitFrontmatter(await readFile(path.join(agentsDirectory, file), "utf8")),
+    })),
   );
 
   const project = await mkdtemp(path.join(tmpdir(), "cruzness-harness-"));
@@ -80,7 +82,7 @@ export async function benchmarkHarness(base = root) {
     config: {
       milliseconds: Number(median(configTimes).toFixed(3)),
       runs: CONFIG_RUNS,
-      frontend: config.frontend,
+      frontend: config.extensions.frontend.enabled,
       development: config.development,
     },
     baseSkills: {

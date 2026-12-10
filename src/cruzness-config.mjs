@@ -1,25 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
-import {
-  frontendBuiltinMcpNames,
-  frontendCustomMcpNames,
-  normalizeFrontendTools,
-} from "./frontend-config.mjs";
-import { normalizeSecurityTools, securityBuiltinMcpNames } from "./security-config.mjs";
-
-export {
-  frontendAgentRoles,
-  frontendAgentPermissions,
-  normalizeFrontendTools,
-  registerFrontendMcpServers,
-} from "./frontend-config.mjs";
-export {
-  normalizeSecurityTools,
-  registerSecurityMcpServers,
-  securityAgentPermissions,
-  securityAgentRoles,
-} from "./security-config.mjs";
+import { loadExtensionPackages } from "./extensions.mjs";
 
 const mcpServers = {
   context7: {
@@ -94,106 +76,70 @@ export async function readProjectGitHubToken(directory, environment) {
   return env.GITHUB_PERSONAL_ACCESS_TOKEN;
 }
 
+function mapping(value, key) {
+  if (typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError(`${key} must be a YAML mapping`);
+  }
+  return value;
+}
+
+function boolean(value, key) {
+  if (typeof value !== "boolean") {
+    throw new TypeError(`${key} must be a boolean`);
+  }
+  return value;
+}
+
 export async function readCruznessConfig(directory) {
-  let source;
-  try {
-    source = await readFile(path.join(directory, "cruzness.yml"), "utf8");
-  } catch (error) {
-    if (error.code === "ENOENT") {
-      return {
-        chats: { notifications: false, delete_days: null },
-        frontend: false,
-        frontendTools: {},
-        security: false,
-        securityTools: {},
-        development: null,
-      };
-    }
+  const source = await readFile(path.join(directory, "cruzness.yml"), "utf8").catch((error) => {
+    if (error.code === "ENOENT") return "";
     throw error;
+  });
+  const config = mapping(parse(source) ?? {}, "cruzness.yml");
+
+  const legacyKeys = {
+    notifications: "notifications moved under chats.notifications",
+    frontend_mcp: "frontend_mcp was replaced by frontendTools (rol -> servidor/definicion)",
+    frontendTools: "frontendTools moved to extensions.frontend.tools",
+  };
+  for (const [key, message] of Object.entries(legacyKeys)) {
+    if (Object.hasOwn(config, key)) throw new TypeError(message);
   }
 
-  const config = parse(source) ?? {};
-  if (typeof config !== "object" || Array.isArray(config)) {
-    throw new TypeError("cruzness.yml must contain a YAML mapping");
-  }
-
-  if (config.notifications !== undefined) {
-    throw new TypeError("notifications moved under chats.notifications");
-  }
-
-  const chats = config.chats ?? {};
-  if (typeof chats !== "object" || Array.isArray(chats)) {
-    throw new TypeError("chats must be a YAML mapping");
-  }
-
+  const chats = mapping(config.chats ?? {}, "chats");
   for (const key of Object.keys(chats)) {
     if (key !== "notifications" && key !== "delete_days") {
       throw new TypeError(`chats.${key} is not supported (only notifications, delete_days)`);
     }
   }
 
-  const chatNotifications = chats.notifications ?? false;
-  if (typeof chatNotifications !== "boolean") {
-    throw new TypeError("chats.notifications must be a boolean");
-  }
+  const chatNotifications = boolean(chats.notifications ?? false, "chats.notifications");
 
   const deleteDays = chats.delete_days ?? null;
   if (deleteDays !== null && (!Number.isInteger(deleteDays) || deleteDays < 1)) {
     throw new TypeError("chats.delete_days must be a positive integer or null");
   }
 
-  const extensions = config.extensions ?? {};
-  if (typeof extensions !== "object" || Array.isArray(extensions)) {
-    throw new TypeError("extensions must be a YAML mapping");
-  }
-  if (config.frontend !== undefined) {
-    throw new TypeError("frontend moved under extensions");
-  }
-  if (config.security !== undefined) {
-    throw new TypeError("security moved under extensions");
-  }
-
-  const frontendConfig = extensions.frontend ?? {};
-  if (typeof frontendConfig !== "object" || Array.isArray(frontendConfig)) {
-    throw new TypeError("extensions.frontend must be a YAML mapping");
-  }
-
-  const frontend = frontendConfig.enabled ?? false;
-  if (typeof frontend !== "boolean") {
-    throw new TypeError("extensions.frontend.enabled must be a boolean");
-  }
-
-  if (config.frontend_mcp !== undefined) {
-    throw new TypeError("frontend_mcp was replaced by frontendTools (rol -> servidor/definicion)");
-  }
-  if (config.frontendTools !== undefined) {
-    throw new TypeError("frontendTools moved to extensions.frontend.tools");
-  }
-  const frontendTools = normalizeFrontendTools(frontendConfig.tools ?? {}, [
+  const configuredExtensions = mapping(config.extensions ?? {}, "extensions");
+  const packages = await loadExtensionPackages();
+  const reserved = [
     ...Object.keys(mcpServers),
-    ...securityBuiltinMcpNames,
-  ]);
-
-  const securityConfig = extensions.security ?? {};
-  if (typeof securityConfig !== "object" || Array.isArray(securityConfig)) {
-    throw new TypeError("extensions.security must be a YAML mapping");
-  }
-
-  const security = securityConfig.enabled ?? false;
-  if (typeof security !== "boolean") {
-    throw new TypeError("extensions.security.enabled must be a boolean");
-  }
-  const securityTools = normalizeSecurityTools(securityConfig.tools ?? {}, [
-    ...Object.keys(mcpServers),
-    ...frontendBuiltinMcpNames,
-    ...frontendCustomMcpNames(frontendTools),
-  ]);
+    ...packages.flatMap(({ builtinNames }) => builtinNames),
+  ];
+  const extensions = Object.fromEntries(
+    packages.map(({ name, normalize }) => {
+      if (Object.hasOwn(config, name)) throw new TypeError(`${name} moved under extensions`);
+      const settings = mapping(configuredExtensions[name] ?? {}, `extensions.${name}`);
+      const enabled = boolean(settings.enabled ?? false, `extensions.${name}.enabled`);
+      const servers = normalize(settings.tools ?? {}, reserved);
+      reserved.push(...servers.map(({ name }) => name));
+      return [name, { enabled, servers }];
+    }),
+  );
 
   const development = config.development ?? null;
   if (development !== null) {
-    if (typeof development !== "object" || Array.isArray(development)) {
-      throw new TypeError("development must be a YAML mapping");
-    }
+    mapping(development, "development");
     if (development.method !== "sdd" || development.tool !== "spec-kit") {
       throw new TypeError("development must select method sdd with tool spec-kit");
     }
@@ -201,10 +147,7 @@ export async function readCruznessConfig(directory) {
 
   return {
     chats: { notifications: chatNotifications, delete_days: deleteDays },
-    frontend,
-    frontendTools,
-    security,
-    securityTools,
+    extensions,
     development,
   };
 }

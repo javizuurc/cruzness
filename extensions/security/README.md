@@ -127,7 +127,7 @@ resto de agentes sigue funcionando.
 El contenedor oficial `sonarsource/sonarqube-mcp` expone issues, quality gates,
 security hotspots, dependency risks, cobertura, proyectos, reglas, fuentes y
 duplicaciones con su configuración por defecto. Si quieres recortar contexto,
-añade `SONARQUBE_TOOLSETS` al `command` del servidor en `src/security-config.mjs`;
+añade `SONARQUBE_TOOLSETS` al `command` del servidor en [`extension.mjs`](extension.mjs);
 no es una opción del yml.
 
 ### Otras herramientas
@@ -208,7 +208,7 @@ Un tercer wrapper solaparía con `security-review`.
   `.agents/skills/`. La primera activación necesita conexión a GitHub y Git
   instalado. Las siguientes reutilizan la caché. Cambiar el flag requiere
   recargar OpenCode.
-- La tabla de `skills/REGISTRY.md` se genera desde el lock: no la edites a
+- La tabla de `REGISTRY.md` se genera desde el lock: no la edites a
   mano. Regenera con `npm run skills:registry`.
 - `insecure-defaults` queda fuera: upstream no publica `SKILL.md`
   (solo commands y references).

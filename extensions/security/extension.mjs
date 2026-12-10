@@ -1,7 +1,4 @@
-import { createExtensionPackage } from "./extension-package.mjs";
-
-const roles = ["appsec", "pentest"];
-export const securityAgentRoles = [...roles];
+import { createExtensionPackage } from "../../src/extension-package.mjs";
 
 // REA and SonarQube are part of the package, not yml options. SonarQube's
 // token and URL come from the OpenCode process environment (see .env.example).
@@ -32,11 +29,8 @@ const builtinServers = {
   rea: () => ({ ...rea }),
   sonarqube: () => ({ ...sonarqube }),
 };
-export const securityBuiltinMcpNames = Object.keys(builtinServers);
-
-const securityPackage = createExtensionPackage({
-  label: "extensions.security.tools",
-  roles,
+export default createExtensionPackage({
+  name: "security",
   agentTools: {
     appsec: ["read", "glob", "grep", "skill"],
     pentest: ["read"],
@@ -46,7 +40,3 @@ const securityPackage = createExtensionPackage({
   builtinServers,
   builtinRole: "appsec",
 });
-
-export const normalizeSecurityTools = securityPackage.normalize;
-export const securityAgentPermissions = securityPackage.agentPermissions;
-export const registerSecurityMcpServers = securityPackage.registerMcpServers;

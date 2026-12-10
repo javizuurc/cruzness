@@ -50,7 +50,7 @@ async function git(args, label) {
     return await execFileAsync("git", args, { windowsHide: true });
   } catch (error) {
     const detail = error.stderr?.toString().trim() || error.message;
-    throw new Error(`Unable to fetch frontend skill source ${label}: ${detail}`, { cause: error });
+    throw new Error(`Unable to fetch skill source ${label}: ${detail}`, { cause: error });
   }
 }
 
@@ -97,9 +97,14 @@ export async function prepareExtensionSkills({
     return undefined;
   }
 
-  const lock = JSON.parse(
-    await readFile(path.join(extensionDirectory, "skills-lock.json"), "utf8"),
+  const source = await readFile(path.join(extensionDirectory, "skills-lock.json"), "utf8").catch(
+    (error) => {
+      if (error.code === "ENOENT") return undefined;
+      throw error;
+    },
   );
+  if (source === undefined) return undefined;
+  const lock = JSON.parse(source);
   const skills = lock.skills ?? {};
   const ids = Object.keys(skills).sort();
   const key = lockHash(skills);
@@ -156,7 +161,7 @@ export async function prepareExtensionSkills({
 
     const installed = await readSkills(stagedSkills);
     if (installed.length !== ids.length || installed.some(({ id }, index) => id !== ids[index])) {
-      throw new Error("Downloaded frontend skills do not match skills-lock.json");
+      throw new Error(`Downloaded ${extension} skills do not match skills-lock.json`);
     }
     if (await cacheIsReady(versionDirectory, key, ids)) return skillDirectory;
     await Promise.all(

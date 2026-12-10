@@ -60,15 +60,12 @@ A simplified view of the folder structure.
   tests/               # npm test; test:unit, test:integration and test:smoke per layer
   extensions/frontend/ # optional frontend package (UI + SEO + analytics), independent of core
     agents/            # ui + seo + analytics specialists, disjoint MCP allowlists
-    skills/            # REGISTRY.md only (no vendored wrappers; lock is single source)
-    scripts/           # external skill sync and registry generation
-    skills-lock.json   # pinned external skill sources
   extensions/security/ # optional appsec + pentest package, independent of core
     agents/            # appsec + pentest specialists, disjoint MCP allowlists
-    skills/            # REGISTRY.md + threat-model wrapper (security-review lives in the core baseline)
-    scripts/           # registry generation (shared syncPair from the frontend script)
-    skills-lock.json   # pinned external skill sources
-  .agents/skills/      # legacy manual installs; frontend/security now use .cruzness/cache/
+    skills/            # existing threat-model skill (security-review lives in the core baseline)
+  extensions/deploy/   # optional CI/release package, independent of core
+    agents/            # ci + release specialists, disjoint MCP allowlists
+  .agents/skills/      # legacy manual installs; frontend/security/deploy use .cruzness/cache/
 ```
 
 - [`README.md`](README.md): how to install the npm plugin globally or per project.
@@ -83,6 +80,9 @@ A simplified view of the folder structure.
 - `extensions/security/`: optional appsec/pentest package; CruzNess
   registers its agents, skills, SonarQube, and any declared extras only when
   `extensions.security.enabled` is true.
+- `extensions/deploy/`: optional CI/release package; CruzNess registers its
+  agents, skills, Dokploy, and any declared extras only when
+  `extensions.deploy.enabled` is true.
 - `cruzness.yml.example`: tracked template; the local `cruzness.yml` is Git-ignored.
 - `.opencode/plugins/`: notifications adapter only. CruzNess and optional
   third-party plugins are installed separately through OpenCode's package
@@ -97,8 +97,8 @@ shared helpers in `src/`. This section is the normative contract: a package
 README documents only its roles, MCPs, skills, and credentials, and this section
 wins on any conflict.
 
-Design rules: off by default; no effects outside OpenCode (no writes to
-`.opencode/`, no skills installed at startup, no changes to the project); no
+Design rules: off by default; no writes to project configuration (the skill
+cache lives under `.cruzness/cache/`); no
 credentials in the repository (servers yes, accounts/tokens/targets live in the
 user's environment); one responsibility per package.
 
@@ -132,15 +132,13 @@ extensions:
 ```text
 extensions/<name>/
   README.md               # package specifics only; links this section
+  extension.mjs           # default export from createExtensionPackage
   agents/<role>.md        # one agent per role: frontmatter + system prompt
-  skills/<skill>/SKILL.md # small vendored wrappers (optional)
-  skills/REGISTRY.md      # generated table of external skills (optional)
+  REGISTRY.md             # generated table of external skills (optional)
   skills-lock.json        # pinned external sources (optional)
-  scripts/                # skill sync and registry (optional)
 ```
 
-Nothing that does not exist is created. A package without external skills needs
-no `REGISTRY.md`, `skills-lock.json`, or `scripts/`.
+A package without external skills needs no `REGISTRY.md` or `skills-lock.json`.
 
 ### Registration and configuration
 
@@ -152,11 +150,12 @@ no `REGISTRY.md`, `skills-lock.json`, or `scripts/`.
 - Registration throws when an agent, skill, or server already exists; it never
   overwrites. Configuration errors are not swallowed: an invalid `cruzness.yml`
   fails visibly.
-- `src/<name>-config.mjs` is the package descriptor (roles, cardinalities,
-  builtin servers, normalization, per-role permissions, MCP registration) built on
-  `createExtensionPackage`. `src/cruzness-config.mjs` imports it, validates
-  `extensions.<name>.enabled`, and normalizes `extensions.<name>.tools` against the reserved names of
-  every package.
+- `src/extensions.mjs` discovers `extension.mjs` descriptors in the installed
+  package and imports them dynamically. Descriptors are read for validation;
+  agents, skills and MCPs are only registered for enabled extensions. No code
+  from project configuration is imported.
+- `src/cruzness-config.mjs` validates `extensions.<name>.enabled` and normalizes
+  each tool definition once against the reserved names of every package.
 
 ### Agents and permissions
 
@@ -165,7 +164,8 @@ no `REGISTRY.md`, `skills-lock.json`, or `scripts/`.
 - The plugin registers native OpenCode agent permissions. The shared compiler
   denies by default, then grants the role's native actions and the tool and
   resource permissions for its assigned MCPs. Prompts do not grant access.
-- MCP grants trust the entire assigned server namespace. These are agent
+- MCP grants can allow an entire assigned namespace or named tools only, as
+  Deploy does with GitHub and Dokploy. These are agent
   rules, not a sandbox for connectors; session overrides and outer OpenCode
   policies still follow the runtime's precedence.
 - When building the MCP registry, extension registration rejects overlapping
@@ -173,37 +173,29 @@ no `REGISTRY.md`, `skills-lock.json`, or `scripts/`.
 
 ### Skills
 
-- Vendored: small wrappers in `extensions/<name>/skills/`, read with `readSkills`
-  and registered through the SDK.
-- External: installed with
-  `npx skills add <repo> --skill <name> --agent opencode --copy --yes` into
-  `.agents/skills/`, which OpenCode discovers without a second copy, and pinned in
-  `skills-lock.json` with `source`, `skillPath`, `commit`, `computedHash`, and
-  `installMode`.
-- Sync runs in a temporary directory, is idempotent, and removes stale copies in
-  `.opencode/skills/` so IDs are not duplicated. Skills are never installed at
-  OpenCode startup: the user runs the sync and reviews the lock diff. Skills run
-  with the agent's full permissions, so they are reviewed before being pinned.
+- Pin external skills in `skills-lock.json` with `source`, `commit`, and
+  `sourceSkillPath`. The first activation fetches them to the project cache;
+  later runs reuse it. Disabling an extension removes its cache.
+- The shared loader also supports the existing vendored Security skill. The
+  loader registers both sources through the same skill transform.
+- Run `npm run skills:registry` to regenerate the tables from their locks.
+  Review upstream content before updating a pin.
 
 ### Shared code and tests
 
-- `src/extension-package.mjs`: tool and name validation, per-role permissions, and
-  the MCP transform, instantiated with `createExtensionPackage({ label, roles,
-  agentTools, noAgentMcp, singleRoles, builtinServers, builtinRole, builtinRoles })`.
-- `src/extension-plugin.mjs`: agent and vendored-skill registration from the
-  package directory.
-- Tests: `tests/extensions.test.mjs` guards this contract, `tests/<name>.test.mjs`
-  covers the package, and the configuration cases live in
-  `tests/cruzness-config.test.mjs`.
+- `src/extension-package.mjs`: factory for tool validation, permissions, and MCP
+  registration. Role IDs come from `agentTools`.
+- `src/extension-plugin.mjs`: common lifecycle for all enabled extensions.
+- `tests/extensions.test.mjs`: shared contract and permissions tests.
 
 ### Adding a package
 
 1. Create `extensions/<name>/README.md` with the link to this section.
-2. Add `src/<name>-config.mjs` on `createExtensionPackage`.
-3. Wire `extensions.<name>.enabled` and `extensions.<name>.tools` in `src/cruzness-config.mjs`.
-4. Add its roles to the CruzNess plugin registration and `agents/<role>.md`.
-5. Add vendored skills and/or `skills-lock.json` plus its sync.
-6. Add `tests/<name>.test.mjs` and link the package from `README.md`.
+2. Export `createExtensionPackage(...)` from `extension.mjs` and add a file in
+   `agents/` for each role.
+3. If the package has skills, add `skills-lock.json` and a `REGISTRY.md` with
+   the generated block markers. Run `npm run skills:registry`.
+4. Link the package from `README.md` and add its flag to `cruzness.yml.example`.
 
 ## 05 Data Flow
 
@@ -217,8 +209,9 @@ CruzNess has no standalone runtime. Execution behaviour belongs to OpenCode; its
    into `.cruzness/cache/extensions/frontend/`, which OpenCode discovers without a second copy.
    Security follows the same contract: it registers the appsec and
    pentest agents, their skills, SonarQube, and any MCPs declared under
-   `extensions.security.tools` only when `extensions.security.enabled` is true. Every optional package
-   follows the same [contract](#04-extension-packages).
+   `extensions.security.tools` only when `extensions.security.enabled` is true. Deploy does the
+   same with its ci and release agents, Dokploy, and `extensions.deploy.tools`. Every optional
+   package follows the same [contract](#04-extension-packages).
 4. The developer invokes an agent; OpenCode executes the task.
 5. If enabled, the notification plugin sends a system notification after successful task completion.
 6. Matched benchmark runs track task success and harness overhead to detect regressions ([metrics](PRD.md#4-success-metrics)).
