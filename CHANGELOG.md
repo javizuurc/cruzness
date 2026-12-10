@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 — 2026-12-10
+
+- Add the optional security extension package: appsec and pentest agents, SonarQube and REA MCPs, and pinned security skills.
+- Add the optional deploy extension package: CI and release agents, read-only GitHub Actions access, the Dokploy MCP, and pinned Docker, GitHub Actions and release-runbook skills.
+- Make extension packages self-contained descriptors discovered from `extensions/`, with one shared path for registration, validation, skill loading and registry generation.
+- Support exact per-tool MCP permission grants instead of granting whole server namespaces.
+- Record and report the tool inventory per session for observability.
+- Generate extension test fixtures with Faker and share the isolated OpenCode adapter across packages.
+
 ## 1.0.4 — 2026-12-05
 
 - Load task-completion logic from an ESM module in the TUI and server plugins, isolated from the Desktop CommonJS adapter.
