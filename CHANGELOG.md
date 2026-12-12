@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Integrate `opencode-model-router` via `cruzness.yml`, including trusted global setup, decision models, terminal status and `/direct` for one-message bypass.
 - Write observability records to OpenCode's global config directory, shared across projects, instead of each project's `.cruzness/observability/`.
 
 ## 1.1.1 — 2026-12-10

@@ -109,8 +109,9 @@ describe("CruzNess project configuration", () => {
   it("defaults task-completion notifications to disabled when the local file is absent", async () => {
     const directory = await scratchDirectory();
     try {
-      const { chats, extensions, development } = await readCruznessConfig(directory);
+      const { chats, router, extensions, development } = await readCruznessConfig(directory);
       assert.deepEqual(chats, { notifications: false, delete_days: null });
+      assert.equal(router.enabled, false);
       assert.ok(Object.values(extensions).every(({ enabled }) => !enabled));
       assert.equal(development, null);
     } finally {
@@ -130,6 +131,64 @@ describe("CruzNess project configuration", () => {
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+
+  it("expands router.models into upstream presets and classifier settings", async (t) => {
+    const directory = await scratchDirectory();
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const router = {
+      enabled: true,
+      overrides: {
+        activePreset: "openai",
+        presets: { openai: { fast: { model: "local/small", steps: 9 } } },
+        routing: { engine: "advise" },
+      },
+      tui: { runningRow: true },
+    };
+    const read = async (changes) => {
+      await writeFile(
+        path.join(directory, "cruzness.yml"),
+        JSON.stringify({ router: { ...router, ...changes } }),
+      );
+      return readCruznessConfig(directory);
+    };
+    assert.deepEqual((await read({})).router, router);
+    const models = {
+      classifier: "local/decision",
+      fast: "local/fast",
+      medium: "local/medium",
+      heavy: "local/heavy",
+    };
+    assert.deepEqual((await read({ models })).router.overrides, {
+      ...router.overrides,
+      presets: {
+        openai: {
+          fast: { model: "local/fast", steps: 9 },
+          medium: { model: "local/medium" },
+          heavy: { model: "local/heavy" },
+        },
+      },
+      routing: { engine: "advise", classifier: { model: "local/decision" } },
+    });
+    await assert.rejects(
+      read({ models: { fast: "local/fast" }, overrides: {} }),
+      /fast, medium and heavy/,
+    );
+    assert.equal(
+      (await read({ overrides: {}, models: { fast: "a/f", medium: "a/m", heavy: "a/h" } })).router
+        .overrides.activePreset,
+      "cruzness",
+    );
+    await assert.rejects(read({ enabled: "yes" }), /router.enabled/);
+    await assert.rejects(read({ overrides: [] }), /router.overrides/);
+    await assert.rejects(
+      read({ overrides: { routing: { classifier: "decision" } } }),
+      /router.overrides.routing.classifier/,
+    );
+    await assert.rejects(read({ models: { other: "local/x" } }), /router.models.other/);
+    await assert.rejects(read({ models: { fast: "" } }), /router.models.fast/);
+    await assert.rejects(read({ tui: true }), /router.tui/);
+    await assert.rejects(read({ fast: "small" }), /router.fast/);
   });
 
   it("reads the selected SDD development profile", async () => {

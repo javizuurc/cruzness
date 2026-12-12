@@ -18,6 +18,7 @@ Start from the same setup across repositories instead of configuring each one fr
 - Optional frontend package (UI + SEO + analytics agents, MCPs, skills), off unless enabled.
 - Optional security package (appsec + pentest agents, MCPs, skills), off unless enabled.
 - Optional deploy package (CI + release agents, GitHub Actions reads, Dokploy, skills), off unless enabled.
+- Optional [model router](#model-router-optional) with per-tier models and a separate task classifier.
 - Shared [contract](ARCHITECTURE.md#04-extension-packages) for optional extension packages.
 - `cruzness.yml` for project-level CruzNess preferences.
 
@@ -125,6 +126,121 @@ To load the Desktop integration, install the plugin globally. The preference sti
 The plugin also registers CruzNess's MCP servers, so projects only need to load the plugin; server definitions stay with the harness.
 The GitHub MCP reads `GITHUB_PERSONAL_ACCESS_TOKEN` from the ignored, project-local `.env.local` first, then falls back to the OpenCode process environment. Add the token to `.env.local` to use a different GitHub account per repository; keep token values out of `cruzness.yml`. GitHub MCP remains disabled when neither source provides a token.
 The local Git MCP is scoped to the current project directory; its tools can read and modify that repository. It requires Node.js 20+ and Git.
+
+### Model router (optional)
+
+CruzNess includes the [opencode-model-router](https://github.com/marco-jardim/opencode-model-router)
+V2 server and terminal status. Remove any separate router installation first.
+Set `router.enabled: true` in `cruzness.yml` and run `/reload`. Your selected
+chat model orchestrates work across `fast`, `medium` and `heavy` subagents.
+Use `/direct Review the migration` to skip delegation for one message, including
+tool continuations. `/bypass on` lasts until you turn it off with `/bypass off`.
+
+#### Choose models and a classifier
+
+`router.models` names the models the router uses. Omit any you want to inherit.
+
+```yaml
+router:
+  enabled: true
+  models:
+    classifier: opencode-go/jev-1.14
+    fast: openai/gpt-6-luna-fast
+    medium: openai/gpt-6.1-sol-fast
+    heavy: openai/gpt-6-astra-fast
+  overrides:
+    routing:
+      engine: enforce
+```
+
+- `fast`, `medium` and `heavy` are the chat models that explore, implement and
+  analyse. Define all three, or keep `overrides.activePreset` to change only
+  some tiers of that preset. `/tiers` shows the effective ones. Your own chat
+  model still orchestrates.
+- `classifier` identifies the kind of task when local rules are uncertain. It
+  does not execute the task. To switch, use a model ID from `/router models`,
+  such as `opencode-go/gpt-6-luna-decision`, and apply the classifier again.
+- `overrides.activeMode` is optional (default `normal`, balanced).
+  `/budget budget` favours cheaper tiers, `/budget quality` stronger ones and
+  `/budget deep` extended analysis.
+
+#### When does the classifier run?
+
+Only in a turn where all of these are true:
+
+1. `routing.engine` is not `static`, so the cost engine is active.
+2. The task text is not decided confidently by the router's local rules
+   (confidence below `routing.minClassConfidence`, 0.7 by default).
+3. The task does not name a credential and nothing sensitive had to be redacted.
+4. A classifier backend is configured. Otherwise only local rules run.
+
+So simple lookups and clearly complex tasks never reach it. A timeout or an
+invalid answer falls back to the rules result. The `host` backend sends chat
+models through text generation and `decision` models (Jev, Luna Decision)
+through OpenCode's decision API.
+
+**Apply the classifier** with `npm run setup:router` in a CruzNess checkout.
+For an installed package, run this from the directory containing `cruzness.yml`:
+
+```sh
+npx --package=@javizuurc/cruzness cruzness-setup-router
+```
+
+Then run `/reload`. The router requires a machine-wide choice of where task
+excerpts can be sent. Opening a project never applies that choice. Without
+global classifier settings, or on timeout or invalid output, it uses local rules.
+
+#### What `routing.engine` changes
+
+These are [upstream cost engine modes](https://github.com/marco-jardim/opencode-model-router/blob/master/docs/ROUTING_ENGINE.md).
+For example, suppose the orchestrator picks `medium` but the engine prefers `fast`:
+
+| Engine                      | What happens                                                                            |
+| --------------------------- | --------------------------------------------------------------------------------------- |
+| `static` (upstream default) | The orchestrator uses the usual tier rules. No cost comparison runs.                    |
+| `shadow`                    | `medium` runs. The engine records its preference for `fast` in `/router stats`.         |
+| `advise`                    | The orchestrator sees the recommendation for `fast` and decides.                        |
+| `enforce`                   | The engine can switch to `fast` if expected savings, evidence and permissions allow it. |
+
+#### Advanced settings
+
+Set only the values you need under `router.overrides`. For example:
+
+```yaml
+router:
+  enabled: true
+  models: { classifier: opencode-go/jev-1.14 }
+  overrides:
+    activePreset: openai
+    activeMode: budget
+    presets:
+      openai:
+        fast: { costRatio: 1, steps: 30 }
+    tierCaps: { fast: 8, medium: 5, heavy: 3 }
+    enforcement: { mode: advisory }
+    routing:
+      engine: enforce
+      classifier: { timeoutMs: 1500, samples: 1, maxStateChars: 2000 }
+  tui: { runningRow: true, maxRows: 4 }
+```
+
+`enforcement.mode` controls verification and guards, independently of the cost
+engine. `router.tui` controls terminal status. See the
+[router reference](https://github.com/marco-jardim/opencode-model-router/blob/master/docs/CONFIG_REFERENCE.md)
+for all fields. Objects merge recursively; lists and scalars replace inherited
+values. Precedence, lowest first:
+
+1. Bundled `tiers.json`.
+2. `~/.config/opencode/opencode-model-router.overrides.jsonc` (explicit setup).
+3. `.opencode/opencode-model-router.overrides.jsonc` (on plugin load).
+4. Saved `/preset`, `/budget` and `/router enforce` selections.
+
+CruzNess separates the two files automatically. Setup replaces the generated
+global layer (classifier, custom agents, trusted work roots and commands,
+outcome path and other global-only settings). Review those settings before
+running it. Use `npm run setup:router -- --clear` to remove that generated file.
+Clearing `overrides` or disabling the router removes only the generated project
+file. CruzNess preserves manually created or edited files.
 
 ### Development methodology (optional)
 
@@ -246,11 +362,7 @@ Candidates from tooling research, not adopted and not measured yet. Each one is 
 
 Already evaluated and covered, so not repeated here: context-mode, ponytail, SonarQube (in the [security package](#security-package-optional)), and Spec Kit (an optional method).
 
-### Far future
-
-Model and agent router: route each task to the model and agent best suited to it by capability and cost, configured in `cruzness.yml`, instead of a fixed model assignment.
-
-Scalability and technical constraints stay with [ARCHITECTURE 05](ARCHITECTURE.md#05-scalability--future-considerations).
+Scalability and technical constraints stay with [ARCHITECTURE 06](ARCHITECTURE.md#06-scalability--future-considerations).
 
 ## Contributing
 

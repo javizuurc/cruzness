@@ -1,6 +1,16 @@
 chats:
   notifications: true
   delete_days: 30
+router:
+  enabled: false
+  models:
+    classifier: opencode-go/jev-1.14 # Apply with npm run setup:router
+    # fast: provider/model
+    # medium: provider/model
+    # heavy: provider/model
+  overrides:
+    routing:
+      engine: enforce # Can reroute dispatches to a cheaper adequate model
 extensions:
   frontend:
     enabled: false

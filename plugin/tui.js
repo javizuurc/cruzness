@@ -1,10 +1,11 @@
 import { Plugin } from "@opencode/plugin/tui";
 import { onTaskCompletion } from "../src/task-completion.mjs";
+import { registerRouterStatus } from "../src/router-tui.mjs";
 
 export default Plugin.define({
   id: "cruzness.tui",
-  setup(context) {
-    return onTaskCompletion(
+  async setup(context) {
+    const stopNotifications = onTaskCompletion(
       context.data,
       () => context.client,
       (notification) =>
@@ -14,5 +15,10 @@ export default Plugin.define({
           sound: { name: "done", when: "focused" },
         }),
     );
+    const stopStatus = await registerRouterStatus(context);
+    return () => {
+      stopNotifications();
+      stopStatus?.();
+    };
   },
 });

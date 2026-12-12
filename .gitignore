@@ -2,6 +2,7 @@
 /data/mermaid-artifacts/
 node_modules/
 /cruzness.yml
+/.opencode/opencode-model-router.overrides.jsonc
 # per-user secrets: each user defines their own (see extensions/frontend/README.md)
 /.env.local
 .env

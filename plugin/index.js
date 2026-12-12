@@ -7,6 +7,8 @@ import {
   registerCruznessMcpServers,
 } from "../src/cruzness-config.mjs";
 import { pruneChats } from "../src/chats-prune.mjs";
+import { registerModelRouter } from "../src/model-router.mjs";
+import { routerStatus } from "../src/router-tui.mjs";
 import { registerExtensions, registerSkills } from "../src/extension-plugin.mjs";
 import { readSkills } from "../src/skill-files.mjs";
 import { taskCompletionPreferences } from "../src/task-completion.mjs";
@@ -33,6 +35,15 @@ export default Plugin.define({
       },
     });
     const config = await readCruznessConfig(directory);
+    await context.rpc.register(routerStatus, {
+      async statusOptions() {
+        if (!config.router.enabled) return { enabled: false };
+        const { parseOptions } = await import("opencode-model-router/src/tui/status-model.ts");
+        const { options, notices } = parseOptions(config.router.tui);
+        for (const notice of notices) console.warn(notice);
+        return options;
+      },
+    });
     await context.session.hook("context", (event) =>
       recordToolInventory(event).catch((error) => {
         console.warn("CruzNess could not record tool inventory", error);
@@ -50,5 +61,6 @@ export default Plugin.define({
       console.warn("CruzNess could not prune old chats", error);
     });
     await registerExtensions(context, config.extensions, Skill);
+    return registerModelRouter(context, config.router);
   },
 });

@@ -77,7 +77,7 @@ export async function readProjectGitHubToken(directory, environment) {
 }
 
 function mapping(value, key) {
-  if (typeof value !== "object" || Array.isArray(value)) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
     throw new TypeError(`${key} must be a YAML mapping`);
   }
   return value;
@@ -105,6 +105,63 @@ function normalizeChats(chats) {
   }
 
   return { notifications, delete_days: deleteDays };
+}
+
+function normalizeRouter(router) {
+  mapping(router, "router");
+  for (const key of Object.keys(router)) {
+    if (!["enabled", "overrides", "models", "tui"].includes(key)) {
+      throw new TypeError(`router.${key} is not supported`);
+    }
+  }
+  const overrides = structuredClone(mapping(router.overrides ?? {}, "router.overrides"));
+  if (overrides.routing !== undefined) mapping(overrides.routing, "router.overrides.routing");
+  if (overrides.routing?.classifier !== undefined) {
+    mapping(overrides.routing.classifier, "router.overrides.routing.classifier");
+  }
+  const models = mapping(router.models ?? {}, "router.models");
+  const tiers = ["fast", "medium", "heavy"];
+  for (const [key, value] of Object.entries(models)) {
+    if (key !== "classifier" && !tiers.includes(key)) {
+      throw new TypeError(
+        `router.models.${key} is not supported (classifier, fast, medium, heavy)`,
+      );
+    }
+    if (typeof value !== "string" || value.trim() === "") {
+      throw new TypeError(`router.models.${key} must be a 'provider/model' string`);
+    }
+  }
+  const chosen = tiers.filter((tier) => models[tier]);
+  if (chosen.length > 0) {
+    if (!overrides.activePreset && chosen.length < tiers.length) {
+      throw new TypeError(
+        "router.models must define fast, medium and heavy, or set router.overrides.activePreset",
+      );
+    }
+    const preset = (overrides.activePreset ??= "cruzness");
+    overrides.presets = mapping(overrides.presets ?? {}, "router.overrides.presets");
+    const entry = (overrides.presets[preset] = mapping(
+      overrides.presets[preset] ?? {},
+      `router.overrides.presets.${preset}`,
+    ));
+    for (const tier of chosen) {
+      entry[tier] = {
+        ...mapping(entry[tier] ?? {}, `router.overrides.presets.${preset}.${tier}`),
+        model: models[tier],
+      };
+    }
+  }
+  if (models.classifier) {
+    overrides.routing = {
+      ...overrides.routing,
+      classifier: { ...overrides.routing?.classifier, model: models.classifier },
+    };
+  }
+  return {
+    enabled: boolean(router.enabled ?? false, "router.enabled"),
+    overrides,
+    tui: mapping(router.tui ?? {}, "router.tui"),
+  };
 }
 
 async function normalizeExtensions(config) {
@@ -143,6 +200,7 @@ export async function readCruznessConfig(directory) {
   }
 
   const chats = normalizeChats(config.chats ?? {});
+  const router = normalizeRouter(config.router ?? {});
   const extensions = await normalizeExtensions(config);
   const development = config.development ?? null;
   if (development !== null) {
@@ -152,5 +210,5 @@ export async function readCruznessConfig(directory) {
     }
   }
 
-  return { chats, extensions, development };
+  return { chats, router, extensions, development };
 }

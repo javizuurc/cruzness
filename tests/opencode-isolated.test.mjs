@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { parse } from "yaml";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { it } from "node:test";
@@ -15,7 +17,7 @@ const agentIds = ["frontend/analytics", "frontend/seo", "frontend/ui"];
 const skillIds = ["fixture-skill"];
 
 it(
-  "loads frontend agents, skills and MCP registrations in isolated OpenCode V2",
+  "loads optional packages in isolated OpenCode V2",
   {
     skip: !available && "OpenCode V2 CLI is not installed",
   },
@@ -190,6 +192,44 @@ it(
         await assert.rejects(readdir(path.join(root, ".cruzness/cache/extensions/frontend")), {
           code: "ENOENT",
         });
+      });
+
+      await t.test("loads the upstream router with the project's tier models", async () => {
+        const fixture = path.join(plugins, "router.js");
+        const server = new URL("./fixtures/isolated-router-plugin.mjs", import.meta.url).href;
+        await writeFile(fixture, `export { default } from ${JSON.stringify(server)};`);
+        const tiers = ["fast", "medium", "heavy"];
+        const { router } = parse(
+          await readFile(new URL("../cruzness.yml.example", import.meta.url), "utf8"),
+        );
+        router.enabled = true;
+        router.tui = { runningRow: true };
+        for (const tier of tiers) router.models[tier] = "fixture/" + tier;
+        await writeFile(path.join(root, "cruzness.yml"), JSON.stringify({ router }));
+        try {
+          execFileSync(
+            process.execPath,
+            [fileURLToPath(new URL("../scripts/setup-router.mjs", import.meta.url))],
+            { cwd: root, env },
+          );
+          const agents = JSON.parse(run("debug", "agents"));
+          for (const tier of tiers) {
+            const agent = agents.find(({ id }) => id === tier);
+            assert.equal(agent?.model?.providerID, "fixture");
+            assert.equal(agent.model.id, tier);
+          }
+          assert.deepEqual(await probe("router-results.json", null), {
+            tui: { enabled: true, footer: true, childView: true, runningRow: true, maxRows: 4 },
+            notices: [],
+            engine: "enforce",
+            model: "opencode-go/jev-1.14",
+            single: "review",
+            batch: ["review", "implement"],
+            invalid: "invalid",
+          });
+        } finally {
+          await rm(fixture);
+        }
       });
 
       await t.test("refuses a colliding MCP namespace in OpenCode", async () => {

@@ -73,7 +73,19 @@ A simplified view of the folder structure.
 - `ARCHITECTURE.md`: this overview, kept in sync with the two above.
 - `plugin/index.js` and `plugin/tui.js`: npm package entry points; the server
   registers MCPs, skills, and enabled extensions, while the TUI part handles
-  notifications.
+  notifications and optional router status.
+- `src/model-router.mjs`: splits `router.overrides` into project and trusted
+  settings. On load it syncs only the project JSONC file and, when enabled,
+  loads `opencode-model-router/server.ts`. Upstream owns
+  delegation, agents, commands and permissions. `/direct` gates its prompt and
+  context hooks by message metadata without toggling shared bypass state.
+  For decision models, the adapter translates the pinned host classifier's
+  single and batch questions to `experimental.generate.decisions`. The router
+  still handles filtering, classification rules, voting, timeouts and fallback.
+- `scripts/setup-router.mjs`: the only writer of global router settings.
+  Project startup cannot change classifier destinations or trusted commands.
+- `src/router-tui.mjs`: reads status preferences via RPC and loads the upstream
+  TUI entry when enabled.
 - `extensions/frontend/`: optional UI/SEO package; CruzNess registers
   its agents, cached skills from `skills-lock.json`, and MCPs through the OpenCode plugin SDK only
   when `extensions.frontend.enabled` is true.
@@ -228,7 +240,7 @@ Key areas to consider as the product grows.
 - Add preferences only when the OpenCode plugin consumes and tests them.
 - Watch total MCPs/tools per agent to avoid context bloat and atrophy (no fixed budget yet, to be measured).
 - Extend `cruzness.yml` with project-specific modules and integrations as they are implemented.
-- Later, a model and agent router could assign tasks by capability and cost; see the [roadmap](README.md#roadmap).
+- Compare shadow routing statistics against verified task outcomes before enabling automatic rerouting.
 - Compare task success, token usage, steps, and execution time under matched conditions. Keep setup time separate.
 - Pin the supported opencode version; re-verify on upgrade.
 - Repeat reference measurements 3x and compare averages (model output varies).
