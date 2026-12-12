@@ -1,5 +1,5 @@
 import { Plugin } from "@opencode/plugin/tui";
-import { onTaskCompletion } from "./task-completion.mjs";
+import { onTaskCompletion } from "../src/task-completion.mjs";
 
 export default Plugin.define({
   id: "cruzness.tui",

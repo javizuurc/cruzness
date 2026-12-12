@@ -9,7 +9,7 @@ import {
 import { pruneChats } from "../src/chats-prune.mjs";
 import { registerExtensions, registerSkills } from "../src/extension-plugin.mjs";
 import { readSkills } from "../src/skill-files.mjs";
-import { taskCompletionPreferences } from "./task-completion.mjs";
+import { taskCompletionPreferences } from "../src/task-completion.mjs";
 import { recordToolInventory } from "../src/tool-inventory.mjs";
 import { beginToolCall, recordToolUsage } from "../src/tool-usage.mjs";
 
@@ -20,10 +20,7 @@ export default Plugin.define({
   async setup(context) {
     const directory = context.location?.directory;
     const githubToken = await readProjectGitHubToken(directory);
-    await registerCruznessMcpServers(context, {
-      ...process.env,
-      ...(githubToken ? { GITHUB_PERSONAL_ACCESS_TOKEN: githubToken } : {}),
-    });
+    await registerCruznessMcpServers(context, { GITHUB_PERSONAL_ACCESS_TOKEN: githubToken });
     await registerSkills(context, await readSkills(path.join(root, "skills")), Skill, {
       skipExisting: true,
     });
@@ -37,13 +34,13 @@ export default Plugin.define({
     });
     const config = await readCruznessConfig(directory);
     await context.session.hook("context", (event) =>
-      recordToolInventory(directory, event).catch((error) => {
+      recordToolInventory(event).catch((error) => {
         console.warn("CruzNess could not record tool inventory", error);
       }),
     );
     await context.tool.hook("execute.before", beginToolCall);
     await context.tool.hook("execute.after", (event) =>
-      recordToolUsage(directory, event).catch((error) => {
+      recordToolUsage(event).catch((error) => {
         console.warn("CruzNess could not record tool usage", error);
       }),
     );

@@ -90,43 +90,31 @@ function boolean(value, key) {
   return value;
 }
 
-export async function readCruznessConfig(directory) {
-  const source = await readFile(path.join(directory, "cruzness.yml"), "utf8").catch((error) => {
-    if (error.code === "ENOENT") return "";
-    throw error;
-  });
-  const config = mapping(parse(source) ?? {}, "cruzness.yml");
-
-  const legacyKeys = {
-    notifications: "notifications moved under chats.notifications",
-    frontend_mcp: "frontend_mcp was replaced by frontendTools (rol -> servidor/definicion)",
-    frontendTools: "frontendTools moved to extensions.frontend.tools",
-  };
-  for (const [key, message] of Object.entries(legacyKeys)) {
-    if (Object.hasOwn(config, key)) throw new TypeError(message);
-  }
-
-  const chats = mapping(config.chats ?? {}, "chats");
+function normalizeChats(chats) {
+  mapping(chats, "chats");
   for (const key of Object.keys(chats)) {
     if (key !== "notifications" && key !== "delete_days") {
       throw new TypeError(`chats.${key} is not supported (only notifications, delete_days)`);
     }
   }
 
-  const chatNotifications = boolean(chats.notifications ?? false, "chats.notifications");
-
+  const notifications = boolean(chats.notifications ?? false, "chats.notifications");
   const deleteDays = chats.delete_days ?? null;
   if (deleteDays !== null && (!Number.isInteger(deleteDays) || deleteDays < 1)) {
     throw new TypeError("chats.delete_days must be a positive integer or null");
   }
 
+  return { notifications, delete_days: deleteDays };
+}
+
+async function normalizeExtensions(config) {
   const configuredExtensions = mapping(config.extensions ?? {}, "extensions");
   const packages = await loadExtensionPackages();
   const reserved = [
     ...Object.keys(mcpServers),
     ...packages.flatMap(({ builtinNames }) => builtinNames),
   ];
-  const extensions = Object.fromEntries(
+  return Object.fromEntries(
     packages.map(({ name, normalize }) => {
       if (Object.hasOwn(config, name)) throw new TypeError(`${name} moved under extensions`);
       const settings = mapping(configuredExtensions[name] ?? {}, `extensions.${name}`);
@@ -136,7 +124,26 @@ export async function readCruznessConfig(directory) {
       return [name, { enabled, servers }];
     }),
   );
+}
 
+const legacyKeys = Object.entries({
+  notifications: "notifications moved under chats.notifications",
+  frontend_mcp: "frontend_mcp was replaced by frontendTools (rol -> servidor/definicion)",
+  frontendTools: "frontendTools moved to extensions.frontend.tools",
+});
+
+export async function readCruznessConfig(directory) {
+  const source = await readFile(path.join(directory, "cruzness.yml"), "utf8").catch((error) => {
+    if (error.code === "ENOENT") return "";
+    throw error;
+  });
+  const config = mapping(parse(source) ?? {}, "cruzness.yml");
+  for (const [key, message] of legacyKeys) {
+    if (Object.hasOwn(config, key)) throw new TypeError(message);
+  }
+
+  const chats = normalizeChats(config.chats ?? {});
+  const extensions = await normalizeExtensions(config);
   const development = config.development ?? null;
   if (development !== null) {
     mapping(development, "development");
@@ -145,9 +152,5 @@ export async function readCruznessConfig(directory) {
     }
   }
 
-  return {
-    chats: { notifications: chatNotifications, delete_days: deleteDays },
-    extensions,
-    development,
-  };
+  return { chats, extensions, development };
 }

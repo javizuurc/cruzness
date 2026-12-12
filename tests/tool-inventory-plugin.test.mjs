@@ -28,6 +28,12 @@ async function setupPlugin(directory) {
 test("records only names supplied in every context snapshot", async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), "tool-inventory-plugin-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
+  const previousConfigDir = process.env.OPENCODE_CONFIG_DIR;
+  process.env.OPENCODE_CONFIG_DIR = directory;
+  t.after(() => {
+    if (previousConfigDir === undefined) delete process.env.OPENCODE_CONFIG_DIR;
+    else process.env.OPENCODE_CONFIG_DIR = previousConfigDir;
+  });
 
   const hook = await setupPlugin(directory);
   assert.equal(typeof hook, "function");
@@ -42,7 +48,7 @@ test("records only names supplied in every context snapshot", async (t) => {
   });
 
   const output = await readFile(
-    path.join(directory, ".cruzness/observability/tool-inventory.jsonl"),
+    path.join(directory, "cruzness/observability/tool-inventory.jsonl"),
     "utf8",
   );
   const [record] = output.trim().split("\n").map(JSON.parse);

@@ -18,11 +18,11 @@ test("records only tool names and session correlation metadata, appending snapsh
     },
     messages: [{ text: "private prompt" }],
   };
-  await recordToolInventory(directory, event);
-  await recordToolInventory(directory, event);
+  await recordToolInventory(event, { OPENCODE_CONFIG_DIR: directory });
+  await recordToolInventory(event, { OPENCODE_CONFIG_DIR: directory });
 
   const output = await readFile(
-    path.join(directory, ".cruzness/observability/tool-inventory.jsonl"),
+    path.join(directory, "cruzness/observability/tool-inventory.jsonl"),
     "utf8",
   );
   const lines = output.trimEnd().split("\n").map(JSON.parse);

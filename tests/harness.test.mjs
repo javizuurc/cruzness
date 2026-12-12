@@ -82,7 +82,10 @@ describe("environment configuration", () => {
     assert.match(packageServer, /registerExtensions/);
     const packageTui = await readFile(new URL("../plugin/tui.js", import.meta.url), "utf8");
     assert.match(packageTui, /@opencode\/plugin\/tui/);
-    assert.match(packageTui, /import \{ onTaskCompletion \} from "\.\/task-completion\.mjs"/);
+    assert.match(
+      packageTui,
+      /import \{ onTaskCompletion \} from "\.\.\/src\/task-completion\.mjs"/,
+    );
     assert.doesNotMatch(packageTui, /gui-experimental\.cjs/);
     assert.match(packageTui, /onTaskCompletion/);
     assert.match(packageTui, /sound:\s*\{\s*name:\s*"done",\s*when:\s*"focused"\s*\}/);

@@ -5,7 +5,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadExtensionPackages } from "../src/extensions.mjs";
+import { loadExtensionPackages, readLockedSkills } from "../src/extensions.mjs";
 
 export const START = "<!-- generated:skills start -->";
 export const END = "<!-- generated:skills end -->";
@@ -49,13 +49,8 @@ export function withTable(document, table) {
 /** Sync one `skills-lock.json` into its `REGISTRY.md`. */
 async function syncRegistry(directory, check) {
   const registryPath = path.join(directory, "REGISTRY.md");
-  const source = await readFile(path.join(directory, "skills-lock.json"), "utf8").catch((error) => {
-    if (error.code === "ENOENT") return undefined;
-    throw error;
-  });
-  if (source === undefined) return;
-  const lock = JSON.parse(source);
-  const skills = lock.skills ?? {};
+  const skills = await readLockedSkills(directory);
+  if (skills === undefined) return;
   const document = await readFile(registryPath, "utf8");
   const next = withTable(document, renderTable(skills));
   if (next === document) return;

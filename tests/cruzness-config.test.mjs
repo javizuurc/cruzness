@@ -7,7 +7,7 @@ import { onTaskCompletion, taskCompletionPreferences } from "../plugin/gui-exper
 import {
   onTaskCompletion as onTaskCompletionEsm,
   taskCompletionPreferences as taskCompletionPreferencesEsm,
-} from "../plugin/task-completion.mjs";
+} from "../src/task-completion.mjs";
 import {
   readCruznessConfig,
   readProjectGitHubToken,

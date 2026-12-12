@@ -28,7 +28,7 @@ Acceptance criteria: [PRD FR-001..FR-004](PRD.md#21-functional-requirements).
 Requirements:
 
 - `opencode` installed and working
-- `node` 22.12+ and `npm`
+- `node` 26+ and `npm`
 
 Publish a package version by creating and publishing a GitHub Release with a
 `vX.Y.Z` tag. The `publish-npm.yml` workflow derives the npm version from that
@@ -118,7 +118,7 @@ With `notifications: true`, CruzNess plays its fixed sound after a successful ta
 
 `chats.delete_days` keeps chat hygiene: on startup the plugin deletes sessions of the current project older than that many days, always preserving pinned sessions. It is retention, not a full wipe, and it never touches the context-mode store. Omit it or set it to `null` to disable pruning.
 
-The plugin locally records the tool names visible at the OpenCode context hook, with session, agent, model, and timestamp metadata. Records append to `.cruzness/observability/tool-inventory.jsonl`, are Git-ignored, and contain no prompts, schemas, arguments, or tool results. No `cruzness.yml` setting is needed. The hook snapshot is the registered tool catalog at CruzNess's place in hook order, before OpenCode applies permission rules and other later transforms; it can include tools the model never received.
+The plugin locally records the tool names visible at the OpenCode context hook, with session, agent, model, and timestamp metadata. Records append to `cruzness/observability/tool-inventory.jsonl` in OpenCode's global config directory (`~/.config/opencode`, or the directory set by `OPENCODE_CONFIG_DIR`/`XDG_CONFIG_HOME`), so no project repository tracks them, and they contain no prompts, schemas, arguments, or tool results. No `cruzness.yml` setting is needed. The hook snapshot is the registered tool catalog at CruzNess's place in hook order, before OpenCode applies permission rules and other later transforms; it can include tools the model never received.
 
 To load the Desktop integration, install the plugin globally. The preference still comes from each project's `cruzness.yml`.
 

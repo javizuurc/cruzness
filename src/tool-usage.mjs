@@ -1,5 +1,4 @@
-import { appendFile, mkdir } from "node:fs/promises";
-import path from "node:path";
+import { appendObservability } from "./observability.mjs";
 
 const pending = new Map();
 
@@ -9,7 +8,7 @@ export function beginToolCall(event) {
   pending.set(event.id, Date.now());
 }
 
-export async function recordToolUsage(directory, event) {
+export async function recordToolUsage(event, environment) {
   const startedAt = pending.get(event.id);
   pending.delete(event.id);
   const namespace = event.info?.options?.namespace;
@@ -26,7 +25,5 @@ export async function recordToolUsage(directory, event) {
     status: event.status,
     durationMs: startedAt === undefined ? null : Date.now() - startedAt,
   };
-  const output = path.join(directory, ".cruzness", "observability", "tool-usage.jsonl");
-  await mkdir(path.dirname(output), { recursive: true });
-  await appendFile(output, `${JSON.stringify(record)}\n`, { mode: 0o600 });
+  await appendObservability("tool-usage.jsonl", record, environment);
 }

@@ -84,6 +84,11 @@ A simplified view of the folder structure.
   agents, skills, Dokploy, and any declared extras only when
   `extensions.deploy.enabled` is true.
 - `cruzness.yml.example`: tracked template; the local `cruzness.yml` is Git-ignored.
+- Runtime-only directories are not published or tracked: `data/` (MCP artifacts)
+  and `.cruzness/` (skill cache) are Git-ignored, `.opencode/` holds local
+  OpenCode wiring, ignored by `knip`, and observability records live in
+  OpenCode's global config directory (`~/.config/opencode/cruzness/observability/`),
+  shared across projects and outside every repository.
 - `.opencode/plugins/`: notifications adapter only. CruzNess and optional
   third-party plugins are installed separately through OpenCode's package
   plugin configuration, avoiding duplicate local/global discovery.

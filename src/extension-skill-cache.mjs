@@ -13,6 +13,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { readLockedSkills } from "./extensions.mjs";
 import { readSkills } from "./skill-files.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -64,8 +65,7 @@ async function cacheIsReady(directory, key, skillIds) {
   }
 }
 
-async function copySkill(sourceRoot, skillRoot, id, entry) {
-  const sourceSkill = path.resolve(sourceRoot, ...sourceDirectory(entry).split("/"));
+async function copySkill(sourceSkill, skillRoot, id, entry) {
   const destination = path.join(skillRoot, id);
   if (entry.files) {
     await mkdir(destination, { recursive: true });
@@ -84,6 +84,24 @@ async function copySkill(sourceRoot, skillRoot, id, entry) {
   await cp(sourceSkill, destination, { recursive: true });
 }
 
+async function downloadGroup(repository, stagedSkills, group) {
+  const skills = group.map(([id, entry]) => ({ id, entry, directory: sourceDirectory(entry) }));
+  const { source, commit } = skills[0].entry;
+  const directories = new Set(skills.map(({ directory }) => directory));
+  const label = `${source}@${commit}`;
+  await git(
+    ["clone", "--filter=blob:none", "--no-checkout", "--quiet", sourceUrl(source), repository],
+    label,
+  );
+  await git(["-C", repository, "sparse-checkout", "init", "--cone"], label);
+  await git(["-C", repository, "sparse-checkout", "set", ...directories], label);
+  await git(["-C", repository, "checkout", "--quiet", "--detach", commit], label);
+  for (const { id, entry, directory } of skills) {
+    const sourceSkill = path.resolve(repository, ...directory.split("/"));
+    await copySkill(sourceSkill, stagedSkills, id, entry);
+  }
+}
+
 export async function prepareExtensionSkills({
   projectDirectory,
   extensionDirectory,
@@ -97,15 +115,8 @@ export async function prepareExtensionSkills({
     return undefined;
   }
 
-  const source = await readFile(path.join(extensionDirectory, "skills-lock.json"), "utf8").catch(
-    (error) => {
-      if (error.code === "ENOENT") return undefined;
-      throw error;
-    },
-  );
-  if (source === undefined) return undefined;
-  const lock = JSON.parse(source);
-  const skills = lock.skills ?? {};
+  const skills = await readLockedSkills(extensionDirectory);
+  if (skills === undefined) return undefined;
   const ids = Object.keys(skills).sort();
   const key = lockHash(skills);
   const versionDirectory = path.join(cacheRoot, key);
@@ -125,38 +136,15 @@ export async function prepareExtensionSkills({
   const stagedSkills = path.join(staging, "skills");
   await mkdir(stagedSkills, { recursive: true });
   try {
-    const groups = new Map();
-    for (const [id, entry] of Object.entries(skills)) {
-      const groupKey = `${entry.source}\n${entry.commit}`;
-      const group = groups.get(groupKey) ?? { ...entry, skills: [] };
-      group.skills.push([id, entry]);
-      groups.set(groupKey, group);
-    }
-
-    let index = 0;
+    const groups = Map.groupBy(
+      Object.entries(skills),
+      ([, entry]) => `${entry.source}\n${entry.commit}`,
+    );
     const repositories = [];
     for (const group of groups.values()) {
-      const repository = path.join(staging, `repo-${index++}`);
+      const repository = path.join(staging, `repo-${repositories.length}`);
       repositories.push(repository);
-      const directories = [...new Set(group.skills.map(([, entry]) => sourceDirectory(entry)))];
-      const label = `${group.source}@${group.commit}`;
-      await git(
-        [
-          "clone",
-          "--filter=blob:none",
-          "--no-checkout",
-          "--quiet",
-          sourceUrl(group.source),
-          repository,
-        ],
-        label,
-      );
-      await git(["-C", repository, "sparse-checkout", "init", "--cone"], label);
-      await git(["-C", repository, "sparse-checkout", "set", ...directories], label);
-      await git(["-C", repository, "checkout", "--quiet", "--detach", group.commit], label);
-      for (const [id, entry] of group.skills) {
-        await copySkill(repository, stagedSkills, id, entry);
-      }
+      await downloadGroup(repository, stagedSkills, group);
     }
 
     const installed = await readSkills(stagedSkills);

@@ -16,15 +16,18 @@ export const DAY_MS = 86_400_000;
 export function expiredSessionIds(sessions, deleteDays, now = Date.now()) {
   if (deleteDays == null) return [];
   const cutoff = now - deleteDays * DAY_MS;
-  return sessions
-    .filter(
-      (session) =>
-        typeof session?.id === "string" &&
-        typeof session?.updated === "number" &&
-        session.updated < cutoff &&
-        session.pinned !== true,
-    )
-    .map((session) => session.id);
+  const ids = [];
+  for (const session of sessions) {
+    if (
+      typeof session?.id === "string" &&
+      typeof session.updated === "number" &&
+      session.updated < cutoff &&
+      session.pinned !== true
+    ) {
+      ids.push(session.id);
+    }
+  }
+  return ids;
 }
 
 // Enumerates the full session history through the paginated `session.list`

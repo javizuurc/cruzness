@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Write observability records to OpenCode's global config directory, shared across projects, instead of each project's `.cruzness/observability/`.
+
 ## 1.1.1 — 2026-12-10
 
 - Track and log tool usage per session for observability.
