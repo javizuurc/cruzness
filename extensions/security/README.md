@@ -73,7 +73,7 @@ evidencia. Ninguno tiene edición, shell, delegación ni Code Mode.
 ### REA (base)
 
 Se registra siempre al activar el paquete; no se declara en `cruzness.yml`.
-OpenCode lo inicia con `npx -y rea-agents@6.9.0 mcp`, que descarga esa versión
+OpenCode lo inicia con `npx -y rea-agents@6.10.1 mcp`, que descarga esa versión
 fijada si no está disponible localmente. Requiere Node.js. Para decompilación
 nativa puede necesitar además un proveedor compatible, que se configura aparte.
 
@@ -120,6 +120,16 @@ Requiere Docker y dos variables del entorno, documentadas en `.env.example`:
 - `SONARQUBE_URL`: URL del servidor (también en Cloud).
 - `SONARQUBE_ORG`: opcional; solo en Cloud, cuando el token no puede listar
   organizaciones (error "Failed to list SonarQube Cloud organizations").
+
+El MCP corre en un contenedor, así que la misma configuración sirve para un
+servidor local o para Cloud; solo cambia `SONARQUBE_URL` (y el token, que debe
+ser USER del servidor correspondiente):
+
+- Local con Docker Desktop: `http://host.docker.internal:9000`; `localhost` sería el propio contenedor, no tu máquina.
+- Local en Linux: la IP del host en el puente Docker (p. ej. `http://172.17.0.1:9000`).
+- Cloud o remoto: `https://sonarcloud.io` o la URL de tu servidor; `SONARQUBE_ORG` solo aplica aquí.
+
+En un servidor local, cambia la contraseña por defecto de `admin` y genera el token en My Account → Security.
 
 Esas variables se pasan al contenedor (`-e SONARQUBE_TOKEN -e SONARQUBE_URL -e
 SONARQUBE_ORG`); no hay secretos en el repositorio. El servidor no se puede

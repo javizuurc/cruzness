@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { loadExtensionPackages } from "./extensions.mjs";
 
 function generated(body, key) {
   const hash = createHash("sha256").update(body).digest("hex");
@@ -73,10 +74,11 @@ export async function syncOverrideFile(folder, overrides, key) {
     previous !== undefined &&
     previous !== generated(previous.slice(previous.indexOf("\n") + 1), key)
   ) {
-    if (wanted || key === "globalOverrides")
+    if (key === "globalOverrides")
       throw new Error(
         `Refusing to overwrite custom ${file}; move the file first to let CruzNess manage it`,
       );
+    // Upstream already loads this project file after the global layer.
     return;
   }
   if (!wanted) {
@@ -191,7 +193,7 @@ export function routerGenerate(context) {
   };
 }
 
-export async function registerModelRouter(context, { enabled, overrides }) {
+export async function registerModelRouter(context, { enabled, overrides }, extensions = {}) {
   if (!enabled) return syncRouterOverrides(context.location.directory);
   const { data } = await context.plugin.list();
   if (
@@ -203,6 +205,21 @@ export async function registerModelRouter(context, { enabled, overrides }) {
     throw new Error(
       "Remove the standalone opencode-model-router plugin before enabling router.enabled",
     );
+  }
+  const subagentTiers = {};
+  for (const { name, roles } of await loadExtensionPackages()) {
+    if (extensions[name]?.enabled !== true) continue;
+    for (const role of roles) subagentTiers[`${name}/${role}`] = "medium";
+  }
+  if (Object.keys(subagentTiers).length) {
+    overrides = {
+      ...overrides,
+      subagentTiers: {
+        ...subagentTiers,
+        ...overrides?.subagentTiers,
+        ...(extensions.security?.enabled ? { "security/appsec": "medium" } : {}),
+      },
+    };
   }
   const { default: router } = await import("opencode-model-router/server.ts");
   await syncRouterOverrides(context.location.directory, overrides);
@@ -222,7 +239,7 @@ export async function registerModelRouter(context, { enabled, overrides }) {
       },
     });
   });
-  return router.setup({
+  const dispose = await router.setup({
     ...context,
     session: routerSession(context.session),
     // The host's default list excludes decision models, including the classifier.
@@ -233,4 +250,16 @@ export async function registerModelRouter(context, { enabled, overrides }) {
     },
     experimental: { ...context.experimental, generate: routerGenerate(context) },
   });
+  if (extensions.security?.enabled) {
+    // Upstream skips mode: all agents; follow its effective medium (including /preset) instead.
+    await context.agent.transform((editor) => {
+      const model = editor.get("medium")?.model;
+      if (model && editor.get("security/appsec")) {
+        editor.update("security/appsec", (agent) => {
+          agent.model = { ...model };
+        });
+      }
+    });
+  }
+  return dispose;
 }

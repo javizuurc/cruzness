@@ -4,13 +4,21 @@ import path from "node:path";
 import { readCruznessConfig } from "../src/cruzness-config.mjs";
 import { splitRouterOverrides, syncOverrideFile } from "../src/model-router.mjs";
 
-const { router } = await readCruznessConfig(process.cwd());
 const clear = process.argv.includes("--clear");
-if (!clear && !router.enabled) {
-  throw new Error("Enable router.enabled in cruzness.yml before applying router settings.");
-}
-const { trusted } = splitRouterOverrides(router.overrides);
+let trusted = {};
 if (!clear) {
+  const { router } = await readCruznessConfig(process.cwd());
+  if (!router.enabled) {
+    throw new Error("Enable router.enabled in cruzness.yml before applying router settings.");
+  }
+  ({ trusted } = splitRouterOverrides(router.overrides));
+  if (!process.argv.includes("--trust-project")) {
+    throw new Error(
+      "Project-provided global-only router settings affect every project and can change " +
+        "classifier destinations, trusted work roots or commands. Review cruzness.yml and " +
+        "rerun with --trust-project to accept them.",
+    );
+  }
   const routing = (trusted.routing ??= {});
   const classifier = (routing.classifier ??= {});
   classifier.backend ??= "host";

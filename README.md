@@ -124,7 +124,7 @@ The plugin locally records the tool names visible at the OpenCode context hook, 
 To load the Desktop integration, install the plugin globally. The preference still comes from each project's `cruzness.yml`.
 
 The plugin also registers CruzNess's MCP servers, so projects only need to load the plugin; server definitions stay with the harness.
-The GitHub MCP reads `GITHUB_PERSONAL_ACCESS_TOKEN` from the ignored, project-local `.env.local` first, then falls back to the OpenCode process environment. Add the token to `.env.local` to use a different GitHub account per repository; keep token values out of `cruzness.yml`. GitHub MCP remains disabled when neither source provides a token.
+The GitHub MCP reads `GITHUB_PERSONAL_ACCESS_TOKEN` from the OpenCode process environment. It stays disabled when that variable is unset. CruzNess does not read tokens from project files.
 The local Git MCP is scoped to the current project directory; its tools can read and modify that repository. It requires Node.js 20+ and Git.
 
 ### Model router (optional)
@@ -157,6 +157,8 @@ router:
   analyse. Define all three, or keep `overrides.activePreset` to change only
   some tiers of that preset. `/tiers` shows the effective ones. Your own chat
   model still orchestrates.
+- With `extensions.security.enabled: true`, `security/appsec` follows the
+  active `medium` model even if project `subagentTiers` requests another tier.
 - `classifier` identifies the kind of task when local rules are uncertain. It
   does not execute the task. To switch, use a model ID from `/router models`,
   such as `opencode-go/gpt-6-luna-decision`, and apply the classifier again.
@@ -179,11 +181,11 @@ invalid answer falls back to the rules result. The `host` backend sends chat
 models through text generation and `decision` models (Jev, Luna Decision)
 through OpenCode's decision API.
 
-**Apply the classifier** with `npm run setup:router` in a CruzNess checkout.
+**Apply the classifier** with `npm run setup:router -- --trust-project` in a CruzNess checkout.
 For an installed package, run this from the directory containing `cruzness.yml`:
 
 ```sh
-npx --package=@javizuurc/cruzness cruzness-setup-router
+npx --package=@javizuurc/cruzness cruzness-setup-router --trust-project
 ```
 
 Then run `/reload`. The router requires a machine-wide choice of where task
@@ -238,9 +240,11 @@ values. Precedence, lowest first:
 CruzNess separates the two files automatically. Setup replaces the generated
 global layer (classifier, custom agents, trusted work roots and commands,
 outcome path and other global-only settings). Review those settings before
-running it. Use `npm run setup:router -- --clear` to remove that generated file.
+passing `--trust-project`: they apply to every project. Use
+`npm run setup:router -- --clear` to remove that generated file.
 Clearing `overrides` or disabling the router removes only the generated project
-file. CruzNess preserves manually created or edited files.
+file. CruzNess preserves manually created or edited files. A manual project file
+takes the place of the layer CruzNess would otherwise generate from `cruzness.yml`.
 
 ### Development methodology (optional)
 

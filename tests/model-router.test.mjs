@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { appendFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  appendFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -37,6 +47,85 @@ test("syncs only the project layer and removes unchanged generated overrides whe
   await assert.rejects(readFile(file), { code: "ENOENT" });
 });
 
+test("protects appsec's medium default, preserves other user tiers and removes disabled roles", async (t) => {
+  const { directory, file } = await project(t);
+  const hooks = registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (specifier === "opencode-model-router/server.ts") {
+        return {
+          url: "data:text/javascript,export default { setup() {} }",
+          shortCircuit: true,
+        };
+      }
+      return nextResolve(specifier, context);
+    },
+  });
+  t.after(() => hooks.deregister());
+  const agents = new Map([
+    ["medium", { model: { providerID: "fixture", id: "review", variant: "high" } }],
+    ["security/appsec", { mode: "all", permissions: [{ action: "*", effect: "deny" }] }],
+  ]);
+  let transform;
+  const context = {
+    location: { directory },
+    plugin: { list: async () => ({ data: [] }) },
+    command: { transform: async () => {} },
+    session: {},
+    model: {},
+    experimental: { generate: {} },
+    agent: {
+      async transform(apply) {
+        transform = apply;
+        apply({
+          get: (id) => agents.get(id),
+          update: (id, update) => update(agents.get(id)),
+        });
+      },
+    },
+  };
+  const extensions = { security: { enabled: true }, frontend: { enabled: false } };
+  const read = async () =>
+    JSON.parse((await readFile(file, "utf8")).split("\n").slice(1).join("\n"));
+  await registerModelRouter(context, { enabled: true }, extensions);
+  assert.deepEqual(await read(), {
+    subagentTiers: { "security/appsec": "medium", "security/pentest": "medium" },
+  });
+  assert.deepEqual(agents.get("security/appsec"), {
+    mode: "all",
+    model: { providerID: "fixture", id: "review", variant: "high" },
+    permissions: [{ action: "*", effect: "deny" }],
+  });
+  agents.get("medium").model = { providerID: "fixture", id: "saved-preset-medium" };
+  transform({
+    get: (id) => agents.get(id),
+    update: (id, update) => update(agents.get(id)),
+  });
+  assert.deepEqual(agents.get("security/appsec").model, agents.get("medium").model);
+  const overrides = {
+    subagentTiers: {
+      "security/appsec": "fast",
+      "security/pentest": "heavy",
+      "custom/agent": "fast",
+    },
+  };
+  await registerModelRouter(context, { enabled: true, overrides }, extensions);
+  assert.deepEqual(await read(), {
+    subagentTiers: {
+      "security/appsec": "medium",
+      "security/pentest": "heavy",
+      "custom/agent": "fast",
+    },
+  });
+  await registerModelRouter(
+    context,
+    { enabled: true, overrides: { subagentTiers: { "custom/agent": "fast" } } },
+    { security: { enabled: false }, frontend: { enabled: false } },
+  );
+  assert.deepEqual(await read(), { subagentTiers: { "custom/agent": "fast" } });
+  await registerModelRouter(context, { enabled: true });
+  await assert.rejects(readFile(file), { code: "ENOENT" });
+});
+
 test("never overwrites or removes a hand-written or subsequently edited router file", async (t) => {
   const { directory, file } = await project(t);
   const overrides = { activeMode: "quality" };
@@ -44,10 +133,35 @@ test("never overwrites or removes a hand-written or subsequently edited router f
   await appendFile(file, "// user change\n");
   for (const content of [await readFile(file, "utf8"), '{"activeMode":"deep"}']) {
     await writeFile(file, content);
-    await assert.rejects(syncRouterOverrides(directory, overrides), /Refusing to overwrite/);
+    await syncRouterOverrides(directory, overrides);
     await syncRouterOverrides(directory);
     assert.equal(await readFile(file, "utf8"), content);
   }
+});
+
+test("rejects linked router files without changing their targets", async (t) => {
+  const { directory, file } = await project(t);
+  const target = path.join(directory, "custom.jsonc");
+  await writeFile(target, "{}");
+  await mkdir(path.dirname(file));
+  try {
+    await symlink(target, file);
+  } catch (error) {
+    if (error.code !== "EPERM") throw error;
+    t.skip("Creating file symlinks requires permission on this host");
+    return;
+  }
+  await assert.rejects(syncRouterOverrides(directory, { activeMode: "budget" }), /linked/);
+  assert.equal(await readFile(target, "utf8"), "{}");
+});
+
+test("rejects linked router folders without changing their targets", async (t) => {
+  const { directory, file } = await project(t);
+  const folder = path.join(directory, "linked-config");
+  await mkdir(folder);
+  await symlink(folder, path.dirname(file), process.platform === "win32" ? "junction" : "dir");
+  await assert.rejects(syncRouterOverrides(directory, { activeMode: "budget" }), /linked/);
+  assert.deepEqual(await readdir(folder), []);
 });
 
 test("global setup applies only the trusted layer and preserves manual changes", async (t) => {
@@ -75,7 +189,11 @@ test("global setup applies only the trusted layer and preserves manual changes",
       outcomes: { path: "~/outcomes", halfLifeDays: 7 },
     },
   };
-  assert.equal((await setup(overrides)).status, 0);
+  const denied = await setup(overrides);
+  assert.notEqual(denied.status, 0);
+  assert.match(denied.stderr, /--trust-project/);
+  await assert.rejects(readFile(target), { code: "ENOENT" });
+  assert.equal((await setup(overrides, "--trust-project")).status, 0);
   const body = await readFile(target, "utf8");
   assert.deepEqual(JSON.parse(body.slice(body.indexOf("\n"))), {
     routing: {
@@ -93,12 +211,14 @@ test("global setup applies only the trusted layer and preserves manual changes",
   });
   assert.notEqual((await setup()).status, 0);
   assert.equal(await readFile(target, "utf8"), body);
-  assert.equal((await setup({})).status, 0);
+  assert.match((await setup({})).stderr, /--trust-project/);
+  assert.equal(await readFile(target, "utf8"), body);
+  assert.equal((await setup({}, "--trust-project")).status, 0);
   assert.match(await readFile(target, "utf8"), /opencode-go\/jev-1\.14/);
   assert.equal((await setup({}, "--clear")).status, 0);
   await assert.rejects(readFile(target), { code: "ENOENT" });
   await writeFile(target, "// custom");
-  assert.match((await setup(overrides)).stderr, /Refusing to overwrite/);
+  assert.match((await setup(overrides, "--trust-project")).stderr, /Refusing to overwrite/);
   assert.match((await setup({}, "--clear")).stderr, /Refusing to overwrite/);
   assert.equal(await readFile(target, "utf8"), "// custom");
 });

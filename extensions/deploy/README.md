@@ -34,7 +34,7 @@ extensions:
   `.env.example`. Si faltan, el MCP falla al conectar y los agentes siguen
   funcionando con logs aportados por el usuario.
 - El MCP de GitHub es del core: este paquete no lo declara, solo lo usa cuando
-  `GITHUB_PERSONAL_ACCESS_TOKEN` está disponible (o `.env.local` en el proyecto).
+  `GITHUB_PERSONAL_ACCESS_TOKEN` está disponible en el entorno de OpenCode.
 - CruzNess no carga `.env.local` automáticamente: proporciona las variables al
   proceso de OpenCode o autentica cada servidor según sus instrucciones.
 

@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { open } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
 import { loadExtensionPackages } from "./extensions.mjs";
@@ -50,30 +50,64 @@ export function registerCruznessMcpServers(context, environment = process.env) {
   });
 }
 
-export async function readProjectGitHubToken(directory, environment) {
-  const env = environment ?? process.env;
-  if (directory) {
-    try {
-      const source = await readFile(path.join(directory, ".env.local"), "utf8");
-      const assignment = source.match(
-        /^\s*(?:export\s+)?GITHUB_PERSONAL_ACCESS_TOKEN\s*\x3d\s*(.*?)\s*$/m,
-      );
-      if (assignment) {
-        let value = assignment[1];
-        if (
-          value.length >= 2 &&
-          ((value.startsWith('"') && value.endsWith('"')) ||
-            (value.startsWith("'") && value.endsWith("'")))
-        ) {
-          value = value.slice(1, -1);
-        }
-        if (value) return value;
-      }
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
+const maxConfigBytes = 1024 * 1024;
+const maxConfigDepth = 64;
+const maxConfigEntries = 100_000;
+const dangerousKeys = new Set(["__proto__", "prototype", "constructor"]);
+
+async function readConfigSource(directory) {
+  const file = await open(path.join(directory, "cruzness.yml"), "r").catch((error) => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (!file) return "";
+  try {
+    const buffer = Buffer.alloc(maxConfigBytes + 1);
+    let length = 0;
+    while (length < buffer.length) {
+      const { bytesRead } = await file.read(buffer, length, buffer.length - length, null);
+      if (bytesRead === 0) break;
+      length += bytesRead;
     }
+    if (length > maxConfigBytes) {
+      throw new TypeError(`cruzness.yml must not exceed ${maxConfigBytes} bytes`);
+    }
+    return buffer.toString("utf8", 0, length);
+  } finally {
+    await file.close();
   }
-  return env.GITHUB_PERSONAL_ACCESS_TOKEN;
+}
+
+function validateJson(
+  value,
+  key = "cruzness.yml",
+  state = { ancestors: new WeakSet(), entries: 0 },
+  depth = 0,
+) {
+  if (++state.entries > maxConfigEntries || depth > maxConfigDepth) {
+    throw new TypeError(
+      "cruzness.yml exceeds the maximum configuration depth or number of entries",
+    );
+  }
+  if (value === null || typeof value === "string" || typeof value === "boolean") return;
+  if (typeof value === "number" && Number.isFinite(value)) return;
+  if (
+    typeof value !== "object" ||
+    (!Array.isArray(value) &&
+      Object.getPrototypeOf(value) !== Object.prototype &&
+      Object.getPrototypeOf(value) !== null)
+  ) {
+    throw new TypeError(`${key} must contain only JSON values (finite numbers and plain mappings)`);
+  }
+  if (state.ancestors.has(value)) throw new TypeError(`${key} must not contain cycles`);
+  state.ancestors.add(value);
+  for (const [name, entry] of Object.entries(value)) {
+    if (dangerousKeys.has(name)) {
+      throw new TypeError(`${key}.${name} is not a safe configuration key`);
+    }
+    validateJson(entry, `${key}.${name}`, state, depth + 1);
+  }
+  state.ancestors.delete(value);
 }
 
 function mapping(value, key) {
@@ -88,6 +122,12 @@ function boolean(value, key) {
     throw new TypeError(`${key} must be a boolean`);
   }
   return value;
+}
+
+function model(value, key) {
+  if (typeof value !== "string" || !/^[^\s/]+\/[^\s]+$/.test(value)) {
+    throw new TypeError(`${key} must be a 'provider/model' string`);
+  }
 }
 
 function normalizeChats(chats) {
@@ -115,21 +155,42 @@ function normalizeRouter(router) {
     }
   }
   const overrides = structuredClone(mapping(router.overrides ?? {}, "router.overrides"));
+  if (Object.hasOwn(overrides, "activePreset")) {
+    const preset = overrides.activePreset;
+    if (typeof preset !== "string" || preset.trim() === "" || dangerousKeys.has(preset)) {
+      throw new TypeError("router.overrides.activePreset must be a non-empty, safe preset name");
+    }
+  }
+  const tiers = ["fast", "medium", "heavy"];
+  if (overrides.presets !== undefined) {
+    mapping(overrides.presets, "router.overrides.presets");
+    for (const [name, preset] of Object.entries(overrides.presets)) {
+      const key = `router.overrides.presets.${name}`;
+      mapping(preset, key);
+      for (const tier of tiers) {
+        if (preset[tier] === undefined) continue;
+        const entry = mapping(preset[tier], `${key}.${tier}`);
+        if (entry.model !== undefined) model(entry.model, `${key}.${tier}.model`);
+      }
+    }
+  }
   if (overrides.routing !== undefined) mapping(overrides.routing, "router.overrides.routing");
-  if (overrides.routing?.classifier !== undefined) {
-    mapping(overrides.routing.classifier, "router.overrides.routing.classifier");
+  for (const key of ["classifier", "executor", "outcomes"]) {
+    if (overrides.routing?.[key] !== undefined) {
+      mapping(overrides.routing[key], `router.overrides.routing.${key}`);
+    }
+  }
+  if (overrides.routing?.classifier?.model !== undefined) {
+    model(overrides.routing.classifier.model, "router.overrides.routing.classifier.model");
   }
   const models = mapping(router.models ?? {}, "router.models");
-  const tiers = ["fast", "medium", "heavy"];
   for (const [key, value] of Object.entries(models)) {
     if (key !== "classifier" && !tiers.includes(key)) {
       throw new TypeError(
         `router.models.${key} is not supported (classifier, fast, medium, heavy)`,
       );
     }
-    if (typeof value !== "string" || value.trim() === "") {
-      throw new TypeError(`router.models.${key} must be a 'provider/model' string`);
-    }
+    model(value, `router.models.${key}`);
   }
   const chosen = tiers.filter((tier) => models[tier]);
   if (chosen.length > 0) {
@@ -190,11 +251,10 @@ const legacyKeys = Object.entries({
 });
 
 export async function readCruznessConfig(directory) {
-  const source = await readFile(path.join(directory, "cruzness.yml"), "utf8").catch((error) => {
-    if (error.code === "ENOENT") return "";
-    throw error;
-  });
-  const config = mapping(parse(source) ?? {}, "cruzness.yml");
+  const source = await readConfigSource(directory);
+  const parsed = parse(source);
+  validateJson(parsed ?? {});
+  const config = mapping(parsed ?? {}, "cruzness.yml");
   for (const [key, message] of legacyKeys) {
     if (Object.hasOwn(config, key)) throw new TypeError(message);
   }

@@ -4,7 +4,7 @@ chats:
 router:
   enabled: false
   models:
-    classifier: opencode-go/jev-1.14 # Apply with npm run setup:router
+    classifier: opencode-go/jev-1.14 # Apply with npm run setup:router -- --trust-project
     # fast: provider/model
     # medium: provider/model
     # heavy: provider/model

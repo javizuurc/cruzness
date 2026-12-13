@@ -1,11 +1,7 @@
 import { Plugin, Skill } from "@opencode/plugin";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  readProjectGitHubToken,
-  readCruznessConfig,
-  registerCruznessMcpServers,
-} from "../src/cruzness-config.mjs";
+import { readCruznessConfig, registerCruznessMcpServers } from "../src/cruzness-config.mjs";
 import { pruneChats } from "../src/chats-prune.mjs";
 import { registerModelRouter } from "../src/model-router.mjs";
 import { routerStatus } from "../src/router-tui.mjs";
@@ -21,8 +17,7 @@ export default Plugin.define({
   id: "cruzness",
   async setup(context) {
     const directory = context.location?.directory;
-    const githubToken = await readProjectGitHubToken(directory);
-    await registerCruznessMcpServers(context, { GITHUB_PERSONAL_ACCESS_TOKEN: githubToken });
+    await registerCruznessMcpServers(context);
     await registerSkills(context, await readSkills(path.join(root, "skills")), Skill, {
       skipExisting: true,
     });
@@ -61,6 +56,6 @@ export default Plugin.define({
       console.warn("CruzNess could not prune old chats", error);
     });
     await registerExtensions(context, config.extensions, Skill);
-    return registerModelRouter(context, config.router);
+    return registerModelRouter(context, config.router, config.extensions);
   },
 });

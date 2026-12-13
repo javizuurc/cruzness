@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -194,43 +195,77 @@ it(
         });
       });
 
-      await t.test("loads the upstream router with the project's tier models", async () => {
-        const fixture = path.join(plugins, "router.js");
-        const server = new URL("./fixtures/isolated-router-plugin.mjs", import.meta.url).href;
-        await writeFile(fixture, `export { default } from ${JSON.stringify(server)};`);
-        const tiers = ["fast", "medium", "heavy"];
-        const { router } = parse(
-          await readFile(new URL("../cruzness.yml.example", import.meta.url), "utf8"),
-        );
-        router.enabled = true;
-        router.tui = { runningRow: true };
-        for (const tier of tiers) router.models[tier] = "fixture/" + tier;
-        await writeFile(path.join(root, "cruzness.yml"), JSON.stringify({ router }));
-        try {
-          execFileSync(
-            process.execPath,
-            [fileURLToPath(new URL("../scripts/setup-router.mjs", import.meta.url))],
-            { cwd: root, env },
+      await t.test(
+        "loads the tier models and assigns AppSec the effective medium model",
+        async () => {
+          const fixture = path.join(plugins, "router.js");
+          const server = new URL("./fixtures/isolated-router-plugin.mjs", import.meta.url).href;
+          await writeFile(fixture, `export { default } from ${JSON.stringify(server)};`);
+          const tiers = ["fast", "medium", "heavy"];
+          const { router } = parse(
+            await readFile(new URL("../cruzness.yml.example", import.meta.url), "utf8"),
           );
-          const agents = JSON.parse(run("debug", "agents"));
-          for (const tier of tiers) {
-            const agent = agents.find(({ id }) => id === tier);
-            assert.equal(agent?.model?.providerID, "fixture");
-            assert.equal(agent.model.id, tier);
+          router.enabled = true;
+          router.tui = { runningRow: true };
+          for (const tier of tiers) router.models[tier] = "fixture/" + tier;
+          router.overrides.subagentTiers = { "security/appsec": "fast" };
+          // Keep this test offline: populate the pinned skills cache with fixture bodies.
+          const { skills } = JSON.parse(
+            await readFile(
+              new URL("../extensions/security/skills-lock.json", import.meta.url),
+              "utf8",
+            ),
+          );
+          const ids = Object.keys(skills).sort((a, b) => a.localeCompare(b));
+          const cacheKey = createHash("sha256")
+            .update(JSON.stringify(Object.fromEntries(ids.map((id) => [id, skills[id]]))))
+            .digest("hex");
+          const cache = path.join(root, ".cruzness", "cache", "extensions", "security", cacheKey);
+          for (const id of ids) {
+            const skill = path.join(cache, "skills", id);
+            await mkdir(skill, { recursive: true });
+            await writeFile(
+              path.join(skill, "SKILL.md"),
+              `---\nname: ${id}\ndescription: Fixture\n---\n`,
+            );
           }
-          assert.deepEqual(await probe("router-results.json", null), {
-            tui: { enabled: true, footer: true, childView: true, runningRow: true, maxRows: 4 },
-            notices: [],
-            engine: "enforce",
-            model: "opencode-go/jev-1.14",
-            single: "review",
-            batch: ["review", "implement"],
-            invalid: "invalid",
-          });
-        } finally {
-          await rm(fixture);
-        }
-      });
+          await writeFile(path.join(cache, ".cruzness-lock-hash"), cacheKey);
+          await writeFile(
+            path.join(root, "cruzness.yml"),
+            JSON.stringify({ router, extensions: { security: { enabled: true } } }),
+          );
+          try {
+            execFileSync(
+              process.execPath,
+              [
+                fileURLToPath(new URL("../scripts/setup-router.mjs", import.meta.url)),
+                "--trust-project",
+              ],
+              { cwd: root, env },
+            );
+            const agents = JSON.parse(run("debug", "agents"));
+            for (const tier of tiers) {
+              const agent = agents.find(({ id }) => id === tier);
+              assert.equal(agent?.model?.providerID, "fixture");
+              assert.equal(agent.model.id, tier);
+            }
+            const appsec = agents.find(({ id }) => id === "security/appsec");
+            assert.equal(appsec?.model?.providerID, "fixture");
+            assert.equal(appsec.model.id, "medium");
+            assert.deepEqual(await probe("router-results.json", null), {
+              tui: { enabled: true, footer: true, childView: true, runningRow: true, maxRows: 4 },
+              notices: [],
+              engine: "enforce",
+              model: "opencode-go/jev-1.14",
+              single: "review",
+              batch: ["review", "implement"],
+              invalid: "invalid",
+            });
+          } finally {
+            await rm(fixture);
+          }
+        },
+      );
 
       await t.test("refuses a colliding MCP namespace in OpenCode", async () => {
         await writeConfig(true);

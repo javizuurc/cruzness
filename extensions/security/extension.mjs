@@ -5,7 +5,7 @@ import { createExtensionPackage } from "../../src/extension-package.mjs";
 // (see .env.example).
 const rea = {
   type: "local",
-  command: ["npx", "-y", "rea-agents@6.9.0", "mcp"],
+  command: ["npx", "-y", "rea-agents@6.10.1", "mcp"],
   disabled: false,
 };
 

@@ -8,11 +8,7 @@ import {
   onTaskCompletion as onTaskCompletionEsm,
   taskCompletionPreferences as taskCompletionPreferencesEsm,
 } from "../src/task-completion.mjs";
-import {
-  readCruznessConfig,
-  readProjectGitHubToken,
-  registerCruznessMcpServers,
-} from "../src/cruzness-config.mjs";
+import { readCruznessConfig, registerCruznessMcpServers } from "../src/cruzness-config.mjs";
 
 async function scratchDirectory() {
   const parent = path.join(tmpdir(), "opencode");
@@ -71,36 +67,25 @@ describe("CruzNess project configuration", () => {
     assert.equal(servers.get("github").headers, undefined);
   });
 
-  it("uses the repository-local GitHub token before the process token", async () => {
+  it("ignores repository-local GitHub credentials and uses only the environment", async () => {
     const directory = await scratchDirectory();
     try {
       await writeFile(
         path.join(directory, ".env.local"),
         "GITHUB_PERSONAL_ACCESS_TOKEN='repo-token'\n",
       );
-      const token = await readProjectGitHubToken(directory, {
-        GITHUB_PERSONAL_ACCESS_TOKEN: "global-token",
-      });
       let transform;
-      await registerCruznessMcpServers(
-        { mcp: { transform: async (callback) => (transform = callback) } },
-        { GITHUB_PERSONAL_ACCESS_TOKEN: token },
-      );
+      const context = {
+        location: { directory },
+        mcp: { transform: async (callback) => (transform = callback) },
+      };
       const servers = new Map();
+      await registerCruznessMcpServers(context, { GITHUB_PERSONAL_ACCESS_TOKEN: "global-token" });
       transform({ set: (name, value) => servers.set(name, value) });
-      assert.deepEqual(servers.get("github").headers, { Authorization: "Bearer repo-token" });
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
-  });
-
-  it("falls back to the process token when .env.local is absent", async () => {
-    const directory = await scratchDirectory();
-    try {
-      assert.equal(
-        await readProjectGitHubToken(directory, { GITHUB_PERSONAL_ACCESS_TOKEN: "process-token" }),
-        "process-token",
-      );
+      assert.deepEqual(servers.get("github").headers, { Authorization: "Bearer global-token" });
+      await registerCruznessMcpServers(context, {});
+      transform({ set: (name, value) => servers.set(name, value) });
+      assert.equal(servers.get("github").disabled, true);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -131,6 +116,64 @@ describe("CruzNess project configuration", () => {
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+
+  it("limits the bytes read from YAML, including multibyte text", async (t) => {
+    const directory = await scratchDirectory();
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const file = path.join(directory, "cruzness.yml");
+    const limit = 1024 * 1024;
+    await writeFile(file, "#".repeat(limit - 1) + "\n");
+    assert.equal((await readCruznessConfig(directory)).router.enabled, false);
+    for (const source of ["#".repeat(limit + 1), "#" + "é".repeat(limit / 2)]) {
+      await writeFile(file, source);
+      await assert.rejects(readCruznessConfig(directory), /must not exceed 1048576 bytes/);
+    }
+  });
+
+  it("rejects non-JSON YAML values and cycles even in otherwise unused settings", async (t) => {
+    const directory = await scratchDirectory();
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    for (const source of [
+      "unused: .nan\n",
+      "unused: .inf\n",
+      "unused: -.inf\n",
+      "unused: !!set { inert: null }\n",
+      "unused: !!omap [inert: true]\n",
+      "unused: &inert [*inert]\n",
+      "unused: &inert { reference: *inert }\n",
+    ]) {
+      await writeFile(path.join(directory, "cruzness.yml"), source);
+      await assert.rejects(readCruznessConfig(directory), /JSON values|cycles/);
+    }
+  });
+
+  it("rejects unsafe keys throughout mappings without interpreting their values", async (t) => {
+    const directory = await scratchDirectory();
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    for (const key of ["__proto__", "prototype", "constructor"]) {
+      for (const source of [`${key}: inert\n`, `unused: [{ ${key}: inert }]\n`]) {
+        await writeFile(path.join(directory, "cruzness.yml"), source);
+        await assert.rejects(readCruznessConfig(directory), /not a safe configuration key/);
+      }
+    }
+  });
+
+  it("preserves JSON-compatible YAML values and shared non-cyclic aliases", async (t) => {
+    const directory = await scratchDirectory();
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    await writeFile(
+      path.join(directory, "cruzness.yml"),
+      "unused: &inert { values: [null, true, false, 1.5, text] }\nother: *inert\n" +
+        "router:\n  overrides:\n    routing:\n      executor: { maxParallel: 2, integrationChecks: auto }\n" +
+        "      outcomes: { path: '~/outcomes', halfLifeDays: 7 }\n",
+    );
+    assert.deepEqual((await readCruznessConfig(directory)).router.overrides, {
+      routing: {
+        executor: { maxParallel: 2, integrationChecks: "auto" },
+        outcomes: { path: "~/outcomes", halfLifeDays: 7 },
+      },
+    });
   });
 
   it("expands router.models into upstream presets and classifier settings", async (t) => {
@@ -189,6 +232,60 @@ describe("CruzNess project configuration", () => {
     await assert.rejects(read({ models: { fast: "" } }), /router.models.fast/);
     await assert.rejects(read({ tui: true }), /router.tui/);
     await assert.rejects(read({ fast: "small" }), /router.fast/);
+  });
+
+  it("rejects malformed router presets, model identifiers and nested mappings", async (t) => {
+    const directory = await scratchDirectory();
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const read = async (router) => {
+      await writeFile(path.join(directory, "cruzness.yml"), JSON.stringify({ router }));
+      return readCruznessConfig(directory);
+    };
+    for (const activePreset of [
+      null,
+      false,
+      1,
+      [],
+      {},
+      "",
+      " ",
+      "__proto__",
+      "constructor",
+      "prototype",
+    ]) {
+      await assert.rejects(read({ overrides: { activePreset } }), /router.overrides.activePreset/);
+    }
+    for (const presets of [[], "inert", { custom: [] }, { custom: { fast: "local/test" } }]) {
+      await assert.rejects(read({ overrides: { presets } }), /router.overrides.presets/);
+    }
+    for (const value of ["", "local", "/test", "local/", " local/test", "local/test model", 1]) {
+      await assert.rejects(read({ models: { classifier: value } }), /router.models.classifier/);
+      await assert.rejects(
+        read({ overrides: { presets: { custom: { fast: { model: value } } } } }),
+        /router.overrides.presets.custom.fast.model/,
+      );
+      await assert.rejects(
+        read({ overrides: { routing: { classifier: { model: value } } } }),
+        /router.overrides.routing.classifier.model/,
+      );
+    }
+    for (const key of ["classifier", "executor", "outcomes"]) {
+      await assert.rejects(
+        read({ overrides: { routing: { [key]: [] } } }),
+        new RegExp(`router.overrides.routing.${key}`),
+      );
+    }
+    const router = {
+      overrides: { activePreset: "custom", presets: { custom: { fast: { steps: 3 } } } },
+      models: { fast: "local/namespace/model#variant", classifier: "local/decision" },
+      tui: { runningRow: false },
+    };
+    const { overrides } = (await read(router)).router;
+    assert.deepEqual(overrides.presets.custom.fast, {
+      steps: 3,
+      model: "local/namespace/model#variant",
+    });
+    assert.deepEqual(overrides.routing.classifier, { model: "local/decision" });
   });
 
   it("reads the selected SDD development profile", async () => {
