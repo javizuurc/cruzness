@@ -28,8 +28,7 @@ extensions:
 - Con `extensions.deploy.enabled: true` se registran los dos agentes, sus skills
   y el MCP de Dokploy. `extensions.deploy.tools` solo añade extras por rol
   (`ci` o `release`); no hay rol de cardinalidad única.
-- Dokploy se registra siempre que el paquete está activo, como SonarQube en
-  [security](../security/README.md). Necesita `DOKPLOY_URL` y
+- Dokploy se registra siempre que el paquete está activo. Necesita `DOKPLOY_URL` y
   `DOKPLOY_API_KEY` en el entorno del proceso de OpenCode, documentadas en
   `.env.example`. Si faltan, el MCP falla al conectar y los agentes siguen
   funcionando con logs aportados por el usuario.

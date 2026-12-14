@@ -71,9 +71,9 @@ npx --yes --package=@javizuurc/cruzness cruzness-setup-plugins
 The setup checks project configuration and the global OpenCode plugin list
 before installing each package, and skips anything already present.
 
-For local development before publishing, run `npm install` in this repository
-and add its absolute path to the global or project `plugins` list, for example
-`"C:/tools/cruzness"`.
+For local development, run `npm install` in this repository and add `"./"` to
+the `plugins` list of its local `opencode.json`. This checkout ignores
+`opencode.json` and `opencode.jsonc` so machine-specific paths stay local.
 
 When migrating a project that copied the old baseline, remove the local
 `.opencode/plugins/cruzness.js`, `cruzness-frontend.js`, `cruzness-security.js`,
@@ -107,7 +107,7 @@ Structure and data flow: [ARCHITECTURE](ARCHITECTURE.md).
 
 ## Configuration
 
-`cruzness.yml` holds project-level CruzNess preferences. It is ignored by Git; start by copying `cruzness.yml.example`. `chats.notifications` enables or disables CruzNess task-completion alerts in both OpenCode Desktop and the TUI:
+`cruzness.yml` holds project-level CruzNess preferences. It is ignored by Git; start by copying `cruzness.yml.example`. Use JSON-compatible YAML up to 1 MiB. `chats.notifications` enables or disables CruzNess task-completion alerts in both OpenCode Desktop and the TUI:
 
 ```yaml
 chats:
@@ -157,8 +157,9 @@ router:
   analyse. Define all three, or keep `overrides.activePreset` to change only
   some tiers of that preset. `/tiers` shows the effective ones. Your own chat
   model still orchestrates.
-- With `extensions.security.enabled: true`, `security/appsec` follows the
-  active `medium` model even if project `subagentTiers` requests another tier.
+- Extension agents default to `medium`. Set `router.overrides.subagentTiers`
+  by agent ID (for example, `{ "frontend/ui": heavy }`) to follow another
+  tier in the active preset. `security/appsec` always follows `medium`.
 - `classifier` identifies the kind of task when local rules are uncertain. It
   does not execute the task. To switch, use a model ID from `/router models`,
   such as `opencode-go/gpt-6-luna-decision`, and apply the classifier again.
@@ -291,6 +292,11 @@ extensions:
           url: https://example.test/mcp
 ```
 
+To replace the bundled `imagetooling` server for one project, set
+`extensions.frontend.imagetooling` in `cruzness.yml`.
+See the [Docker and Compose examples](extensions/frontend/README.md#imagetooling)
+for project mounts and `protocol: legacy`. Omit the entry to keep the default.
+
 See the [frontend guide](extensions/frontend/README.md) for Storybook
 prerequisites, the built-in OSP marketing tools for SEO, role permissions, and
 how to provide credentials without committing them. SonarQube lives in the
@@ -298,17 +304,18 @@ how to provide credentials without committing them. SonarQube lives in the
 
 ### Security package (optional)
 
-`extensions.security.enabled: true` enables the `appsec` and `pentest` agents, their
-skills (`threat-model` vendored plus 8 cached from `skills-lock.json`), and SonarQube. SonarQube is part of the package, not a YAML
-option: it needs Docker and the `SONARQUBE_TOKEN` and `SONARQUBE_URL` variables
-documented in `.env.example`. `SONARQUBE_ORG` is optional and only needed on
-SonarQube Cloud when the token cannot list organizations. If the variables are
-missing, the MCP reports a connection failure and the agents keep working.
+`extensions.security.enabled: true` enables the `appsec` and `pentest` agents and their
+skills (`threat-model` vendored plus 8 cached from `skills-lock.json`), plus REA.
+SonarQube requires the additional opt-in below, Docker and `SONARQUBE_TOKEN`.
+Set `SONARQUBE_URL` for Cloud or a remote server; the Docker Desktop default is
+`http://host.docker.internal:9000`. See [environment variables](.env.example).
 
 ```yaml
 extensions:
   security:
     enabled: true
+    sonarqube:
+      enabled: true
 ```
 
 Extra scanners (Semgrep, Trivy, Snyk, Socket, GitGuardian, Burp, ZAP) are

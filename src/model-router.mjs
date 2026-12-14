@@ -211,7 +211,8 @@ export async function registerModelRouter(context, { enabled, overrides }, exten
     if (extensions[name]?.enabled !== true) continue;
     for (const role of roles) subagentTiers[`${name}/${role}`] = "medium";
   }
-  if (Object.keys(subagentTiers).length) {
+  const agentIds = Object.keys(subagentTiers);
+  if (agentIds.length) {
     overrides = {
       ...overrides,
       subagentTiers: {
@@ -250,12 +251,22 @@ export async function registerModelRouter(context, { enabled, overrides }, exten
     },
     experimental: { ...context.experimental, generate: routerGenerate(context) },
   });
-  if (extensions.security?.enabled) {
-    // Upstream skips mode: all agents; follow its effective medium (including /preset) instead.
+  if (agentIds.length) {
+    // Upstream skips mode: all. Read the effective layer, including manual project files.
+    const { loadConfig } = await import("opencode-model-router/src/router/config.ts");
     await context.agent.transform((editor) => {
-      const model = editor.get("medium")?.model;
-      if (model && editor.get("security/appsec")) {
-        editor.update("security/appsec", (agent) => {
+      const {
+        subagentTiers: tiers,
+        presets,
+        activePreset,
+      } = loadConfig(context.location.directory);
+      const active = presets[activePreset] ?? Object.values(presets)[0];
+      for (const id of agentIds) {
+        const tier = id === "security/appsec" ? "medium" : (tiers?.[id] ?? subagentTiers[id]);
+        if (!Object.hasOwn(active, tier)) continue;
+        const model = editor.get(tier)?.model;
+        if (!model || !editor.get(id)) continue;
+        editor.update(id, (agent) => {
           agent.model = { ...model };
         });
       }

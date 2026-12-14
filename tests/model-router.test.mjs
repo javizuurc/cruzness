@@ -57,6 +57,12 @@ test("protects appsec's medium default, preserves other user tiers and removes d
           shortCircuit: true,
         };
       }
+      if (specifier === "opencode-model-router/src/router/config.ts") {
+        return {
+          url: "data:text/javascript,export const loadConfig = () => ({ activePreset: 'test', presets: { test: { medium: {} } } })",
+          shortCircuit: true,
+        };
+      }
       return nextResolve(specifier, context);
     },
   });

@@ -1,4 +1,4 @@
-import { createExtensionPackage } from "../../src/extension-package.mjs";
+import { createExtensionPackage, validateLocalCommand } from "../../src/extension-package.mjs";
 
 const playwrightBase = {
   type: "local",
@@ -40,25 +40,64 @@ const ospMarketingTools = {
   disabled: false,
 };
 
-function imagetoolingConfig(projectRoot) {
-  if (!projectRoot) return { ...imagetoolingBase, disabled: true };
+function normalizeImagetooling(settings) {
+  const label = "extensions.frontend.imagetooling";
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
+    throw new TypeError(`${label} must be a YAML mapping`);
+  }
+  const {
+    type,
+    command,
+    enabled = true,
+    protocol = imagetoolingBase.protocol,
+    ...options
+  } = settings;
+  for (const key of Object.keys(options)) {
+    if (key !== "cwd" && key !== "environment")
+      throw new TypeError(`${label}.${key} is not supported`);
+  }
+  if (typeof enabled !== "boolean") throw new TypeError(`${label}.enabled must be a boolean`);
+  if (Object.hasOwn(settings, "enabled") && Object.keys(settings).length === 1) {
+    return { ...imagetoolingBase, disabled: !enabled };
+  }
+  if (type !== "local") throw new TypeError(`${label} requires type "local"`);
+  validateLocalCommand(command, label);
+  if (!["legacy", "auto", imagetoolingBase.protocol].includes(protocol)) {
+    throw new TypeError(`${label} protocol must be legacy, auto or ${imagetoolingBase.protocol}`);
+  }
+  const { environment, cwd } = options;
+  if (cwd !== undefined && (typeof cwd !== "string" || !cwd.trim())) {
+    throw new TypeError(`${label} cwd must be a non-empty string`);
+  }
+  if (
+    environment !== undefined &&
+    (!environment ||
+      typeof environment !== "object" ||
+      Array.isArray(environment) ||
+      Object.values(environment).some((value) => typeof value !== "string"))
+  ) {
+    throw new TypeError(`${label} environment must be a mapping of strings`);
+  }
+  return { type, command, protocol, disabled: !enabled, ...options };
+}
+
+function imagetoolingConfig(settings, projectRoot) {
+  const config = settings === undefined ? imagetoolingBase : normalizeImagetooling(settings);
+  const marker = "__PROJECT_DIRECTORY__";
+  if (!config.command.some((arg) => arg.includes(marker))) return config;
+  if (!projectRoot) return { ...config, disabled: true };
   return {
-    ...imagetoolingBase,
-    command: imagetoolingBase.command.map((arg) =>
-      arg === "type=bind,src=__PROJECT_DIRECTORY__,dst=/workspace"
-        ? `type=bind,src=${projectRoot},dst=/workspace`
-        : arg,
-    ),
-    disabled: false,
+    ...config,
+    command: config.command.map((arg) => arg.replaceAll(marker, () => projectRoot)),
   };
 }
 
 const builtinServers = {
-  playwright: () => ({ ...playwrightBase }),
+  playwright: playwrightBase,
   imagetooling: imagetoolingConfig,
-  storybook: () => ({ ...storybook }),
-  "open-pencil": () => ({ ...openPencil }),
-  "osp-marketing-tools": () => ({ ...ospMarketingTools }),
+  storybook,
+  "open-pencil": openPencil,
+  "osp-marketing-tools": ospMarketingTools,
 };
 export default createExtensionPackage({
   name: "frontend",

@@ -11,7 +11,6 @@ if (!clear) {
   if (!router.enabled) {
     throw new Error("Enable router.enabled in cruzness.yml before applying router settings.");
   }
-  ({ trusted } = splitRouterOverrides(router.overrides));
   if (!process.argv.includes("--trust-project")) {
     throw new Error(
       "Project-provided global-only router settings affect every project and can change " +
@@ -19,13 +18,14 @@ if (!clear) {
         "rerun with --trust-project to accept them.",
     );
   }
+  trusted = splitRouterOverrides(router.overrides).trusted;
   const routing = (trusted.routing ??= {});
   const classifier = (routing.classifier ??= {});
   classifier.backend ??= "host";
   if (classifier.backend === "host") classifier.model ??= "opencode-go/jev-1.14";
 }
 const folder = path.join(homedir(), ".config", "opencode");
-await syncOverrideFile(folder, clear ? {} : trusted, "globalOverrides");
+await syncOverrideFile(folder, trusted, "globalOverrides");
 console.log(
   `${clear ? "Cleared" : "Applied"} global router settings in ${folder}. Use /reload in OpenCode.`,
 );

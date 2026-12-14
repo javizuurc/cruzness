@@ -154,7 +154,7 @@ function normalizeRouter(router) {
       throw new TypeError(`router.${key} is not supported`);
     }
   }
-  const overrides = structuredClone(mapping(router.overrides ?? {}, "router.overrides"));
+  const overrides = { ...mapping(router.overrides ?? {}, "router.overrides") };
   if (Object.hasOwn(overrides, "activePreset")) {
     const preset = overrides.activePreset;
     if (typeof preset !== "string" || preset.trim() === "" || dangerousKeys.has(preset)) {
@@ -162,6 +162,14 @@ function normalizeRouter(router) {
     }
   }
   const tiers = ["fast", "medium", "heavy"];
+  if (overrides.subagentTiers !== undefined) {
+    const key = "router.overrides.subagentTiers";
+    for (const [agent, tier] of Object.entries(mapping(overrides.subagentTiers, key))) {
+      if (!agent.trim() || typeof tier !== "string" || !tier.trim()) {
+        throw new TypeError(`${key} must map agent names to non-empty tier names`);
+      }
+    }
+  }
   if (overrides.presets !== undefined) {
     mapping(overrides.presets, "router.overrides.presets");
     for (const [name, preset] of Object.entries(overrides.presets)) {
@@ -200,16 +208,11 @@ function normalizeRouter(router) {
       );
     }
     const preset = (overrides.activePreset ??= "cruzness");
-    overrides.presets = mapping(overrides.presets ?? {}, "router.overrides.presets");
-    const entry = (overrides.presets[preset] = mapping(
-      overrides.presets[preset] ?? {},
-      `router.overrides.presets.${preset}`,
-    ));
+    // YAML aliases may share a preset. Only update the selected one.
+    const entry = { ...overrides.presets?.[preset] };
+    overrides.presets = { ...overrides.presets, [preset]: entry };
     for (const tier of chosen) {
-      entry[tier] = {
-        ...mapping(entry[tier] ?? {}, `router.overrides.presets.${preset}.${tier}`),
-        model: models[tier],
-      };
+      entry[tier] = { ...entry[tier], model: models[tier] };
     }
   }
   if (models.classifier) {
@@ -225,7 +228,7 @@ function normalizeRouter(router) {
   };
 }
 
-async function normalizeExtensions(config) {
+async function normalizeExtensions(config, directory) {
   const configuredExtensions = mapping(config.extensions ?? {}, "extensions");
   const packages = await loadExtensionPackages();
   const reserved = [
@@ -237,7 +240,7 @@ async function normalizeExtensions(config) {
       if (Object.hasOwn(config, name)) throw new TypeError(`${name} moved under extensions`);
       const settings = mapping(configuredExtensions[name] ?? {}, `extensions.${name}`);
       const enabled = boolean(settings.enabled ?? false, `extensions.${name}.enabled`);
-      const servers = normalize(settings.tools ?? {}, reserved);
+      const servers = normalize(settings, reserved, directory);
       reserved.push(...servers.map(({ name }) => name));
       return [name, { enabled, servers }];
     }),
@@ -261,7 +264,7 @@ export async function readCruznessConfig(directory) {
 
   const chats = normalizeChats(config.chats ?? {});
   const router = normalizeRouter(config.router ?? {});
-  const extensions = await normalizeExtensions(config);
+  const extensions = await normalizeExtensions(config, directory);
   const development = config.development ?? null;
   if (development !== null) {
     mapping(development, "development");

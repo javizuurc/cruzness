@@ -196,7 +196,7 @@ it(
       });
 
       await t.test(
-        "loads the tier models and assigns AppSec the effective medium model",
+        "applies extension tiers and keeps AppSec on the effective medium model",
         async () => {
           const fixture = path.join(plugins, "router.js");
           const server = new URL("./fixtures/isolated-router-plugin.mjs", import.meta.url).href;
@@ -208,7 +208,10 @@ it(
           router.enabled = true;
           router.tui = { runningRow: true };
           for (const tier of tiers) router.models[tier] = "fixture/" + tier;
-          router.overrides.subagentTiers = { "security/appsec": "fast" };
+          router.overrides.subagentTiers = {
+            "security/appsec": "fast",
+            "security/pentest": "heavy",
+          };
           // Keep this test offline: populate the pinned skills cache with fixture bodies.
           const { skills } = JSON.parse(
             await readFile(
@@ -252,6 +255,8 @@ it(
             const appsec = agents.find(({ id }) => id === "security/appsec");
             assert.equal(appsec?.model?.providerID, "fixture");
             assert.equal(appsec.model.id, "medium");
+            const pentest = agents.find(({ id }) => id === "security/pentest");
+            assert.equal(pentest?.model?.id, "heavy");
             assert.deepEqual(await probe("router-results.json", null), {
               tui: { enabled: true, footer: true, childView: true, runningRow: true, maxRows: 4 },
               notices: [],

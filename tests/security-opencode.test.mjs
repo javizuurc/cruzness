@@ -27,13 +27,14 @@ it(
     const configHome = path.join(root, "config-home");
     const globalConfig = path.join(configHome, "opencode");
 
-    const writeConfig = (enabled) =>
+    const writeConfig = (enabled, sonarqube = false) =>
       writeFile(
         path.join(root, "cruzness.yml"),
         JSON.stringify({
           extensions: {
             security: {
               enabled,
+              ...(sonarqube ? { sonarqube: { enabled: true } } : {}),
               tools: {
                 appsec: [{ type: "remote", url: "https://example.test/mcp", name: "socket" }],
                 pentest: { type: "remote", url: "https://example.test/mcp", name: "burp" },
@@ -100,6 +101,18 @@ it(
 
       await t.test("registers the security package through the plugin SDK", async () => {
         await writeConfig(true);
+        const defaultAgents = JSON.parse(run("debug", "agents"));
+        run("mcp", "list");
+        const defaultMcps = await probe("fixture-mcp.json", {});
+        const defaultAppsec = defaultAgents.find(({ id }) => id === "security/appsec").permissions;
+        assert.ok(defaultMcps.rea);
+        assert.equal(Object.hasOwn(defaultMcps, "sonarqube"), false);
+        assert.equal(
+          defaultAppsec.some(({ action }) => action === "sonarqube_*"),
+          false,
+        );
+
+        await writeConfig(true, true);
 
         const agents = JSON.parse(run("debug", "agents"));
         run("mcp", "list");
@@ -117,6 +130,9 @@ it(
         for (const name of ["rea", "sonarqube", "socket", "burp"]) {
           assert.equal(Object.hasOwn(mcps, name), true, name);
         }
+        assert.ok(
+          mcps.sonarqube.command.includes("SONARQUBE_URL=http://host.docker.internal:9000"),
+        );
         for (const role of ["appsec", "pentest"]) {
           assert.ok(
             rolePermissions(role).some(

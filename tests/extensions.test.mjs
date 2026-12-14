@@ -7,6 +7,8 @@ import { faker } from "@faker-js/faker";
 import { readCruznessConfig } from "../src/cruzness-config.mjs";
 import { createExtensionPackage } from "../src/extension-package.mjs";
 import { loadExtensionPackages } from "../src/extensions.mjs";
+import frontend from "../extensions/frontend/extension.mjs";
+import security from "../extensions/security/extension.mjs";
 
 faker.seed(31);
 const identifier = () => faker.string.alphanumeric({ length: 10, casing: "lower" });
@@ -52,7 +54,11 @@ test("applies extension settings independently and reserves MCP names across pac
   await writeConfig({ [first.name]: { enabled: true, tools: { [role]: custom } } });
   const { extensions } = await readCruznessConfig(directory);
   const { name, ...config } = custom;
-  assert.deepEqual(extensions[first.name], { enabled: true, servers: [{ role, name, config }] });
+  assert.equal(extensions[first.name].enabled, true);
+  assert.deepEqual(
+    extensions[first.name].servers.filter((s) => !first.builtinNames.includes(s.name)),
+    [{ role, name, config }],
+  );
   assert.equal(extensions[second.name].enabled, false);
 
   await writeConfig({ [first.name]: { enabled: identifier() } });
@@ -63,6 +69,128 @@ test("applies extension settings independently and reserves MCP names across pac
     [second.name]: { tools: { [second.roles[0]]: { ...custom, name: `${name}_other` } } },
   });
   await assert.rejects(readCruznessConfig(directory), /reserved MCP name/);
+});
+
+test("SonarQube is opt-in, reserves its name and forwards remote settings by name", (t) => {
+  for (const sonarqube of [undefined, { enabled: false }]) {
+    assert.deepEqual(
+      security.normalize({ sonarqube }).map(({ name }) => name),
+      ["rea"],
+    );
+  }
+  for (const sonarqube of [
+    null,
+    true,
+    {},
+    { enabled: "false" },
+    { enabled: true, url: "invalid" },
+  ]) {
+    assert.throws(() => security.normalize({ sonarqube }), /extensions\.security\.sonarqube/);
+  }
+  const tools = { appsec: { ...custom, name: "sonarqube" } };
+  assert.throws(() => security.normalize({ tools }), /reserved MCP name/);
+
+  const previous = process.env.SONARQUBE_URL;
+  t.after(() => {
+    if (previous === undefined) delete process.env.SONARQUBE_URL;
+    else process.env.SONARQUBE_URL = previous;
+  });
+  process.env.SONARQUBE_URL = "https://sonarcloud.io";
+  const servers = security.normalize({ sonarqube: { enabled: true } });
+  const { command } = servers.find(({ name }) => name === "sonarqube").config;
+  assert.deepEqual(command.slice(-7), [
+    "-e",
+    "SONARQUBE_TOKEN",
+    "-e",
+    "SONARQUBE_URL",
+    "-e",
+    "SONARQUBE_ORG",
+    "sonarsource/sonarqube-mcp:1.34.0.5518",
+  ]);
+});
+
+test("frontend registers one project-aware imagetooling server with UI-only permissions", async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), "cruzness project $&-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  async function configure(imagetooling) {
+    await writeFile(
+      path.join(directory, "cruzness.yml"),
+      JSON.stringify({ extensions: { frontend: { enabled: true, imagetooling } } }),
+    );
+    return (await readCruznessConfig(directory)).extensions.frontend.servers;
+  }
+  function imageConfig(servers) {
+    const images = servers.filter(({ name }) => name === "imagetooling");
+    assert.equal(images.length, 1);
+    return images[0].config;
+  }
+  const defaults = await configure();
+  assert.deepEqual(imageConfig(defaults), {
+    type: "local",
+    protocol: "2026-07-28",
+    disabled: false,
+    command: [
+      "docker",
+      "run",
+      "-i",
+      "--rm",
+      "--workdir",
+      "/workspace",
+      "--mount",
+      `type=bind,src=${directory},dst=/workspace`,
+      "imagetooling",
+    ],
+  });
+  assert.equal(imageConfig(frontend.normalize()).disabled, true);
+
+  const override = {
+    type: "local",
+    command: ["docker", "run", "-i", "-v", "__PROJECT_DIRECTORY__:/app", "custom-image"],
+    protocol: "legacy",
+    enabled: true,
+    environment: { MODE: "test" },
+  };
+  const servers = await configure(override);
+  assert.deepEqual(imageConfig(servers), {
+    type: "local",
+    command: ["docker", "run", "-i", "-v", `${directory}:/app`, "custom-image"],
+    protocol: "legacy",
+    disabled: false,
+    environment: { MODE: "test" },
+  });
+  assert.equal(imageConfig(frontend.normalize({ imagetooling: override })).disabled, true);
+  for (const [role, rules] of Object.entries(frontend.agentPermissions(servers))) {
+    assert.equal(
+      rules.filter(({ action }) => action === "imagetooling_*").length,
+      role === "ui" ? 1 : 0,
+    );
+  }
+  const disabled = await configure({ enabled: false });
+  assert.equal(imageConfig(disabled).disabled, true);
+  assert.ok(
+    !frontend.agentPermissions(disabled).ui.some(({ action }) => action === "imagetooling_*"),
+  );
+  await assert.rejects(configure(null), /extensions\.frontend\.imagetooling/);
+  for (const invalid of [
+    { type: "remote", url: "https://example.test" },
+    { command: [] },
+    { command: [" "] },
+    { command: ["docker", 1] },
+    { enabled: "false" },
+    { disabled: true },
+    { protocol: "unknown" },
+    { cwd: " " },
+    { environment: { MODE: false } },
+  ]) {
+    await assert.rejects(
+      configure({ ...override, ...invalid }),
+      /extensions\.frontend\.imagetooling/,
+    );
+  }
+  for (const name of ["imagetooling", "imagetooling_extra"]) {
+    const tools = { ui: { ...override, name } };
+    assert.throws(() => frontend.normalize({ tools, imagetooling: override }), /reserved MCP name/);
+  }
 });
 
 test("validates untrusted definitions before building permissions or registering tools", () => {
@@ -77,12 +205,14 @@ test("validates untrusted definitions before building permissions or registering
     ],
     [{ [secondRole]: { ...custom, name: builtin } }, /reserved MCP name/],
   ]) {
-    assert.throws(() => extension.normalize(tools), message);
+    assert.throws(() => extension.normalize({ tools }), message);
   }
 });
 
 test("grants exact MCP actions and keeps custom servers isolated by role", () => {
-  const permissions = extension.agentPermissions(extension.normalize({ [secondRole]: custom }));
+  const permissions = extension.agentPermissions(
+    extension.normalize({ tools: { [secondRole]: custom } }),
+  );
   const actions = (role) => permissions[role].filter(({ resource }) => resource === "*");
   assert.deepEqual(actions(firstRole), [
     { action: "*", resource: "*", effect: "deny" },
@@ -98,7 +228,7 @@ test("grants exact MCP actions and keeps custom servers isolated by role", () =>
 
 test("rejects normalized namespace collisions before publishing any MCP server", async () => {
   const existing = `${custom.name.toUpperCase()}_other`;
-  const servers = extension.normalize({ [secondRole]: custom });
+  const servers = extension.normalize({ tools: { [secondRole]: custom } });
   const registered = new Map([[existing, {}]]);
   const context = {
     mcp: {
@@ -106,9 +236,9 @@ test("rejects normalized namespace collisions before publishing any MCP server",
         apply({ list: () => [...registered], set: (name, config) => registered.set(name, config) }),
     },
   };
-  await assert.rejects(extension.registerMcpServers(context, { servers }), /namespace collision/);
+  await assert.rejects(extension.registerMcpServers(context, servers), /namespace collision/);
   assert.deepEqual([...registered.keys()], [existing]);
   registered.clear();
-  await extension.registerMcpServers(context, { servers });
+  await extension.registerMcpServers(context, servers);
   assert.deepEqual([...registered.keys()], [custom.name, builtin]);
 });

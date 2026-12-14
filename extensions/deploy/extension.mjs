@@ -1,8 +1,6 @@
 import { createExtensionPackage } from "../../src/extension-package.mjs";
 
-// Dokploy ships with the package, like SonarQube in security: the URL and API
-// key come from the OpenCode process environment (see .env.example). Tags keep
-// the 500+ upstream tools to the read surface the release agent needs.
+// Limit the 500+ upstream tools to the tags the release agent needs.
 const dokploy = {
   type: "local",
   command: ["npx", "-y", "@dokploy/mcp@0.30.7"],
@@ -15,9 +13,6 @@ const dokploy = {
   disabled: false,
 };
 
-const builtinServers = {
-  dokploy: () => ({ ...dokploy }),
-};
 export default createExtensionPackage({
   name: "deploy",
   agentTools: {
@@ -38,6 +33,6 @@ export default createExtensionPackage({
       ],
     },
   },
-  builtinServers,
+  builtinServers: { dokploy },
   builtinRole: "release",
 });

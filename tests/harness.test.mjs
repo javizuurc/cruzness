@@ -106,12 +106,21 @@ describe("environment configuration", () => {
         `${file} must stay removed so the npm package loads without duplicate ids`,
       );
     }
-    await assert.rejects(readFile(new URL("../opencode.json", import.meta.url)), {
-      code: "ENOENT",
-    });
-    await assert.rejects(readFile(new URL("../.opencode/opencode.json", import.meta.url)), {
-      code: "ENOENT",
-    });
+    // Local checkouts can load the plugin by path, but must not ship that path.
+    const tracked = spawnSync(
+      "git",
+      [
+        "ls-files",
+        "--",
+        "opencode.json",
+        "opencode.jsonc",
+        ".opencode/opencode.json",
+        ".opencode/opencode.jsonc",
+      ],
+      { cwd: new URL("../", import.meta.url), encoding: "utf8" },
+    );
+    assert.equal(tracked.status, 0, tracked.stderr);
+    assert.equal(tracked.stdout, "", "OpenCode configuration must stay local");
   });
 
   it("ships configuration sources without a byte-order mark", async () => {
@@ -150,7 +159,7 @@ describe("environment configuration", () => {
       assert.equal(git(["check-ignore", "--quiet", "cruzness.yml"]).status, 0);
       assert.equal(git(["ls-files", "--error-unmatch", "cruzness.yml"]).status, 1);
       assert.equal(git(["ls-files", "--error-unmatch", "cruzness.yml.example"]).status, 0);
-      for (const file of [".env", ".env.local"]) {
+      for (const file of [".env", ".env.local", "opencode.json", "opencode.jsonc"]) {
         assert.equal(git(["check-ignore", "--quiet", file]).status, 0, `${file} must be ignored`);
         assert.equal(
           git(["ls-files", "--error-unmatch", file]).status,

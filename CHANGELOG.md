@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Move `GITHUB_PERSONAL_ACCESS_TOKEN` from project `.env.local` to the OpenCode process environment.
+- Enable SonarQube separately with `extensions.security.sonarqube.enabled: true`. Keep `SONARQUBE_URL` for remote servers or Cloud; Docker Desktop defaults to local port 9000. Pin the MCP image and update REA to 6.10.1.
+- Override or disable the bundled image server via `extensions.frontend.imagetooling`.
+- Require `--trust-project` for global router setup. Preserve manual project overrides and apply active tier models to extension agents.
+- Validate YAML size, structure and router model settings before applying project configuration.
+
 ## 1.2.0 — 2026-12-12
 
 - Integrate `opencode-model-router` via `cruzness.yml`, including trusted global setup, decision models, terminal status and `/direct` for one-message bypass.

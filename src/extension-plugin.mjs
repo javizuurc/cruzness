@@ -16,7 +16,7 @@ export async function registerExtensions(context, settings, Skill) {
     });
     if (!enabled) continue;
 
-    await extension.registerMcpServers(context, { servers, directory: context.location.directory });
+    await extension.registerMcpServers(context, servers);
     await registerExtensionContent(
       context,
       extension,

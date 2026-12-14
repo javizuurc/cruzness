@@ -9,6 +9,17 @@ const nativeActions = [
   "opencode_read_mcp_resource",
 ];
 
+export function validateLocalCommand(command, label) {
+  if (
+    !Array.isArray(command) ||
+    !command.length ||
+    command.some((arg) => typeof arg !== "string") ||
+    !command[0].trim()
+  ) {
+    throw new TypeError(`${label} local definition must have a non-empty command array of strings`);
+  }
+}
+
 function validateDefinition(label, role, value) {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new TypeError(`${label}.${role} must be a server definition, or an array of those`);
@@ -20,17 +31,7 @@ function validateDefinition(label, role, value) {
   if (type === "remote" && (typeof url !== "string" || !url.trim())) {
     throw new TypeError(`${label}.${role} remote definition must have a url string`);
   }
-  if (
-    type === "local" &&
-    (!Array.isArray(command) ||
-      !command.length ||
-      !command[0] ||
-      command.some((arg) => typeof arg !== "string"))
-  ) {
-    throw new TypeError(
-      `${label}.${role} local definition must have a non-empty command array of strings`,
-    );
-  }
+  if (type === "local") validateLocalCommand(command, `${label}.${role}`);
 }
 
 /**
@@ -51,7 +52,8 @@ export function createExtensionPackage({
   const builtinNames = Object.keys(builtinServers);
   const label = `extensions.${name}.tools`;
 
-  function normalize(tools = {}, reserved = []) {
+  function normalize(settings = {}, reserved = [], directory) {
+    const { tools = {} } = settings;
     if (typeof tools !== "object" || Array.isArray(tools) || tools === null) {
       throw new TypeError(`${label} must be a YAML mapping`);
     }
@@ -85,14 +87,16 @@ export function createExtensionPackage({
         servers.push({ role, name, config });
       }
     }
+    // Resolve once so registration and permissions use the same set of servers.
+    for (const [name, builtin] of Object.entries(builtinServers)) {
+      const config =
+        typeof builtin === "function" ? builtin(settings[name], directory) : { ...builtin };
+      if (config !== null) servers.push({ role: builtinRoles[name] ?? builtinRole, name, config });
+    }
     return servers;
   }
 
-  function agentPermissions(customServers) {
-    const servers = [
-      ...customServers,
-      ...builtinNames.map((name) => ({ name, role: builtinRoles[name] ?? builtinRole })),
-    ];
+  function agentPermissions(servers) {
     const permissions = {};
     for (const role of roles) {
       const rules = [
@@ -105,8 +109,8 @@ export function createExtensionPackage({
       ];
       if (!noAgentMcp.includes(role)) {
         const grants = agentMcpTools[role] ?? {};
-        for (const { role: owner, name } of servers) {
-          if (owner !== role || Object.hasOwn(grants, name)) continue;
+        for (const { role: owner, name, config } of servers) {
+          if (owner !== role || config.disabled || Object.hasOwn(grants, name)) continue;
           rules.push(
             allow(`${name}_*`),
             allow("opencode_list_mcp_resources", name),
@@ -122,24 +126,18 @@ export function createExtensionPackage({
     return permissions;
   }
 
-  function registerMcpServers(context, { servers, directory }) {
-    if (!servers.length && !builtinNames.length) return;
+  function registerMcpServers(context, servers) {
+    if (!servers.length) return;
     return context.mcp.transform((editor) => {
       const existing = editor.list().map(([name]) => ({ name, namespace: toolNamespace(name) }));
       // OpenCode matches flattened tool IDs case-insensitively.
-      for (const name of [...servers.map((server) => server.name), ...builtinNames]) {
+      for (const { name } of servers) {
         const conflict = existing.find(({ namespace }) => overlap(name, namespace));
         if (conflict) {
           throw new TypeError(`MCP namespace collision: ${name} overlaps ${conflict.name}`);
         }
       }
-      for (const { name, config } of servers) {
-        editor.set(name, config);
-      }
-      for (const name of builtinNames) {
-        const config = builtinServers[name];
-        editor.set(name, typeof config === "function" ? config(directory) : config);
-      }
+      for (const { name, config } of servers) editor.set(name, config);
     });
   }
 

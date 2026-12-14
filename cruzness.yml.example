@@ -14,6 +14,7 @@ router:
 extensions:
   frontend:
     enabled: false
+    # Optional imagetooling override: see extensions/frontend/README.md.
     tools:
       seo:
         name: my-seo
@@ -28,6 +29,8 @@ extensions:
           url: https://example.test/mcp
   security:
     enabled: false
+    sonarqube:
+      enabled: false
     tools:
       appsec:
         - name: my-security

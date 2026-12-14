@@ -63,18 +63,57 @@ Los MCPs integrados se cargan sin declararlos en `extensions.frontend.tools`.
 | Servidor              | Rol                              | Notas                                                                                                                                                                                |
 | --------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `playwright`          | UI (browser automation)          | siempre puesto con el frontend, vía `npx -y @playwright/mcp@latest`; lanza un navegador controlado por Playwright (no se configura en el yml)                                        |
-| `imagetooling`        | UI (transformación de imagen)    | siempre puesto con el frontend, monta el proyecto abierto en `/workspace` (no se configura en el yml)                                                                                |
+| `imagetooling`        | UI (transformación de imagen)    | por defecto monta el proyecto en `/workspace`; se puede sustituir o desactivar en `extensions.frontend.imagetooling`                                                                 |
 | `storybook`           | UI (componentes y documentación) | CruzNess arranca `storybook-mcp` como proceso local; Storybook debe estar sirviendo su índice en `http://localhost:6006/index.json`. El MCP puede descargar Chromium la primera vez. |
 | `open-pencil`         | UI (diseño visual)               | CruzNess arranca `@open-pencil/mcp` con `npx`; requiere tener OpenPencil abierto con un documento cargado.                                                                           |
 | `osp-marketing-tools` | SEO (keywords, contenido)        | siempre puesto con el frontend, vía Docker (`mcp/osp_marketing_tools`). El agente SEO lo usa; UI y analytics lo tienen denegado.                                                     |
 
-`sonarqube` no se declara aquí: es base del [paquete security](../security/README.md).
+`sonarqube` se habilita de forma opcional desde el [paquete security](../security/README.md).
 `docker` (infra genérica) y `brag` (skill de vídeo) siguen fuera del paquete.
 
 OpenCode deniega las herramientas por defecto a estos agentes. UI y SEO
 pueden leer, buscar y editar en el proyecto y cargar skills; Analytics solo
 puede leer. Cada rol accede a sus propios MCP y recursos. Ninguno tiene shell,
 delegación, Code Mode ni acceso implícito a los MCP globales.
+
+### Imagetooling
+
+Omite `extensions.frontend.imagetooling` para usar la imagen `imagetooling` con
+el protocolo `2026-07-28`, o usa `imagetooling: { enabled: false }` para
+desactivarla. Para sustituirla, define un servidor local en esa misma clave.
+El nombre `imagetooling` está reservado y no se admite en `tools.ui`.
+
+Ejemplo con Docker si tienes una imagen local `imagetooling:legacy`:
+
+```yaml
+extensions:
+  frontend:
+    enabled: true
+    imagetooling:
+      type: local
+      protocol: legacy
+      command:
+        - docker
+        - run
+        - -i
+        - --rm
+        - --workdir
+        - /workspace
+        - --mount
+        - "type=bind,src=__PROJECT_DIRECTORY__,dst=/workspace"
+        - imagetooling:legacy
+```
+
+Con un servicio `imagetooling` de Docker Compose, configura el montaje en
+`compose.yaml` y sustituye `command` por:
+
+```yaml
+command: ["docker", "compose", "run", "--rm", "-T", "imagetooling"]
+```
+
+Cada elemento de `command` es un argumento. CruzNess sustituye
+`__PROJECT_DIRECTORY__` por la ruta del proyecto. `protocol` admite `legacy`,
+`auto` y `2026-07-28`. Puedes indicar `cwd` y un mapa `environment` de cadenas.
 
 ## Cada usuario define lo suyo
 

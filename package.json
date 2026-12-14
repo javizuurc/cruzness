@@ -26,6 +26,8 @@
     "extensions/*/REGISTRY.md",
     "extensions/*/README.md",
     "README.md",
+    "ARCHITECTURE.md",
+    "CHANGELOG.md",
     "cruzness.yml.example",
     ".env.example"
   ],

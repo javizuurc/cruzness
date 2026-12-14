@@ -5,8 +5,8 @@ este documento solo recoge lo específico de seguridad. El [paquete frontend](..
 es la implementación de referencia.
 
 Dos agentes (`appsec` y `pentest`), una skill vendorizada (`threat-model`),
-`security-review` en el baseline core, REA y SonarQube integrados, y MCPs opcionales que
-declares bajo `extensions.security.tools`. No es un escáner por sí mismo; conecta los que el
+`security-review` en el baseline core, REA integrado, SonarQube opt-in y MCPs
+opcionales que declares bajo `extensions.security.tools`. No es un escáner por sí mismo; conecta los que el
 usuario tenga y verifica sus hallazgos.
 
 ## Principios
@@ -43,7 +43,7 @@ extensions:
         url: http://127.0.0.1:9876/mcp
 ```
 
-- Con `extensions.security.enabled: true`, REA y SonarQube se registran siempre.
+- Con `extensions.security.enabled: true`, REA se registra siempre. SonarQube es opt-in con `extensions.security.sonarqube.enabled: true`.
   `extensions.security.tools` solo añade extras: Semgrep, Trivy, un SaaS o Burp/ZAP.
   REA se descarga con `npx` al iniciar su servidor; no requiere declararlo en el YAML.
   Los extras que necesitan binario o cuenta los instalas tú.
@@ -57,10 +57,10 @@ extensions:
 Dos especialistas con MCPs disjuntos, igual que frontend. No hay un tercero de
 cloud: IaC, contenedores y cloud pertenecen a Deploy, no a Security.
 
-| Agente  | Fichero                                 | MCPs                                                                                       | Skills                                                                                                                                                                    | Cobertura                                                                                                 |
-| ------- | --------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| AppSec  | `extensions/security/agents/appsec.md`  | `rea` y `sonarqube` (base), más `extensions.security.tools.appsec` (Semgrep, Trivy o SaaS) | `security-review`, `threat-model`, `owasp-security`, `differential-review`, `codeql`, `semgrep`, `sarif-parsing`, `supply-chain-risk-auditor`, `fp-check`, `cvss-scoring` | Revisión de código, authn/authz, secretos, dependencias, IaC, threat modeling y reverse engineering local |
-| Pentest | `extensions/security/agents/pentest.md` | Ningún MCP requerido                                                                       | Ninguna skill requerida                                                                                                                                                   | Revisión de evidencia dinámica existente de un objetivo autorizado                                        |
+| Agente  | Fichero                                 | MCPs                                                                                        | Skills                                                                                                                                                                    | Cobertura                                                                                                 |
+| ------- | --------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| AppSec  | `extensions/security/agents/appsec.md`  | `rea`, `sonarqube` (opt-in), más `extensions.security.tools.appsec` (Semgrep, Trivy o SaaS) | `security-review`, `threat-model`, `owasp-security`, `differential-review`, `codeql`, `semgrep`, `sarif-parsing`, `supply-chain-risk-auditor`, `fp-check`, `cvss-scoring` | Revisión de código, authn/authz, secretos, dependencias, IaC, threat modeling y reverse engineering local |
+| Pentest | `extensions/security/agents/pentest.md` | Ningún MCP requerido                                                                        | Ninguna skill requerida                                                                                                                                                   | Revisión de evidencia dinámica existente de un objetivo autorizado                                        |
 
 `security/appsec` puede leer y buscar en el proyecto, cargar skills y usar sus
 MCP asignados. `security/pentest` solo puede leer archivos del proyecto:
@@ -111,30 +111,22 @@ Recomendación sin coste adicional: REA (base) + `semgrep` + `trivy`. Añadir Sn
 contratado; Socket si el problema es la cadena de suministro; GitGuardian solo si
 la organización lo usa.
 
-### SonarQube (base)
+### SonarQube (opt-in)
 
-Se registra siempre que el paquete está activo; no se declara en `cruzness.yml`.
-Requiere Docker y dos variables del entorno, documentadas en `.env.example`:
+Activa `extensions.security.sonarqube.enabled: true` junto con el paquete.
+Si omites la opción o la pones a `false`, no se registra el MCP ni se conceden
+permisos a AppSec. Requiere Docker y usa `sonarsource/sonarqube-mcp:1.34.0.5518`.
 
-- `SONARQUBE_TOKEN`: token de tipo USER (Server) o de Cloud.
-- `SONARQUBE_URL`: URL del servidor (también en Cloud).
-- `SONARQUBE_ORG`: opcional; solo en Cloud, cuando el token no puede listar
-  organizaciones (error "Failed to list SonarQube Cloud organizations").
+Configura las variables en el entorno del proceso de OpenCode (ver [`.env.example`](../../.env.example)):
 
-El MCP corre en un contenedor, así que la misma configuración sirve para un
-servidor local o para Cloud; solo cambia `SONARQUBE_URL` (y el token, que debe
-ser USER del servidor correspondiente):
+- `SONARQUBE_TOKEN`: token de usuario del servidor correspondiente o de Cloud.
+- `SONARQUBE_URL`: por defecto, `http://host.docker.internal:9000` en Docker Desktop.
+  En Linux usa una dirección accesible desde el contenedor. Para Cloud usa
+  `https://sonarcloud.io` y para un servidor remoto, su URL.
+- `SONARQUBE_ORG`: solo para Cloud si el token no puede listar organizaciones.
 
-- Local con Docker Desktop: `http://host.docker.internal:9000`; `localhost` sería el propio contenedor, no tu máquina.
-- Local en Linux: la IP del host en el puente Docker (p. ej. `http://172.17.0.1:9000`).
-- Cloud o remoto: `https://sonarcloud.io` o la URL de tu servidor; `SONARQUBE_ORG` solo aplica aquí.
-
-En un servidor local, cambia la contraseña por defecto de `admin` y genera el token en My Account → Security.
-
-Esas variables se pasan al contenedor (`-e SONARQUBE_TOKEN -e SONARQUBE_URL -e
-SONARQUBE_ORG`); no hay secretos en el repositorio. El servidor no se puede
-desactivar desde el yml: si faltan las variables, el MCP falla al conectar y el
-resto de agentes sigue funcionando.
+Si falta el token o el servidor no está accesible, el MCP falla al conectar y
+el resto de agentes sigue funcionando.
 
 El contenedor oficial `sonarsource/sonarqube-mcp` expone issues, quality gates,
 security hotspots, dependency risks, cobertura, proyectos, reglas, fuentes y
@@ -145,7 +137,7 @@ no es una opción del yml.
 ### Otras herramientas
 
 `extensions.security.tools.appsec` y `extensions.security.tools.pentest` siguen disponibles para
-Snyk, Socket, GitGuardian, Burp o ZAP. Son opcionales; REA y SonarQube no.
+Snyk, Socket, GitGuardian, Burp o ZAP. Son opcionales; REA siempre está disponible.
 
 ### Pentest, opt-in
 
@@ -261,11 +253,11 @@ Elegir uno por categoría: `gitleaks` **o** `trufflehog`; `osv-scanner` **o**
 ## Estado y límites
 
 - El paquete está implementado. Al activarlo registra los dos agentes, la skill
-  vendored y las 8 externas desde la caché, y SonarQube; los escáneres extra
+  vendored y las 8 externas desde la caché; SonarQube es opt-in y los escáneres extra
   solo si los declaras. No instala binarios.
 - Las skills externas se descargan del lock con revisión humana previa;
   `insecure-defaults` sigue fuera porque upstream no publica `SKILL.md`.
-- SonarQube, Snyk, Socket, GitGuardian y Semgrep no se prueban en CI: son
+- SonarQube (opt-in), Snyk, Socket, GitGuardian y Semgrep no se prueban en CI: son
   servicios o binarios externos. Los tests cubren configuración, registro,
   permisos y el contenido de agentes y skills.
 - Los permisos de estos agentes se registran en OpenCode con denegación por

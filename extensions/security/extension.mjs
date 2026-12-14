@@ -1,37 +1,39 @@
 import { createExtensionPackage } from "../../src/extension-package.mjs";
 
-// REA and SonarQube are part of the package, not yml options. SonarQube's
-// token, URL and optional org come from the OpenCode process environment
-// (see .env.example).
+// REA is always available; SonarQube is an explicit project opt-in.
 const rea = {
   type: "local",
   command: ["npx", "-y", "rea-agents@6.10.1", "mcp"],
   disabled: false,
 };
 
-const sonarqube = {
-  type: "local",
-  command: [
-    "docker",
-    "run",
-    "-i",
-    "--rm",
-    "--init",
-    "-e",
-    "SONARQUBE_TOKEN",
-    "-e",
-    "SONARQUBE_URL",
-    "-e",
-    "SONARQUBE_ORG",
-    "sonarsource/sonarqube-mcp",
-  ],
-  disabled: false,
-};
+function sonarqube(settings) {
+  if (settings === undefined) return null;
+  if (typeof settings?.enabled !== "boolean" || Object.keys(settings).length !== 1) {
+    throw new TypeError("extensions.security.sonarqube only accepts enabled: true or false");
+  }
+  if (!settings.enabled) return null;
+  return {
+    type: "local",
+    command: [
+      "docker",
+      "run",
+      "-i",
+      "--rm",
+      "--init",
+      "-e",
+      "SONARQUBE_TOKEN",
+      "-e",
+      process.env.SONARQUBE_URL?.trim()
+        ? "SONARQUBE_URL"
+        : "SONARQUBE_URL=http://host.docker.internal:9000",
+      "-e",
+      "SONARQUBE_ORG",
+      "sonarsource/sonarqube-mcp:1.34.0.5518",
+    ],
+  };
+}
 
-const builtinServers = {
-  rea: () => ({ ...rea }),
-  sonarqube: () => ({ ...sonarqube }),
-};
 export default createExtensionPackage({
   name: "security",
   agentTools: {
@@ -40,6 +42,6 @@ export default createExtensionPackage({
   },
   noAgentMcp: ["pentest"],
   singleRoles: ["pentest"],
-  builtinServers,
+  builtinServers: { rea, sonarqube },
   builtinRole: "appsec",
 });

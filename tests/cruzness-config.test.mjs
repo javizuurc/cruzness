@@ -258,6 +258,12 @@ describe("CruzNess project configuration", () => {
     for (const presets of [[], "inert", { custom: [] }, { custom: { fast: "local/test" } }]) {
       await assert.rejects(read({ overrides: { presets } }), /router.overrides.presets/);
     }
+    for (const subagentTiers of [null, [], "medium", { "frontend/ui": false }, { "": "fast" }]) {
+      await assert.rejects(
+        read({ overrides: { subagentTiers } }),
+        /router.overrides.subagentTiers/,
+      );
+    }
     for (const value of ["", "local", "/test", "local/", " local/test", "local/test model", 1]) {
       await assert.rejects(read({ models: { classifier: value } }), /router.models.classifier/);
       await assert.rejects(
@@ -286,6 +292,25 @@ describe("CruzNess project configuration", () => {
       model: "local/namespace/model#variant",
     });
     assert.deepEqual(overrides.routing.classifier, { model: "local/decision" });
+  });
+
+  it("applies model overrides only to the selected preset when YAML aliases share a mapping", async (t) => {
+    const directory = await scratchDirectory();
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    await writeFile(
+      path.join(directory, "cruzness.yml"),
+      `router:
+  overrides:
+    activePreset: selected
+    presets:
+      base: &base { fast: { model: local/base } }
+      selected: *base
+  models: { fast: local/selected }
+`,
+    );
+    const { presets } = (await readCruznessConfig(directory)).router.overrides;
+    assert.equal(presets.base.fast.model, "local/base");
+    assert.equal(presets.selected.fast.model, "local/selected");
   });
 
   it("reads the selected SDD development profile", async () => {

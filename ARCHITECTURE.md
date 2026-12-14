@@ -53,7 +53,6 @@ A simplified view of the folder structure.
   README.md            # global/per-project plugin setup
   package.json         # npm package manifest and runtime dependencies
   plugin/              # OpenCode server and TUI package entry points
-  .opencode/plugins/   # notifications adapter; CruzNess ships as the npm package
   cruzness.yml.example # tracked project preference template
   skills/              # base skills, registered by the cruzness plugin through the SDK
   src/                 # config, extension-package pattern, and skill-file helpers
@@ -76,13 +75,15 @@ A simplified view of the folder structure.
   notifications and optional router status.
 - `src/model-router.mjs`: splits `router.overrides` into project and trusted
   settings. On load it syncs only the project JSONC file and, when enabled,
-  loads `opencode-model-router/server.ts`. Upstream owns
-  delegation, agents, commands and permissions. `/direct` gates its prompt and
+  loads `opencode-model-router/server.ts`. Extension agents use `mode: all`,
+  so CruzNess applies their effective tier models after router setup.
+  `/direct` gates the router's prompt and
   context hooks by message metadata without toggling shared bypass state.
   For decision models, the adapter translates the pinned host classifier's
   single and batch questions to `experimental.generate.decisions`. The router
   still handles filtering, classification rules, voting, timeouts and fallback.
-- `scripts/setup-router.mjs`: the only writer of global router settings.
+- `scripts/setup-router.mjs`: the only writer of global router settings. Applying
+  project settings requires `--trust-project`.
   Project startup cannot change classifier destinations or trusted commands.
 - `src/router-tui.mjs`: reads status preferences via RPC and loads the upstream
   TUI entry when enabled.
@@ -90,8 +91,9 @@ A simplified view of the folder structure.
   its agents, cached skills from `skills-lock.json`, and MCPs through the OpenCode plugin SDK only
   when `extensions.frontend.enabled` is true.
 - `extensions/security/`: optional appsec/pentest package; CruzNess
-  registers its agents, skills, SonarQube, and any declared extras only when
-  `extensions.security.enabled` is true.
+  registers its agents and skills only when `extensions.security.enabled` is
+  true; SonarQube requires the additional
+  `extensions.security.sonarqube.enabled` opt-in.
 - `extensions/deploy/`: optional CI/release package; CruzNess registers its
   agents, skills, Dokploy, and any declared extras only when
   `extensions.deploy.enabled` is true.
@@ -101,9 +103,8 @@ A simplified view of the folder structure.
   OpenCode wiring, ignored by `knip`, and observability records live in
   OpenCode's global config directory (`~/.config/opencode/cruzness/observability/`),
   shared across projects and outside every repository.
-- `.opencode/plugins/`: notifications adapter only. CruzNess and optional
-  third-party plugins are installed separately through OpenCode's package
-  plugin configuration, avoiding duplicate local/global discovery.
+- Local OpenCode config files are ignored in this checkout. Load the plugin
+  through the package entry points rather than duplicate local adapters.
 
 ## 04 Extension Packages
 
@@ -132,15 +133,17 @@ extensions:
         url: https://example.test/mcp
 ```
 
-- `extensions.<name>.enabled` is a boolean and the only switch: `false` or absent registers
-  no agents, skills, or MCPs. Reload OpenCode after changing it or
-  `<name>.tools`.
+- `extensions.<name>.enabled` controls the whole package: `false` or absent
+  registers no agents, skills, or MCPs. Reload OpenCode after changing settings.
+- Built-in servers can have package-specific settings, such as
+  `extensions.frontend.imagetooling` and `extensions.security.sonarqube`.
+  Their names stay reserved even when disabled.
 - `<name>.tools` maps role → one definition or a list; a single-cardinality role
   rejects a list. A definition is `type: remote` with `url` or `type: local` with
   `command`.
 - MCP names match `^[a-z0-9][a-z0-9_-]*$`, must not repeat, and must not collide
   with a builtin server or another role (the `_` prefix is compared too). A name
-  is unique across packages: declare SonarQube in one package, not in two.
+  is unique across packages.
 - Legacy keys are rejected with an explicit error naming the replacement; they
   are never accepted silently.
 
@@ -225,8 +228,9 @@ CruzNess has no standalone runtime. Execution behaviour belongs to OpenCode; its
    it registers none of the optional package. External frontend skills download
    into `.cruzness/cache/extensions/frontend/`, which OpenCode discovers without a second copy.
    Security follows the same contract: it registers the appsec and
-   pentest agents, their skills, SonarQube, and any MCPs declared under
-   `extensions.security.tools` only when `extensions.security.enabled` is true. Deploy does the
+   pentest agents, their skills, REA, and any MCPs declared under
+   `extensions.security.tools` only when `extensions.security.enabled` is true. SonarQube
+   also requires `extensions.security.sonarqube.enabled`. Deploy does the
    same with its ci and release agents, Dokploy, and `extensions.deploy.tools`. Every optional
    package follows the same [contract](#04-extension-packages).
 4. The developer invokes an agent; OpenCode executes the task.
