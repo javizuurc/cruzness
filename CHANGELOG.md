@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.0 — 2026-12-14
 
 - Move `GITHUB_PERSONAL_ACCESS_TOKEN` from project `.env.local` to the OpenCode process environment.
 - Enable SonarQube separately with `extensions.security.sonarqube.enabled: true`. Keep `SONARQUBE_URL` for remote servers or Cloud; Docker Desktop defaults to local port 9000. Pin the MCP image and update REA to 6.10.1.
