@@ -11,7 +11,7 @@ Start from the same setup across repositories instead of configuring each one fr
 ## What you get
 
 - One npm plugin install, global or per project.
-- Context Mode and Ponytail are separate optional plugins.
+- Context Mode and Ponytail are included and loaded by default.
 - MCP servers configured and distributed by the CruzNess plugin.
 - Base skills (`find-skills`, `security-review`, `skill-*`, doc design, work-unit commits) registered by the plugin, so the baseline reads them without copying files.
 - Local OpenCode plugin for project notification preferences.
@@ -62,14 +62,9 @@ To load it only in one project, add it to that project's `opencode.json`:
 
 Create `cruzness.yml` in each project root, using the bundled `cruzness.yml.example` as a starting point. The plugin reads only `cruzness.yml`; project settings remain separate from the globally installed plugin.
 
-Run CruzNess's plugin setup once to enable Context Mode and Ponytail:
-
-```sh
-npx --yes --package=@javizuurc/cruzness cruzness-setup-plugins
-```
-
-The setup checks project configuration and the global OpenCode plugin list
-before installing each package, and skips anything already present.
+Context Mode and Ponytail are bundled and load with CruzNess. If your project or
+global OpenCode configuration lists either plugin separately, remove that entry;
+CruzNess refuses to load while a standalone copy is configured.
 
 For local development, run `npm install` in this repository and add `"./"` to
 the `plugins` list of its local `opencode.json`. This checkout ignores
@@ -78,8 +73,8 @@ the `plugins` list of its local `opencode.json`. This checkout ignores
 When migrating a project that copied the old baseline, remove the local
 `.opencode/plugins/cruzness.js`, `cruzness-frontend.js`, `cruzness-security.js`,
 and `cruzness-notifications/` adapters before enabling the package.
-Context Mode and Ponytail are not bundled as local adapters; the setup command
-manages them without creating duplicate project/global installations.
+Context Mode and Ponytail are loaded from CruzNess's dependencies rather than
+local adapters.
 
 ## Success metrics
 
@@ -115,7 +110,7 @@ chats:
   delete_days: 30
 ```
 
-With `notifications: true`, CruzNess plays its fixed sound after a successful task only when the client has focus (TUI: `done`, Desktop: default sound), and shows a system notification when it is in the background. The sound is not configurable via `cruzness.yml`. `false` turns off CruzNess alerts in both clients; OpenCode's built-in alerts have their own settings.
+With `notifications: true`, CruzNess shows a system notification when the client is in the background after a successful task and never plays a sound. `false` turns off CruzNess notifications in both clients; OpenCode's built-in alerts have their own settings.
 
 `chats.delete_days` keeps chat hygiene: on startup the plugin deletes sessions of the current project older than that many days, always preserving pinned sessions. It is retention, not a full wipe, and it never touches the context-mode store. Omit it or set it to `null` to disable pruning.
 

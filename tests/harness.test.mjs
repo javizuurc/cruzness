@@ -48,7 +48,7 @@ describe("environment configuration", () => {
     assert.ok(!config.includes("frontend_mcp"), "no legacy frontend_mcp key");
   });
 
-  it("keeps third-party plugins optional and avoids local duplicate adapters", async () => {
+  it("bundles third-party plugins and avoids local duplicate adapters", async () => {
     const packageJson = JSON.parse(
       await readFile(new URL("../package.json", import.meta.url), "utf8"),
     );
@@ -58,9 +58,7 @@ describe("environment configuration", () => {
     assert.equal(packageJson.exports["./tui"], "./plugin/tui.js");
     assert.equal(packageJson.exports["./gui-experimental"], "./plugin/gui-experimental.cjs");
     assert.equal(packageJson.bin["cruzness-setup-development"], "./scripts/setup-development.mjs");
-    assert.equal(packageJson.bin["cruzness-setup-plugins"], "./scripts/setup-plugins.mjs");
     assert.ok(packageJson.files.includes("scripts/setup-development.mjs"));
-    assert.ok(packageJson.files.includes("scripts/setup-plugins.mjs"));
     assert.equal(packageJson.dependencies["@opencode/plugin"], "2.4.4");
     assert.equal(packageJson.repository.url, "https://github.com/javizuurc/cruzness.git");
     const publishWorkflow = await readFile(
@@ -69,8 +67,8 @@ describe("environment configuration", () => {
     );
     assert.match(publishWorkflow, /id-token:\s*write/);
     assert.match(publishWorkflow, /npm publish --access public/);
-    assert.equal(packageJson.dependencies["context-mode"], undefined);
-    assert.equal(packageJson.dependencies["@dietrichgebert/ponytail"], undefined);
+    assert.equal(packageJson.dependencies["context-mode"], "2.2.4");
+    assert.equal(packageJson.dependencies["@dietrichgebert/ponytail"], "5.3.3");
     for (const file of ["context-mode.js", "ponytail.js"]) {
       await assert.rejects(readFile(new URL(`../.opencode/plugins/${file}`, import.meta.url)), {
         code: "ENOENT",
@@ -80,6 +78,7 @@ describe("environment configuration", () => {
     assert.match(packageServer, /id:\s*"cruzness"/);
     assert.match(packageServer, /registerCruznessMcpServers/);
     assert.match(packageServer, /registerExtensions/);
+    assert.match(packageServer, /registerBundledPlugins/);
     const packageTui = await readFile(new URL("../plugin/tui.js", import.meta.url), "utf8");
     assert.match(packageTui, /@opencode\/plugin\/tui/);
     assert.match(
@@ -88,12 +87,17 @@ describe("environment configuration", () => {
     );
     assert.doesNotMatch(packageTui, /gui-experimental\.cjs/);
     assert.match(packageTui, /onTaskCompletion/);
-    assert.match(packageTui, /sound:\s*\{\s*name:\s*"done",\s*when:\s*"focused"\s*\}/);
+    assert.match(packageTui, /sound:\s*false/);
+    assert.doesNotMatch(packageTui, /name:\s*"done"/);
     assert.doesNotMatch(
       await readFile(new URL("../plugin/index.js", import.meta.url), "utf8"),
       /gui-experimental\.cjs/,
     );
     assert.match(
+      await readFile(new URL("../plugin/gui-experimental.cjs", import.meta.url), "utf8"),
+      /sound:\s*false/,
+    );
+    assert.doesNotMatch(
       await readFile(new URL("../plugin/gui-experimental.cjs", import.meta.url), "utf8"),
       /sound:\s*true/,
     );

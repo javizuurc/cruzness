@@ -8,7 +8,6 @@
   },
   "bin": {
     "cruzness-setup-development": "./scripts/setup-development.mjs",
-    "cruzness-setup-plugins": "./scripts/setup-plugins.mjs",
     "cruzness-setup-router": "./scripts/setup-router.mjs"
   },
   "files": [
@@ -16,7 +15,6 @@
     "src/",
     "skills/",
     "scripts/setup-development.mjs",
-    "scripts/setup-plugins.mjs",
     "scripts/setup-router.mjs",
     "scripts/skills-registry.mjs",
     "extensions/*/extension.mjs",
@@ -39,7 +37,7 @@
   },
   "scripts": {
     "test": "node --test \"tests/*.test.mjs\"",
-    "test:unit": "node --test \"tests/cruzness-config.test.mjs\" \"tests/model-router.test.mjs\" \"tests/chats-prune.test.mjs\" \"tests/extensions.test.mjs\" \"tests/metrics.test.mjs\" \"tests/benchmark.test.mjs\" \"tests/benchmark-report.test.mjs\" \"tests/benchmark-docs.test.mjs\" \"tests/setup-development.test.mjs\" \"tests/setup-plugins.test.mjs\" \"tests/skill-files.test.mjs\" \"tests/skills-registry.test.mjs\" \"tests/harness-benchmark.test.mjs\"",
+    "test:unit": "node --test \"tests/cruzness-config.test.mjs\" \"tests/model-router.test.mjs\" \"tests/chats-prune.test.mjs\" \"tests/extensions.test.mjs\" \"tests/metrics.test.mjs\" \"tests/benchmark.test.mjs\" \"tests/benchmark-report.test.mjs\" \"tests/benchmark-docs.test.mjs\" \"tests/setup-development.test.mjs\" \"tests/bundled-plugins.test.mjs\" \"tests/skill-files.test.mjs\" \"tests/skills-registry.test.mjs\" \"tests/harness-benchmark.test.mjs\"",
     "test:integration": "node --test \"tests/opencode-isolated.test.mjs\" \"tests/security-opencode.test.mjs\" \"tests/harness.test.mjs\"",
     "test:smoke": "node --test \"tests/smoke.test.mjs\"",
     "benchmark:harness": "node scripts/metrics/harness-benchmark.mjs",
@@ -53,7 +51,9 @@
     "setup:router": "node scripts/setup-router.mjs"
   },
   "dependencies": {
+    "@dietrichgebert/ponytail": "5.3.3",
     "@opencode/plugin": "2.4.4",
+    "context-mode": "2.2.4",
     "opencode-model-router": "2.17.0",
     "yaml": "^2.9.1"
   },
@@ -65,9 +65,13 @@
     "oxlint": "^1.95.0"
   },
   "overrides": {
-    "cross-spawn": "7.1.0",
+    "cross-spawn": "7.1.2",
+    "effect": "4.1.0",
     "glob": "14.0.6",
-    "minimatch": "11.0.8"
+    "minimatch": "11.0.13",
+    "sigstore": "4.1.1",
+    "tar": "8.1.9",
+    "zod": "4.6.7"
   },
   "engines": {
     "node": ">=26.0.0"

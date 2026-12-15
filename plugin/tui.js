@@ -12,7 +12,7 @@ export default Plugin.define({
         context.attention.notify({
           ...notification,
           notification: { when: "blurred" },
-          sound: { name: "done", when: "focused" },
+          sound: false,
         }),
     );
     const stopStatus = await registerRouterStatus(context);

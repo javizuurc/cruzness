@@ -60,7 +60,7 @@ exports.default = {
           (notification, event) =>
             context.attention.notify({
               ...notification,
-              sound: true,
+              sound: false,
               id: `cruzness:${event.id}`,
               session: { server: "sidecar", id: event.data.sessionID },
             }),

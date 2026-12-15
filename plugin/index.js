@@ -1,4 +1,6 @@
 import { Plugin, Skill } from "@opencode/plugin";
+import contextMode from "context-mode";
+import ponytail from "@dietrichgebert/ponytail";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readCruznessConfig, registerCruznessMcpServers } from "../src/cruzness-config.mjs";
@@ -9,9 +11,18 @@ import { registerExtensions, registerSkills } from "../src/extension-plugin.mjs"
 import { readSkills } from "../src/skill-files.mjs";
 import { taskCompletionPreferences } from "../src/task-completion.mjs";
 import { recordToolInventory } from "../src/tool-inventory.mjs";
+import { registerBundledPlugins } from "../src/bundled-plugins.mjs";
 import { beginToolCall, recordToolUsage } from "../src/tool-usage.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+const bundledPlugins = [
+  { id: "context-mode", package: "context-mode", setup: (context) => contextMode.setup(context) },
+  {
+    id: "ponytail",
+    package: "@dietrichgebert/ponytail",
+    setup: (context) => ponytail.setup(context),
+  },
+];
 
 export default Plugin.define({
   id: "cruzness",
@@ -23,6 +34,7 @@ export default Plugin.define({
     });
 
     if (!directory) return;
+    const cleanupBundledPlugins = await registerBundledPlugins(context, bundledPlugins);
     await context.rpc.register(taskCompletionPreferences, {
       async taskComplete() {
         const config = await readCruznessConfig(directory);
@@ -56,6 +68,10 @@ export default Plugin.define({
       console.warn("CruzNess could not prune old chats", error);
     });
     await registerExtensions(context, config.extensions, Skill);
-    return registerModelRouter(context, config.router, config.extensions);
+    const cleanupModelRouter = await registerModelRouter(context, config.router, config.extensions);
+    return async () => {
+      await cleanupModelRouter?.();
+      await cleanupBundledPlugins();
+    };
   },
 });

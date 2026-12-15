@@ -71,6 +71,7 @@ A simplified view of the folder structure.
 - [`PRD.md`](PRD.md): frozen v1 scope and acceptance criteria.
 - `ARCHITECTURE.md`: this overview, kept in sync with the two above.
 - `plugin/index.js` and `plugin/tui.js`: npm package entry points; the server
+  entry loads the bundled Context Mode and Ponytail plugins;
   registers MCPs, skills, and enabled extensions, while the TUI part handles
   notifications and optional router status.
 - `src/model-router.mjs`: splits `router.overrides` into project and trusted

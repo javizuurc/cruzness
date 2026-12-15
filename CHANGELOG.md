@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Bundle Context Mode and Ponytail by default and remove the optional `cruzness-setup-plugins` setup command.
+- Keep background task-completion notifications but stop playing notification sounds in TUI and Desktop.
+
 ## 2.0.0 — 2026-12-14
 
 - Move `GITHUB_PERSONAL_ACCESS_TOKEN` from project `.env.local` to the OpenCode process environment.

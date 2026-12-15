@@ -2,13 +2,26 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { registerHooks } from "node:module";
 import { test } from "node:test";
-import plugin from "../plugin/index.js";
+const unregister = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === "context-mode" || specifier === "@dietrichgebert/ponytail") {
+      return {
+        url: "data:text/javascript,export%20default%20%7B%20async%20setup()%20%7B%7D%20%7D",
+        shortCircuit: true,
+      };
+    }
+    return nextResolve(specifier, context);
+  },
+});
+const { default: plugin } = await import("../plugin/index.js");
 
 async function setupPlugin(directory) {
   let contextHook;
   await plugin.setup({
     location: { directory },
+    plugin: { list: async () => ({ data: [] }) },
     mcp: { transform: (transform) => transform({ set() {} }) },
     skill: {
       transform: (transform) => transform({ get: () => undefined, add() {} }),
@@ -26,6 +39,7 @@ async function setupPlugin(directory) {
 }
 
 test("records only names supplied in every context snapshot", async (t) => {
+  t.after(unregister);
   const directory = await mkdtemp(path.join(tmpdir(), "tool-inventory-plugin-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const previousConfigDir = process.env.OPENCODE_CONFIG_DIR;
