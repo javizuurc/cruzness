@@ -78,9 +78,10 @@ delegación, Code Mode ni acceso implícito a los MCP globales.
 
 ### Imagetooling
 
-Omite `extensions.frontend.imagetooling` para usar la imagen `imagetooling` con
-el protocolo `2026-07-28`, o usa `imagetooling: { enabled: false }` para
-desactivarla. Para sustituirla, define un servidor local en esa misma clave.
+Omite `extensions.frontend.imagetooling` para usar la imagen pública
+`ghcr.io/javizuurc/imagetooling:latest` con el protocolo `2026-07-28`, o usa
+`imagetooling: { enabled: false }` para desactivarla. Para sustituirla, define
+un servidor local en esa misma clave.
 El nombre `imagetooling` está reservado y no se admite en `tools.ui`.
 
 Ejemplo con Docker si tienes una imagen local `imagetooling:legacy`:

@@ -18,7 +18,7 @@ const imagetoolingBase = {
     "/workspace",
     "--mount",
     "type=bind,src=__PROJECT_DIRECTORY__,dst=/workspace",
-    "imagetooling",
+    "ghcr.io/javizuurc/imagetooling:latest",
   ],
   disabled: false,
 };

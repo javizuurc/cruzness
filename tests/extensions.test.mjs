@@ -138,7 +138,7 @@ test("frontend registers one project-aware imagetooling server with UI-only perm
       "/workspace",
       "--mount",
       `type=bind,src=${directory},dst=/workspace`,
-      "imagetooling",
+      "ghcr.io/javizuurc/imagetooling:latest",
     ],
   });
   assert.equal(imageConfig(frontend.normalize()).disabled, true);
