@@ -1,6 +1,6 @@
 {
   "name": "@javizuurc/cruzness",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "OpenCode plugin with shared agents, skills, MCPs, and project-level CruzNess configuration",
   "repository": {
     "type": "git",
