@@ -36,47 +36,38 @@ Older records lack the newer fields. Therefore, `byCategory` is `unknown` for al
 | 9   | Efficient-exploration skill                                                                 | **ADOPT**                      | Added `skills/efficient-exploration/SKILL.md` with the exploration loop: symbols → outline → targeted fetch → validate. Top-level skills are auto-discovered from `skills/<id>/SKILL.md` by `src/skill-files.mjs`, so no registry refresh is needed.                                                                                                                                                                                                                                                                                                        |
 | 10  | Benchmark external alternatives                                                             | **REJECT for now**             | There is no controlled evidence yet. Avoid stacking semantic engines (Serena, Code Review Graph, Code Search Graph, RTK) before the before/after benchmark exists.                                                                                                                                                                                                                                                                                                                                                                                          |
 
-## Controlled pilot (2026-12-15)
+## Controlled pilot (2026-12-15, n=6 per arm)
 
-Design: task 1 (`metrics-pipeline-explanation`, read-only) from `metrics/tasks.md` with the prompt verbatim, model `opencode-go/subq-savant-1.4-free` fixed, three repetitions per arm in alternating order. Arm `before` is `0c4524d` (main, pre-change harness); arm `after` is `e12a90c` (this branch, with the efficient-exploration skill). Every run used a detached worktree with `node_modules` junctioned, an isolated `OPENCODE_CONFIG_DIR` so telemetry could be sliced per run, a minimal `cruzness.yml` (router enabled, no extensions) and `opencode run --standalone --auto --format json`. Exports were imported with `metrics-import.mjs` under one prompt hash; success comes from the task-1 rubric (all six checks required).
-
-| Rep | Arm    | Success | Steps | Root tool calls | Tokens (in+out) | Duration (s) |
-| --- | ------ | ------- | ----: | --------------: | --------------: | -----------: |
-| 1   | before | yes     |    48 |              26 |          90,080 |        636.8 |
-| 2   | before | no      |    11 |               5 |          22,649 |        128.2 |
-| 3   | before | no      |    13 |               6 |          28,709 |        369.8 |
-| 1   | after  | yes     |    18 |              10 |          31,741 |        186.1 |
-| 2   | after  | no      |    21 |              10 |          26,149 |        220.9 |
-| 3   | after  | yes     |    57 |              43 |          62,107 |        263.1 |
+Design: task 1 (`metrics-pipeline-explanation`, read-only) from `metrics/tasks.md` with the prompt verbatim, model `opencode-go/subq-savant-1.4-free` fixed, six repetitions per arm in alternating order. Arm `before` is `0c4524d` (main, pre-change harness); arm `after` is `e12a90c` (this branch, with the efficient-exploration skill). Every run used a detached worktree with `node_modules` junctioned, an isolated `OPENCODE_CONFIG_DIR` so telemetry could be sliced per run, a minimal `cruzness.yml` (router enabled, no extensions) and `opencode run --standalone --auto --format json`. Exports were imported with `metrics-import.mjs` under one prompt hash; success comes from the task-1 rubric (all six checks required), scored strictly. One `before` run (rep 5) ended with a runner error (exit 1, unknown child session) and counts as a failure even though its text covered the rubric.
 
 | Arm    | Success | Mean steps | Mean root calls | Mean tokens | Mean duration |
 | ------ | ------: | ---------: | --------------: | ----------: | ------------: |
-| before |     1/3 |       24.0 |            12.3 |      47,146 |       378.3 s |
-| after  |     2/3 |       32.0 |            21.0 |      39,999 |       223.4 s |
+| before |     2/6 |       19.5 |             9.2 |      35,778 |       294.9 s |
+| after  |     3/6 |       32.8 |            20.8 |      33,647 |       164.7 s |
 
 Whole-session-tree telemetry, `npm run report:tool-usage -- <before.jsonl> <after.jsonl>`:
 
-| Arm    | Calls | Sessions | read | shell | grep | glob | subagent | ctx_* |
-| ------ | ----: | -------: | ---: | ----: | ---: | ---: | -------: | ----: |
-| before |   173 |       12 |   79 |    42 |   13 |    7 |        8 |    22 |
-| after  |    80 |        5 |   41 |     0 |    9 |   10 |        2 |    17 |
+| Arm    | Calls | Sessions | read | grep | glob | shell | subagent | ctx_* |
+| ------ | ----: | -------: | ---: | ---: | ---: | ----: | -------: | ----: |
+| before |   245 |       22 |  114 |   24 |   10 |    44 |       14 |    35 |
+| after  |   150 |        9 |   93 |   19 |   11 |     3 |        3 |    19 |
 
-Total calls fell from 173 to 80 (-53.8%). Runs of three or more fell from 16 to 7 and the longest run from 17 to 9.
+Total calls fell from 245 to 150 (-38.8%). Runs of three or more fell from 24 to 13; the longest run rose from 17 to 24.
 
 How to read it:
 
-- **Success gate:** 1/3 to 2/3, no regression in this sample, but three repetitions cannot establish answer quality.
-- **Tokens and latency:** mean tokens -15% and mean duration -41%, with tree calls -54%.
-- **Aggregation vs real work:** root-session tool calls rose from 37 to 63 (+71%) while whole-tree calls fell 54%, because the before arm did much more work in child sessions (12 sessions vs 5). This is exactly the distinction the issue asked telemetry to expose.
+- **Success gate:** 2/6 to 3/6, no regression in this sample, but six repetitions cannot establish answer quality.
+- **Tokens and latency:** mean tokens -6% and mean duration -44%, with tree calls -39%.
+- **Aggregation vs real work:** mean root-session tool calls rose from 9.2 to 20.8 while whole-tree calls fell 39%, because the before arm spread much more work across child sessions (22 sessions vs 9). This is exactly the distinction the issue asked telemetry to expose.
 - **Cost:** the provider reports `cost: 0` for this free model; no verified USD billing is available, so no cost per success is claimed.
-- **Not conclusive:** variance is large (before rep 1 took 636.8 s vs 128.2 s for rep 2). `repeatedReads` (10 in after) is only comparable from now on because `targetHash` did not exist before. The full matrix (3 tasks x 3 repetitions x 2 setups) remains to be run.
+- **Not conclusive:** variance is large (durations ranged from 61 s to 637 s). `repeatedReads` is only comparable from now on because `targetHash` did not exist before. Tasks 2 and 3 of the standard matrix are already implemented in this tree, so they cannot be measured on this baseline; more paired repetitions of task 1 (or the follow-up and reliability suites) are the remaining path.
 
 ## Acceptance status
 
-| Criterion                                              | Status                         | Evidence                                                                                                                                                                                            |
-| ------------------------------------------------------ | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Telemetry distinguishes reduced work from aggregation  | **PARTIAL**                    | New category, `aggregationShare`, and `targetHash` fields exist. Nested aggregate calls remain invisible because of the host payload gap.                                                           |
-| Controlled before/after benchmark on the same task set | **PILOT RUN**                  | Six sessions (task 1 x 3 repetitions x before/after) with success, tokens, duration, root calls and whole-tree telemetry; see the pilot section. Not conclusive at n=3; the full matrix is pending. |
-| Decision documented per candidate                      | **DONE**                       | Every issue item has a decision above.                                                                                                                                                              |
-| No regression in task success                          | **No regression in the pilot** | Rubric success 1/3 to 2/3, mean tokens -15%, mean duration -41%, tree calls -54%. Existing suites still pass; n=3 cannot establish answer quality.                                                  |
-| Codebase-memory reason or measured improvement         | **DONE**                       | The index exists and is watched; awareness is the remaining hypothesis.                                                                                                                             |
+| Criterion                                              | Status                         | Evidence                                                                                                                                                                                                           |
+| ------------------------------------------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Telemetry distinguishes reduced work from aggregation  | **PARTIAL**                    | New category, `aggregationShare`, and `targetHash` fields exist. Nested aggregate calls remain invisible because of the host payload gap.                                                                          |
+| Controlled before/after benchmark on the same task set | **PILOT RUN**                  | Twelve sessions (task 1 x 6 repetitions x before/after) with success, tokens, duration, root calls and whole-tree telemetry; see the pilot section. Not conclusive at n=6; more tasks and repetitions are pending. |
+| Decision documented per candidate                      | **DONE**                       | Every issue item has a decision above.                                                                                                                                                                             |
+| No regression in task success                          | **No regression in the pilot** | Rubric success 2/6 to 3/6, mean tokens -6%, mean duration -44%, tree calls -39%. Existing suites still pass; n=6 cannot establish answer quality.                                                                  |
+| Codebase-memory reason or measured improvement         | **DONE**                       | The index exists and is watched; awareness is the remaining hypothesis.                                                                                                                                            |
