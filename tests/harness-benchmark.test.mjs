@@ -14,6 +14,7 @@ test("measures the static harness without a model", async () => {
   assert.equal(report.config.runs, 20);
   assert.deepEqual(report.baseSkills.ids, [
     "cognitive-doc-design",
+    "efficient-exploration",
     "find-skills",
     "security-review",
     "skill-creator",
@@ -47,10 +48,10 @@ test("measures the static harness without a model", async () => {
 test("prints JSON and a readable table", () => {
   const json = spawnSync(process.execPath, [cli, "--json"], { encoding: "utf8" });
   assert.equal(json.status, 0, json.stderr);
-  assert.equal(JSON.parse(json.stdout).baseSkills.count, 7);
+  assert.equal(JSON.parse(json.stdout).baseSkills.count, 8);
 
   const table = spawnSync(process.execPath, [cli], { encoding: "utf8" });
   assert.equal(table.status, 0, table.stderr);
   assert.match(table.stdout, /harness benchmark/i);
-  assert.match(table.stdout, /base skills\s+7,/);
+  assert.match(table.stdout, /base skills\s+8,/);
 });
