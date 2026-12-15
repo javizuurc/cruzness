@@ -8,6 +8,7 @@ export async function recordToolInventory(event, environment) {
     agent: event.agent,
     model: event.model ? `${event.model.providerID}/${event.model.id}` : null,
     tools: Object.keys(event.tools ?? {}).sort(),
+    toolCount: Object.keys(event.tools ?? {}).length,
   };
   await appendObservability("tool-inventory.jsonl", record, environment);
 }

@@ -67,6 +67,7 @@ test("records only names supplied in every context snapshot", async (t) => {
   );
   const [record] = output.trim().split("\n").map(JSON.parse);
   assert.deepEqual(record.tools, ["execute", "probe_allowed"]);
+  assert.equal(record.toolCount, 2);
   assert.ok(!record.tools.includes("probe_denied"));
   assert.equal(record.sessionID, "ses_context_fixture");
   assert.equal(record.agent, "build");

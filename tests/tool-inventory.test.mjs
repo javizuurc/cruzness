@@ -34,6 +34,7 @@ test("records only tool names and session correlation metadata, appending snapsh
     agent: "build",
     model: "provider/model",
     tools: ["a_tool", "z_tool"],
+    toolCount: 2,
   });
   assert.doesNotMatch(output, /private|description|secret|messages|prompt/);
 });
