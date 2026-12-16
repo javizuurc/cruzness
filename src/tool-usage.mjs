@@ -2,11 +2,12 @@ import { createHash } from "node:crypto";
 import { appendObservability } from "./observability.mjs";
 
 const pending = new Map();
+let sequence = 0;
 
 // shortcut: entries clear on execute.after; a call that never settles leaks
 // one entry until the plugin reloads.
 export function beginToolCall(event) {
-  pending.set(event.id, Date.now());
+  pending.set(event.id, { startedAt: Date.now(), sequence: ++sequence });
 }
 
 function getCategory(tool, namespace, command) {
@@ -18,13 +19,56 @@ function getCategory(tool, namespace, command) {
   if (["edit", "write", "patch"].includes(tool)) return "file-edit";
   if (tool !== "shell" || typeof command !== "string") return "tool";
 
-  const firstToken = command.trim().split(/\s+/, 1)[0]?.toLowerCase();
-  const allowed = ["git", "test", "build", "install", "python", "node", "search", "read", "list"];
-  return allowed.includes(firstToken) ? firstToken : "other";
+  const [head, ...rest] = command.trim().toLowerCase().split(/\s+/);
+  // `npm test`, `npm run build`: the action is the subcommand, not the manager.
+  const action = ["npm", "pnpm", "yarn", "bun"].includes(head)
+    ? rest[0] === "run"
+      ? rest[1]
+      : rest[0]
+    : head;
+  const category = action === "ci" ? "install" : action;
+  const allowed = [
+    "git",
+    "test",
+    "build",
+    "install",
+    "lint",
+    "python",
+    "node",
+    "search",
+    "read",
+    "list",
+  ];
+  return allowed.includes(category) ? category : "other";
 }
 
+// Counts segments outside quotes; `&&`/`||` are conditional, so this is an
+// upper bound on the commands actually run.
 function getCommandSegments(command) {
-  return command.split(/&&|\|\||[;|]/).filter((part) => part.trim() !== "").length;
+  let segments = 0;
+  let hasContent = false;
+  let quote;
+  for (let index = 0; index < command.length; index++) {
+    const char = command[index];
+    if (quote) {
+      if (char === quote) quote = undefined;
+      else if (char === "\\" && quote === '"') index++;
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      hasContent = true;
+    } else if (char === "\\") {
+      index++;
+      hasContent = true;
+    } else if ("\n;|&".includes(char)) {
+      if (hasContent) segments++;
+      hasContent = false;
+    } else if (char !== " " && char !== "\t" && char !== "\r") {
+      hasContent = true;
+    }
+  }
+  return segments + (hasContent ? 1 : 0);
 }
 
 function getTargetHash(input) {
@@ -35,7 +79,7 @@ function getTargetHash(input) {
 }
 
 export async function recordToolUsage(event, environment) {
-  const startedAt = pending.get(event.id);
+  const started = pending.get(event.id);
   pending.delete(event.id);
   const namespace = event.info?.options?.namespace;
   const command = event.tool === "shell" ? event.input?.command : undefined;
@@ -56,7 +100,9 @@ export async function recordToolUsage(event, environment) {
     ...(namespace ? { namespace } : {}),
     ...(event.tool === "skill" && event.input?.id ? { skill: event.input.id } : {}),
     status: event.status,
-    durationMs: startedAt === undefined ? null : Date.now() - startedAt,
+    durationMs: started === undefined ? null : Date.now() - started.startedAt,
+    // Records are appended on completion, so keep start order for run analysis.
+    ...(started ? { sequence: started.sequence } : {}),
   };
   await appendObservability("tool-usage.jsonl", record, environment);
 }

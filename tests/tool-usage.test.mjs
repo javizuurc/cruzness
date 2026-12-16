@@ -68,8 +68,11 @@ test("records one line per tool call with kind, skill id, status and duration", 
     skill: "ponytail",
     status: "completed",
     durationMs: lines[0].durationMs,
+    sequence: lines[0].sequence,
   });
   assert.equal(typeof lines[0].durationMs, "number");
+  assert.equal(typeof lines[0].sequence, "number");
+  assert.ok(lines[1].sequence > lines[0].sequence);
 
   assert.equal(lines[1].kind, "mcp");
   assert.equal(lines[1].namespace, "github");
@@ -79,6 +82,7 @@ test("records one line per tool call with kind, skill id, status and duration", 
   assert.equal(lines[2].namespace, undefined);
   assert.equal(lines[2].skill, undefined);
   assert.equal(lines[2].durationMs, null);
+  assert.equal(lines[2].sequence, undefined);
 
   assert.doesNotMatch(output, /private|prompt|search|secret|filePath/);
 });
@@ -89,7 +93,12 @@ test("records coarse shell intent and command segment count without raw command 
   const environment = { OPENCODE_CONFIG_DIR: directory };
   const pathOne = "private\\folder\\file.txt";
   const pathOther = "private/folder/other.txt";
-  const commands = ["git status && install package || echo done", "install package"];
+  const commands = [
+    "git status && install package || echo done",
+    'echo "a && b"',
+    "git status\ngit diff",
+    "npm test",
+  ];
 
   for (const [index, command] of commands.entries()) {
     await recordToolUsage(
@@ -121,14 +130,17 @@ test("records coarse shell intent and command segment count without raw command 
   const lines = output.trimEnd().split("\n").map(JSON.parse);
   assert.equal(lines[0].category, "git");
   assert.equal(lines[0].commandSegments, 3);
-  assert.equal(lines[1].category, "install");
+  // Quoted operators are text, not segments; a newline separates commands.
   assert.equal(lines[1].commandSegments, 1);
+  assert.equal(lines[2].commandSegments, 2);
+  // Package-manager subcommands carry the intent, not the manager name.
+  assert.equal(lines[3].category, "test");
   assert.equal(lines[0].targetHash, lines[1].targetHash);
   assert.equal(lines[0].targetHash.length, 12);
-  assert.notEqual(lines[0].targetHash, lines[2].targetHash);
+  assert.notEqual(lines[0].targetHash, lines[4].targetHash);
   assert.doesNotMatch(
     output,
-    /git status|install package|echo done|private|folder|file\.txt|other\.txt/,
+    /git status|install package|echo done|npm test|git diff|private|folder|file\.txt|other\.txt/,
   );
 });
 
