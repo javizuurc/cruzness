@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Record coarse tool categories, shell command segment counts and anonymized path hashes in tool-usage telemetry; add the `report:tool-usage` analysis CLI and efficient-exploration skill.
+- Report unanswerable telemetry metrics as `null` instead of zero, order call runs by start sequence, and count shell segments outside quotes.
 - Bundle Context Mode and Ponytail by default and remove the optional `cruzness-setup-plugins` setup command.
 - Keep background task-completion notifications but stop playing notification sounds in TUI and Desktop.
 
