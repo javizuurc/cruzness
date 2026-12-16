@@ -19,14 +19,14 @@ Use this skill when investigating an unfamiliar codebase or locating the impleme
 
 ## Decision Gates
 
-| Intent                            | Preferred tool                             | Fallback                           |
-| --------------------------------- | ------------------------------------------ | ---------------------------------- |
-| Find exact text                   | grep                                       | Search available files             |
-| Inspect a known file              | read                                       | —                                  |
-| Inspect many files or ranges      | Batch reads                                | Separate targeted reads            |
-| Understand a feature or call flow | explore / `router_explore`                 | Symbol search, then targeted reads |
-| Check repository state            | `router_git_context` / `router_git_status` | Available git status/context tools |
-| Validate work                     | `router_verify`                            | Relevant targeted test or check    |
+| Intent                            | Preferred tool                                                     | Fallback                                    |
+| --------------------------------- | ------------------------------------------------------------------ | ------------------------------------------- |
+| Find exact text                   | grep                                                               | Search available files                      |
+| Inspect a known file              | read                                                               | —                                           |
+| Inspect many files or ranges      | Batch reads                                                        | Separate targeted reads                     |
+| Understand a feature or call flow | explore subagent, or `router_explore` when the harness provides it | Symbol search, then targeted reads          |
+| Check repository state            | `router_git_context` when available, else `router_git_status`      | `git status` / `git diff` through the shell |
+| Verify a subagent's finished work | `router_verify` with the delegation's `vrf_` handle                | Re-run the relevant check yourself          |
 
 Use a single grep directly when it answers the question; do not force it through MCP. Tool names vary by session, so use only available tools.
 
@@ -35,8 +35,8 @@ Use a single grep directly when it answers the question; do not force it through
 1. Discover relevant symbols with `search_graph` when available; otherwise use grep or glob to locate likely files and symbols.
 2. Outline promising files with `get_file_outline` when available; otherwise inspect file structure with a focused read.
 3. Fetch only the needed implementation using `get_code_snippet` or `read`. Use `trace_path` to follow callers or callees when needed.
-4. For feature understanding, prefer `explore` or `router_explore` when available; otherwise follow relevant symbols and references manually.
-5. Validate conclusions or changes with `router_verify` when available, otherwise run the relevant targeted check.
+4. For feature understanding, prefer the `explore` subagent or `router_explore` when available; otherwise follow relevant symbols and references manually.
+5. Validate conclusions or changes by running the relevant targeted check. Use `router_verify` only to verify a subagent delegation that returned a `vrf_` handle; it does not validate code.
 
 ## Output Contract
 
