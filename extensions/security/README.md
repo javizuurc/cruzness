@@ -117,7 +117,7 @@ Activa `extensions.security.sonarqube.enabled: true` junto con el paquete.
 Si omites la opción o la pones a `false`, no se registra el MCP ni se conceden
 permisos a AppSec. Requiere Docker y usa `sonarsource/sonarqube-mcp:1.34.0.5518`.
 
-Configura las variables en el entorno del proceso de OpenCode (ver [`.env.example`](../../.env.example)):
+Por defecto, configura las variables en el entorno del proceso de OpenCode (ver [`.env.example`](../../.env.example)):
 
 - `SONARQUBE_TOKEN`: token de usuario del servidor correspondiente o de Cloud.
 - `SONARQUBE_URL`: por defecto, `http://host.docker.internal:9000` en Docker Desktop.
@@ -133,6 +133,48 @@ security hotspots, dependency risks, cobertura, proyectos, reglas, fuentes y
 duplicaciones con su configuración por defecto. Si quieres recortar contexto,
 añade `SONARQUBE_TOOLSETS` al `command` del servidor en [`extension.mjs`](extension.mjs);
 no es una opción del yml.
+
+### SonarQube local
+
+Para usar el servidor de Compose, activa este modo en `cruzness.yml`. Quita
+cualquier registro manual de `sonarqube` en `opencode.jsonc`: la extensión
+registra el MCP y monta el proyecto en solo lectura.
+
+```yaml
+extensions:
+  security:
+    enabled: true
+    sonarqube:
+      enabled: true
+      local: true
+```
+
+Desde el proyecto, apunta al [Compose del paquete](../../scripts/sonar/compose.sonar.local.yml).
+Si ya tienes una instancia, **antes del primer `up`** pon en `.env.local`
+su nombre de proyecto Compose (`SONAR_COMPOSE_PROJECT`), su red (`SONAR_NETWORK`)
+y la contraseña original de PostgreSQL (`SONAR_DB_PASSWORD`). Cambiar el nombre
+de proyecto selecciona otros volúmenes. Para una instalación nueva, el proyecto y
+la red se llaman `cruzness-sonarqube` por defecto; elige una contraseña propia.
+
+```powershell
+$compose = "node_modules/@javizuurc/cruzness/scripts/sonar/compose.sonar.local.yml"
+docker compose --env-file .env.local -f $compose --project-directory . up -d
+```
+
+En `http://localhost:9000`, crea o selecciona el proyecto cuya clave figura
+en `sonar.projectKey` de `sonar-project.properties`. Guarda en `.env.local`
+un token de usuario `SONARQUBE_MCP_TOKEN` para el MCP y un token de análisis
+`SONAR_TOKEN` para el scanner. El MCP admite `SONARQUBE_TOKEN` como respaldo
+y conecta a `http://sonarqube:9000` por la red de Compose.
+
+```powershell
+docker compose --env-file .env.local -f $compose --project-directory . --profile scan run --rm scanner
+```
+
+Para usar otra ruta, pasa el directorio del proyecto a `--project-directory`
+y su fichero a `--env-file`. El lanzador también admite esa ruta como primer
+argumento. Si cambias `SONAR_NETWORK` en el entorno, el valor de la sesión
+prevalece sobre el de `.env.local` en ambos comandos.
 
 ### Otras herramientas
 

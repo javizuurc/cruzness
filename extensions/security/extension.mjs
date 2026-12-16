@@ -1,4 +1,6 @@
+import { fileURLToPath } from "node:url";
 import { createExtensionPackage } from "../../src/extension-package.mjs";
+import { sonarqubeImage } from "./sonarqube.mjs";
 
 // REA is always available; SonarQube is an explicit project opt-in.
 const rea = {
@@ -7,12 +9,28 @@ const rea = {
   disabled: false,
 };
 
-function sonarqube(settings) {
+function sonarqube(settings, directory) {
   if (settings === undefined) return null;
-  if (typeof settings?.enabled !== "boolean" || Object.keys(settings).length !== 1) {
-    throw new TypeError("extensions.security.sonarqube only accepts enabled: true or false");
+  if (
+    typeof settings?.enabled !== "boolean" ||
+    Object.keys(settings).some((key) => !["enabled", "local"].includes(key)) ||
+    (Object.hasOwn(settings, "local") && typeof settings.local !== "boolean")
+  ) {
+    throw new TypeError(
+      "extensions.security.sonarqube only accepts enabled and optional local booleans",
+    );
   }
   if (!settings.enabled) return null;
+  if (settings.local) {
+    return {
+      type: "local",
+      command: [
+        "node",
+        fileURLToPath(new URL("../../scripts/sonar/run-sonarqube-mcp.mjs", import.meta.url)),
+        directory ?? ".",
+      ],
+    };
+  }
   return {
     type: "local",
     command: [
@@ -29,7 +47,7 @@ function sonarqube(settings) {
         : "SONARQUBE_URL=http://host.docker.internal:9000",
       "-e",
       "SONARQUBE_ORG",
-      "sonarsource/sonarqube-mcp:1.34.0.5518",
+      sonarqubeImage,
     ],
   };
 }

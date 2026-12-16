@@ -84,6 +84,8 @@ test("SonarQube is opt-in, reserves its name and forwards remote settings by nam
     {},
     { enabled: "false" },
     { enabled: true, url: "invalid" },
+    { enabled: true, local: "true" },
+    { enabled: true, local: true, extra: false },
   ]) {
     assert.throws(() => security.normalize({ sonarqube }), /extensions\.security\.sonarqube/);
   }
@@ -107,6 +109,12 @@ test("SonarQube is opt-in, reserves its name and forwards remote settings by nam
     "SONARQUBE_ORG",
     "sonarsource/sonarqube-mcp:1.34.0.5518",
   ]);
+  const local = security
+    .normalize({ sonarqube: { enabled: true, local: true } }, [], "C:/project")
+    .find(({ name }) => name === "sonarqube").config.command;
+  assert.equal(local[0], "node");
+  assert.match(local[1], /scripts[\\/]sonar[\\/]run-sonarqube-mcp\.mjs$/);
+  assert.equal(local[2], "C:/project");
 });
 
 test("frontend registers one project-aware imagetooling server with UI-only permissions", async (t) => {

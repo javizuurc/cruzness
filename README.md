@@ -301,8 +301,8 @@ how to provide credentials without committing them. SonarQube lives in the
 
 `extensions.security.enabled: true` enables the `appsec` and `pentest` agents and their
 skills (`threat-model` vendored plus 8 cached from `skills-lock.json`), plus REA.
-SonarQube requires the additional opt-in below, Docker and `SONARQUBE_TOKEN`.
-Set `SONARQUBE_URL` for Cloud or a remote server; the Docker Desktop default is
+SonarQube requires the additional opt-in below and Docker. By default, set
+`SONARQUBE_TOKEN` and optionally `SONARQUBE_URL` for Cloud or a remote server. The Docker Desktop default is
 `http://host.docker.internal:9000`. See [environment variables](.env.example).
 
 ```yaml
@@ -312,6 +312,12 @@ extensions:
     sonarqube:
       enabled: true
 ```
+
+For the [local Compose stack](extensions/security/README.md#sonarqube-local),
+add `local: true` under `sonarqube`. The package launches the same MCP image
+on the stack's network with a read-only workspace. It reads `sonar.projectKey`
+from the project's `sonar-project.properties` and `SONARQUBE_MCP_TOKEN`
+(or `SONARQUBE_TOKEN`) from the environment or the project's `.env.local`.
 
 Extra scanners (Semgrep, Trivy, Snyk, Socket, GitGuardian, Burp, ZAP) are
 optional and go under `extensions.security.tools.<role>`. `appsec` accepts several;
