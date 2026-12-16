@@ -41,6 +41,7 @@
     "test:integration": "node --test \"tests/opencode-isolated.test.mjs\" \"tests/security-opencode.test.mjs\" \"tests/harness.test.mjs\"",
     "test:smoke": "node --test \"tests/smoke.test.mjs\"",
     "benchmark:harness": "node scripts/metrics/harness-benchmark.mjs",
+    "report:tool-usage": "node scripts/metrics/tool-usage-report.mjs",
     "skills:registry": "node scripts/skills-registry.mjs",
     "lint": "oxlint",
     "knip": "knip",

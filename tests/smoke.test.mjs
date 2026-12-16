@@ -55,6 +55,7 @@ describe("baseline smoke", () => {
       skills.map(({ id }) => id),
       [
         "cognitive-doc-design",
+        "efficient-exploration",
         "find-skills",
         "security-review",
         "skill-creator",
