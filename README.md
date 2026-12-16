@@ -15,7 +15,7 @@ Start from the same setup across repositories instead of configuring each one fr
 - MCP servers configured and distributed by the CruzNess plugin.
 - Base skills (`find-skills`, `security-review`, `skill-*`, doc design, work-unit commits) registered by the plugin, so the baseline reads them without copying files.
 - Local OpenCode plugin for project notification preferences.
-- Optional frontend package (UI + SEO + analytics agents, MCPs, skills), off unless enabled.
+- Optional frontend package (one frontend agent for UI, SEO and analytics, MCPs, skills), off unless enabled.
 - Optional security package (appsec + pentest agents, MCPs, skills), off unless enabled.
 - Optional deploy package (CI + release agents, GitHub Actions reads, Dokploy, skills), off unless enabled.
 - Optional [model router](#model-router-optional) with per-tier models and a separate task classifier.
@@ -153,7 +153,7 @@ router:
   some tiers of that preset. `/tiers` shows the effective ones. Your own chat
   model still orchestrates.
 - Extension agents default to `medium`. Set `router.overrides.subagentTiers`
-  by agent ID (for example, `{ "frontend/ui": heavy }`) to follow another
+  by agent ID (for example, `{ "frontend/frontend": heavy }`) to follow another
   tier in the active preset. `security/appsec` always follows `medium`.
 - `classifier` identifies the kind of task when local rules are uncertain. It
   does not execute the task. To switch, use a model ID from `/router models`,
@@ -263,26 +263,22 @@ CruzNess never runs the setup automatically.
 
 ### Frontend package (optional)
 
-`extensions.frontend.enabled: true` enables UI, SEO and analytics agents and their
-15 skills from `skills-lock.json` through the OpenCode plugin SDK, and starts the bundled `playwright`,
-`imagetooling` and Storybook MCPs. It is off by default. Reload OpenCode after
-changing the flag. Configure additional SEO, analytics or UI MCPs under
-`extensions.frontend.tools`:
+`extensions.frontend.enabled: true` enables the frontend agent for UI, SEO and
+analytics work, its 15 skills from `skills-lock.json` through the OpenCode
+plugin SDK, and starts the bundled `playwright`, `imagetooling` and Storybook
+MCPs. It is off by default. Reload OpenCode after changing the flag. Configure
+additional UI, SEO or analytics MCPs under `extensions.frontend.tools.frontend`:
 
 ```yaml
 extensions:
   frontend:
     enabled: true
     tools:
-      seo:
-        name: my-seo
-        type: remote
-        url: https://example.test/mcp
-      analytics:
-        - name: my-analytics
+      frontend:
+        - name: my-seo
           type: remote
           url: https://example.test/mcp
-        - name: my-traffic
+        - name: my-analytics
           type: remote
           url: https://example.test/mcp
 ```
@@ -293,7 +289,7 @@ See the [Docker and Compose examples](extensions/frontend/README.md#imagetooling
 for project mounts and `protocol: legacy`. Omit the entry to keep the default.
 
 See the [frontend guide](extensions/frontend/README.md) for Storybook
-prerequisites, the built-in OSP marketing tools for SEO, role permissions, and
+prerequisites, the built-in OSP marketing tools for SEO, agent permissions, and
 how to provide credentials without committing them. SonarQube lives in the
 [security package](#security-package-optional).
 

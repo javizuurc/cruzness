@@ -14,7 +14,7 @@ const executable = process.platform === "win32" ? "opencode.exe" : "opencode";
 const version = spawnSync(executable, ["--version"], { encoding: "utf8" });
 const available = version.status === 0 && /\bv?2\./.test(version.stdout);
 
-const agentIds = ["frontend/analytics", "frontend/seo", "frontend/ui"];
+const agentIds = ["frontend/frontend"];
 const skillIds = ["fixture-skill"];
 
 it(
@@ -38,8 +38,8 @@ it(
             frontend: {
               enabled,
               tools: {
-                seo: { type: "remote", url: "https://example.test/mcp", name: "my-seo" },
-                analytics: [
+                frontend: [
+                  { type: "remote", url: "https://example.test/mcp", name: "my-seo" },
                   { type: "remote", url: "https://example.test/mcp", name: "my-metrics" },
                   { type: "remote", url: "https://example.test/mcp", name: "my-traffic" },
                 ],
@@ -165,7 +165,7 @@ it(
         ]) {
           assert.equal(Object.hasOwn(mcps, name), true, name);
         }
-        for (const role of ["ui", "seo", "analytics"]) {
+        for (const role of ["frontend"]) {
           assert.ok(
             rolePermissions(role).some(
               ({ action, resource, effect }) =>
@@ -173,12 +173,10 @@ it(
             ),
           );
         }
-        assert.ok(allows(rolePermissions("ui"), "storybook_*"));
-        assert.ok(!allows(rolePermissions("ui"), "my-seo_*"));
-        assert.ok(allows(rolePermissions("seo"), "my-seo_*"));
-        assert.ok(!allows(rolePermissions("seo"), "storybook_*"));
-        assert.ok(allows(rolePermissions("analytics"), "my-metrics_*"));
-        assert.ok(!allows(rolePermissions("analytics"), "edit"));
+        assert.ok(allows(rolePermissions("frontend"), "storybook_*"));
+        assert.ok(allows(rolePermissions("frontend"), "my-seo_*"));
+        assert.ok(allows(rolePermissions("frontend"), "my-metrics_*"));
+        assert.ok(allows(rolePermissions("frontend"), "edit"));
         assert.doesNotMatch(await log(), /failed to load plugin/);
       });
 

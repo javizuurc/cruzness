@@ -258,7 +258,7 @@ describe("CruzNess project configuration", () => {
     for (const presets of [[], "inert", { custom: [] }, { custom: { fast: "local/test" } }]) {
       await assert.rejects(read({ overrides: { presets } }), /router.overrides.presets/);
     }
-    for (const subagentTiers of [null, [], "medium", { "frontend/ui": false }, { "": "fast" }]) {
+    for (const subagentTiers of [null, [], "medium", { "frontend/frontend": false }, { "": "fast" }]) {
       await assert.rejects(
         read({ overrides: { subagentTiers } }),
         /router.overrides.subagentTiers/,

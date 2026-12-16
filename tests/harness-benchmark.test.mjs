@@ -22,7 +22,7 @@ test("measures the static harness without a model", async () => {
     "skill-registry",
     "work-unit-commits",
   ]);
-  assert.deepEqual(report.frontendAgents.ids, ["analytics", "seo", "ui"]);
+  assert.deepEqual(report.frontendAgents.ids, ["frontend"]);
   assert.deepEqual(report.frontendSkills.ids, [
     "design-taste-frontend",
     "frontend-design",
