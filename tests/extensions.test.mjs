@@ -176,9 +176,7 @@ test("frontend registers one project-aware imagetooling server", async (t) => {
   const disabled = await configure({ enabled: false });
   assert.equal(imageConfig(disabled).disabled, true);
   assert.ok(
-    !frontend.agentPermissions(disabled).frontend.some(
-      ({ action }) => action === "imagetooling_*",
-    ),
+    !frontend.agentPermissions(disabled).frontend.some(({ action }) => action === "imagetooling_*"),
   );
   await assert.rejects(configure(null), /extensions\.frontend\.imagetooling/);
   for (const invalid of [

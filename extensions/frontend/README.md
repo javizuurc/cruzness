@@ -40,8 +40,8 @@ El agente admite una definición o una lista de definiciones.
 Un solo agente generalista para UI, SEO y analytics, con acceso a todos los
 MCPs del paquete.
 
-| Agente   | Fichero                                 | MCPs                  | Skills          |
-| -------- | --------------------------------------- | --------------------- | --------------- |
+| Agente   | Fichero                                  | MCPs                  | Skills          |
+| -------- | ---------------------------------------- | --------------------- | --------------- |
 | Frontend | `extensions/frontend/agents/frontend.md` | todos los del paquete | las 15 del lock |
 
 `modern-web-guidance`, Impeccable, GSAP y Transitions son skills incluidas en
@@ -59,7 +59,7 @@ Los MCPs integrados se cargan sin declararlos en `extensions.frontend.tools`.
 | `imagetooling`        | UI (transformación de imagen)    | por defecto monta el proyecto en `/workspace`; se puede sustituir o desactivar en `extensions.frontend.imagetooling`                                                                 |
 | `storybook`           | UI (componentes y documentación) | CruzNess arranca `storybook-mcp` como proceso local; Storybook debe estar sirviendo su índice en `http://localhost:6006/index.json`. El MCP puede descargar Chromium la primera vez. |
 | `open-pencil`         | UI (diseño visual)               | CruzNess arranca `@open-pencil/mcp` con `npx`; requiere tener OpenPencil abierto con un documento cargado.                                                                           |
-| `osp-marketing-tools` | SEO (keywords, contenido)        | siempre puesto con el frontend, vía Docker (`mcp/osp_marketing_tools`). El agente lo usa para keywords y contenido.                                                     |
+| `osp-marketing-tools` | SEO (keywords, contenido)        | siempre puesto con el frontend, vía Docker (`mcp/osp_marketing_tools`). El agente lo usa para keywords y contenido.                                                                  |
 
 `sonarqube` se habilita de forma opcional desde el [paquete security](../security/README.md).
 `docker` (infra genérica) y `brag` (skill de vídeo) siguen fuera del paquete.
