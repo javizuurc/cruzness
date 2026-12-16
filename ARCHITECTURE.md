@@ -88,8 +88,8 @@ A simplified view of the folder structure.
   Project startup cannot change classifier destinations or trusted commands.
 - `src/router-tui.mjs`: reads status preferences via RPC and loads the upstream
   TUI entry when enabled.
-- `extensions/frontend/`: optional UI/SEO package; CruzNess registers
-  its agents, cached skills from `skills-lock.json`, and MCPs through the OpenCode plugin SDK only
+- `extensions/frontend/`: optional UI, SEO and analytics package; CruzNess registers
+  its single agent, cached skills from `skills-lock.json`, and MCPs through the OpenCode plugin SDK only
   when `extensions.frontend.enabled` is true.
 - `extensions/security/`: optional appsec/pentest package; CruzNess
   registers its agents and skills only when `extensions.security.enabled` is
@@ -224,8 +224,8 @@ CruzNess has no standalone runtime. Execution behaviour belongs to OpenCode; its
 
 1. Developer installs the npm plugin globally or adds it to one project's OpenCode config, then creates that project's `cruzness.yml` from `cruzness.yml.example`.
 2. OpenCode loads the CruzNess package; the plugin registers its MCP servers and base skills from the package, then reads the local YAML.
-3. When `extensions.frontend.enabled` is true, CruzNess registers frontend
-   agents, cached skills from `skills-lock.json`, and MCPs through the OpenCode plugin SDK. When false,
+3. When `extensions.frontend.enabled` is true, CruzNess registers one frontend
+   agent, cached skills from `skills-lock.json`, and MCPs through the OpenCode plugin SDK. When false,
    it registers none of the optional package. External frontend skills download
    into `.cruzness/cache/extensions/frontend/`, which OpenCode discovers without a second copy.
    Security follows the same contract: it registers the appsec and

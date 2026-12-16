@@ -104,6 +104,8 @@ export default createExtensionPackage({
   agentTools: {
     frontend: ["read", "glob", "grep", "edit", "skill"],
   },
+  roleAliases: { ui: "frontend", seo: "frontend", analytics: "frontend" },
+  singleRoles: ["seo"],
   builtinServers,
   builtinRole: "frontend",
 });

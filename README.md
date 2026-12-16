@@ -15,7 +15,7 @@ Start from the same setup across repositories instead of configuring each one fr
 - MCP servers configured and distributed by the CruzNess plugin.
 - Base skills (`find-skills`, `security-review`, `skill-*`, doc design, work-unit commits) registered by the plugin, so the baseline reads them without copying files.
 - Local OpenCode plugin for project notification preferences.
-- Optional frontend package (UI + SEO + analytics agents, MCPs, skills), off unless enabled.
+- Optional frontend package (one agent for UI, SEO and analytics, MCPs and skills), off unless enabled.
 - Optional security package (appsec + pentest agents, MCPs, skills), off unless enabled.
 - Optional deploy package (CI + release agents, GitHub Actions reads, Dokploy, skills), off unless enabled.
 - Optional [model router](#model-router-optional) with per-tier models and a separate task classifier.

@@ -35,6 +35,12 @@ extensions:
 
 El rol `frontend` admite una definición o una lista.
 
+Los grupos anteriores `tools.ui`, `tools.seo` y `tools.analytics` siguen siendo
+válidos y conservan sus nombres de servidor. Todos los MCP habilitados de esos
+grupos pasan al mismo agente, que también puede editar. Para invocarlo o fijar
+su modelo en `router.overrides.subagentTiers`, sustituye `frontend/ui`,
+`frontend/seo` y `frontend/analytics` por una sola entrada `frontend/frontend`.
+
 ## Agente único
 
 `frontend/frontend` reúne UI, SEO y analytics con todas las herramientas del

@@ -206,6 +206,29 @@ test("validates untrusted definitions before building permissions or registering
   }
 });
 
+test("legacy frontend tool groups remain aliases for the frontend agent", () => {
+  const remote = { type: "remote", url: "https://example.test/mcp" };
+  const servers = frontend.normalize({
+    tools: {
+      ui: remote,
+      seo: { ...remote, name: "my-seo" },
+      analytics: [remote, { ...remote, name: "my-traffic", disabled: true }],
+    },
+  });
+  const permissions = frontend.agentPermissions(servers);
+  assert.deepEqual(Object.keys(permissions), ["frontend"]);
+  const grants = permissions.frontend
+    .filter((rule) => rule.effect === "allow")
+    .map((rule) => rule.action);
+  for (const name of ["ui", "my-seo", "analytics"]) assert.ok(grants.includes(`${name}_*`));
+  assert.ok(!grants.includes("my-traffic_*"));
+  assert.throws(() => frontend.normalize({ tools: { seo: [remote] } }), /single server/);
+  assert.throws(
+    () => frontend.normalize({ tools: { ui: remote, frontend: { ...remote, name: "ui_more" } } }),
+    /overlapping MCP name/,
+  );
+});
+
 test("grants exact MCP actions and keeps custom servers isolated by role", () => {
   const permissions = extension.agentPermissions(
     extension.normalize({ tools: { [secondRole]: custom } }),
