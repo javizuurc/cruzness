@@ -46,25 +46,34 @@ function summarize(records) {
   let runsOfThreePlus = 0;
   let maxRun = 0;
   let repeatedReads = 0;
+  let readsWithTarget = 0;
   for (const session of sessions.values()) {
+    // Runs are start order, not completion order; old records without a
+    // sequence keep file order instead of being sorted to the end.
+    const ordered = session.every((record) => Number.isFinite(record.sequence))
+      ? [...session].sort((a, b) => a.sequence - b.sequence)
+      : session;
     let previous;
     let run = 0;
     const readTargets = new Set();
-    for (const record of session) {
+    for (const record of ordered) {
       run = record.tool === previous ? run + 1 : 1;
       previous = record.tool;
       maxRun = Math.max(maxRun, run);
       if (run === 3) runsOfThreePlus++;
       if (record.tool === "read" && record.targetHash) {
+        readsWithTarget++;
         if (readTargets.has(record.targetHash)) repeatedReads++;
         readTargets.add(record.targetHash);
       }
     }
   }
   const shell = records.filter((record) => record.tool === "shell");
+  const shellSegments = shell.filter((record) => Number.isFinite(record.commandSegments));
   const durations = records.filter(
     (record) => typeof record.durationMs === "number" && Number.isFinite(record.durationMs),
   );
+  const categorized = records.filter((record) => typeof record.category === "string").length;
   const categories = sortedCounts(records, "category");
   const aggregates = (categories.delegation ?? 0) + (categories.aggregate ?? 0);
   return {
@@ -75,22 +84,28 @@ function summarize(records) {
     mcpCalls: records.filter((record) => record.kind === "mcp" || record.category === "mcp").length,
     skillCalls: records.filter((record) => record.kind === "skill" || record.category === "skill")
       .length,
-    aggregationShare: records.length ? aggregates / records.length : 0,
+    // null means the records cannot answer the question; 0 would claim "none".
+    aggregationShare: categorized ? aggregates / categorized : null,
     runsOfThreePlus,
     maxRun,
-    repeatedReads,
+    repeatedReads: readsWithTarget ? repeatedReads : null,
     shellCalls: shell.length,
-    chainedShellCalls: shell.filter((record) => record.commandSegments > 1).length,
-    averageCommandSegments: shell.length
-      ? shell.reduce(
-          (sum, record) =>
-            sum + (Number.isFinite(record.commandSegments) ? record.commandSegments : 1),
-          0,
-        ) / shell.length
-      : 0,
+    chainedShellCalls: shellSegments.length
+      ? shellSegments.filter((record) => record.commandSegments > 1).length
+      : null,
+    averageCommandSegments: shellSegments.length
+      ? shellSegments.reduce((sum, record) => sum + record.commandSegments, 0) /
+        shellSegments.length
+      : null,
     averageDurationMs: durations.length
       ? durations.reduce((sum, record) => sum + record.durationMs, 0) / durations.length
       : null,
+    coverage: {
+      category: categorized,
+      duration: durations.length,
+      commandSegments: shellSegments.length,
+      targetHash: readsWithTarget,
+    },
   };
 }
 

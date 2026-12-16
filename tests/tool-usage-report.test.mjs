@@ -42,7 +42,17 @@ describe("tool usage report", () => {
       assert.equal(report.before.chainedShellCalls, 1);
       assert.equal(report.before.mcpCalls, 1);
       assert.equal(report.before.skillCalls, 1);
-      assert.equal(report.before.aggregationShare, 1 / 8);
+      // old-tool has no category, so the share covers the 7 classified calls.
+      assert.equal(report.before.aggregationShare, 1 / 7);
+      assert.deepEqual(report.before.coverage, {
+        category: 7,
+        duration: 1,
+        commandSegments: 1,
+        targetHash: 3,
+      });
+      // The after file has a shell call without commandSegments: unknown, not zero.
+      assert.equal(report.after.chainedShellCalls, null);
+      assert.equal(report.after.averageCommandSegments, null);
       assert.equal(report.delta.totals.countDelta, -7);
       assert.equal(report.delta.byTool.read.percentDelta, -100);
       await writeFile(beforePath, "{bad json}\n");
@@ -91,6 +101,56 @@ describe("tool usage report", () => {
       assert.equal(report.inventory.snapshots, 2);
       assert.equal(report.inventory.uniqueTools, 3);
       assert.equal(report.inventory.averageToolCount, 2.5);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("returns null, not zero, when records cannot answer a metric", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cruzness-tool-report-"));
+    try {
+      const usagePath = join(dir, "old.jsonl");
+      const rows = [
+        { sessionID: "one", tool: "read" },
+        { sessionID: "one", tool: "shell" },
+      ];
+      await writeFile(usagePath, `${rows.map((row) => JSON.stringify(row)).join("\n")}\n`);
+      const result = spawnSync(process.execPath, [script, usagePath], { encoding: "utf8" });
+      assert.equal(result.status, 0, result.stderr);
+      const report = JSON.parse(result.stdout);
+      assert.equal(report.before.repeatedReads, null);
+      assert.equal(report.before.chainedShellCalls, null);
+      assert.equal(report.before.averageCommandSegments, null);
+      assert.equal(report.before.aggregationShare, null);
+      assert.equal(report.before.averageDurationMs, null);
+      assert.deepEqual(report.before.coverage, {
+        category: 0,
+        duration: 0,
+        commandSegments: 0,
+        targetHash: 0,
+      });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("counts runs in start order when calls finish out of order", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cruzness-tool-report-"));
+    try {
+      const usagePath = join(dir, "usage.jsonl");
+      // File order is completion order: read, grep, read, read.
+      const rows = [
+        { sessionID: "one", tool: "read", sequence: 1 },
+        { sessionID: "one", tool: "grep", sequence: 4 },
+        { sessionID: "one", tool: "read", sequence: 2 },
+        { sessionID: "one", tool: "read", sequence: 3 },
+      ];
+      await writeFile(usagePath, `${rows.map((row) => JSON.stringify(row)).join("\n")}\n`);
+      const result = spawnSync(process.execPath, [script, usagePath], { encoding: "utf8" });
+      assert.equal(result.status, 0, result.stderr);
+      const report = JSON.parse(result.stdout);
+      assert.equal(report.before.runsOfThreePlus, 1);
+      assert.equal(report.before.maxRun, 3);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
