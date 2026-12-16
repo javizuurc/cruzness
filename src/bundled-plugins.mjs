@@ -1,3 +1,22 @@
+// Keep a bundled plugin's prompt hooks out of agents that do not need them.
+export function excludeAgents(context, agents) {
+  const excluded = new Set(agents);
+  return {
+    ...context,
+    session: {
+      ...context.session,
+      hook: (name, callback, options) =>
+        context.session.hook(
+          name,
+          name === "context" || name === "compaction"
+            ? (event) => (excluded.has(event.agent) ? undefined : callback(event))
+            : callback,
+          options,
+        ),
+    },
+  };
+}
+
 export async function registerBundledPlugins(context, plugins) {
   const { data } = await context.plugin.list();
   for (const plugin of plugins) {

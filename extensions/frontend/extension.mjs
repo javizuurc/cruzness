@@ -102,12 +102,8 @@ const builtinServers = {
 export default createExtensionPackage({
   name: "frontend",
   agentTools: {
-    seo: ["read", "glob", "grep", "edit", "skill"],
-    analytics: ["read"],
-    ui: ["read", "glob", "grep", "edit", "skill"],
+    frontend: ["read", "glob", "grep", "edit", "skill"],
   },
-  singleRoles: ["seo"],
   builtinServers,
-  builtinRole: "ui",
-  builtinRoles: { "osp-marketing-tools": "seo" },
+  builtinRole: "frontend",
 });

@@ -58,7 +58,7 @@ A simplified view of the folder structure.
   src/                 # config, extension-package pattern, and skill-file helpers
   tests/               # npm test; test:unit, test:integration and test:smoke per layer
   extensions/frontend/ # optional frontend package (UI + SEO + analytics), independent of core
-    agents/            # ui + seo + analytics specialists, disjoint MCP allowlists
+    agents/            # one frontend agent with every package MCP and skill
   extensions/security/ # optional appsec + pentest package, independent of core
     agents/            # appsec + pentest specialists, disjoint MCP allowlists
     skills/            # existing threat-model skill (security-review lives in the core baseline)

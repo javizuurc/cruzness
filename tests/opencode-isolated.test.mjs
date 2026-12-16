@@ -14,7 +14,7 @@ const executable = process.platform === "win32" ? "opencode.exe" : "opencode";
 const version = spawnSync(executable, ["--version"], { encoding: "utf8" });
 const available = version.status === 0 && /\bv?2\./.test(version.stdout);
 
-const agentIds = ["frontend/analytics", "frontend/seo", "frontend/ui"];
+const agentIds = ["frontend/frontend"];
 const skillIds = ["fixture-skill"];
 
 it(
@@ -38,8 +38,8 @@ it(
             frontend: {
               enabled,
               tools: {
-                seo: { type: "remote", url: "https://example.test/mcp", name: "my-seo" },
-                analytics: [
+                frontend: [
+                  { type: "remote", url: "https://example.test/mcp", name: "my-seo" },
                   { type: "remote", url: "https://example.test/mcp", name: "my-metrics" },
                   { type: "remote", url: "https://example.test/mcp", name: "my-traffic" },
                 ],
@@ -140,8 +140,7 @@ it(
         const agents = JSON.parse(run("debug", "agents"));
         run("mcp", "list");
         const mcps = await probe("fixture-mcp.json", {});
-        const rolePermissions = (role) =>
-          agents.find(({ id }) => id === `frontend/${role}`).permissions;
+        const permissions = agents.find(({ id }) => id === "frontend/frontend").permissions;
         const allows = (rules, action) =>
           rules.some((rule) => rule.action === action && rule.effect === "allow");
 
@@ -165,20 +164,22 @@ it(
         ]) {
           assert.equal(Object.hasOwn(mcps, name), true, name);
         }
-        for (const role of ["ui", "seo", "analytics"]) {
-          assert.ok(
-            rolePermissions(role).some(
-              ({ action, resource, effect }) =>
-                action === "*" && resource === "*" && effect === "deny",
-            ),
-          );
+        assert.ok(
+          permissions.some(
+            ({ action, resource, effect }) =>
+              action === "*" && resource === "*" && effect === "deny",
+          ),
+        );
+        for (const action of [
+          "storybook_*",
+          "my-seo_*",
+          "my-metrics_*",
+          "my-traffic_*",
+          "osp-marketing-tools_*",
+          "edit",
+        ]) {
+          assert.ok(allows(permissions, action), action);
         }
-        assert.ok(allows(rolePermissions("ui"), "storybook_*"));
-        assert.ok(!allows(rolePermissions("ui"), "my-seo_*"));
-        assert.ok(allows(rolePermissions("seo"), "my-seo_*"));
-        assert.ok(!allows(rolePermissions("seo"), "storybook_*"));
-        assert.ok(allows(rolePermissions("analytics"), "my-metrics_*"));
-        assert.ok(!allows(rolePermissions("analytics"), "edit"));
         assert.doesNotMatch(await log(), /failed to load plugin/);
       });
 

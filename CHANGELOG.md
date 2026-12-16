@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Consolidate the frontend extension into one `frontend/frontend` agent with every package MCP and skill.
+- Select the exploration agent deterministically: `fast` with the router and `explore` in `/direct`; skip efficient-exploration when the router is enabled and Ponytail in `fast`.
+- Add the agent-deduplication benchmark plan in `metrics/benchmark-agent-dedup.md`.
 - Record coarse tool categories, shell command segment counts and anonymized path hashes in tool-usage telemetry; add the `report:tool-usage` analysis CLI and efficient-exploration skill.
 - Report unanswerable telemetry metrics as `null` instead of zero, order call runs by start sequence, and count shell segments outside quotes.
 - Bundle Context Mode and Ponytail by default and remove the optional `cruzness-setup-plugins` setup command.

@@ -116,7 +116,14 @@ function applyContext(event, callback) {
   );
   if (!prompt?.metadata.cruznessDirect) return callback(event);
   for (const tool of Object.keys(event.tools)) {
-    if (tool.startsWith("router_") || tool === "subagent") delete event.tools[tool];
+    if (tool.startsWith("router_")) delete event.tools[tool];
+  }
+  // /direct keeps read-only exploration available through explore.
+  const subagent = event.tools.subagent;
+  if (subagent) {
+    subagent.description = "Delegate read-only exploration to the explore subagent.";
+    const agent = subagent.input?.properties?.agent;
+    if (agent) agent.enum = ["explore"];
   }
 }
 
@@ -251,26 +258,34 @@ export async function registerModelRouter(context, { enabled, overrides }, exten
     },
     experimental: { ...context.experimental, generate: routerGenerate(context) },
   });
-  if (agentIds.length) {
+  const { loadConfig } =
+    agentIds.length > 0 ? await import("opencode-model-router/src/router/config.ts") : {};
+  await context.agent.transform((editor) => {
+    // fast investigates; Ponytail's implementation ruleset is only noise there.
+    if (editor.get("fast")) {
+      editor.update("fast", (agent) => {
+        const permissions = agent.permissions ?? [];
+        if (permissions.some((rule) => rule.action === "skill" && rule.resource === "ponytail*"))
+          return;
+        agent.permissions = [
+          ...permissions,
+          { action: "skill", resource: "ponytail*", effect: "deny" },
+        ];
+      });
+    }
+    if (!agentIds.length) return;
     // Upstream skips mode: all. Read the effective layer, including manual project files.
-    const { loadConfig } = await import("opencode-model-router/src/router/config.ts");
-    await context.agent.transform((editor) => {
-      const {
-        subagentTiers: tiers,
-        presets,
-        activePreset,
-      } = loadConfig(context.location.directory);
-      const active = presets[activePreset] ?? Object.values(presets)[0];
-      for (const id of agentIds) {
-        const tier = id === "security/appsec" ? "medium" : (tiers?.[id] ?? subagentTiers[id]);
-        if (!Object.hasOwn(active, tier)) continue;
-        const model = editor.get(tier)?.model;
-        if (!model || !editor.get(id)) continue;
-        editor.update(id, (agent) => {
-          agent.model = { ...model };
-        });
-      }
-    });
-  }
+    const { subagentTiers: tiers, presets, activePreset } = loadConfig(context.location.directory);
+    const active = presets[activePreset] ?? Object.values(presets)[0];
+    for (const id of agentIds) {
+      const tier = id === "security/appsec" ? "medium" : (tiers?.[id] ?? subagentTiers[id]);
+      if (!Object.hasOwn(active, tier)) continue;
+      const model = editor.get(tier)?.model;
+      if (!model || !editor.get(id)) continue;
+      editor.update(id, (agent) => {
+        agent.model = { ...model };
+      });
+    }
+  });
   return dispose;
 }

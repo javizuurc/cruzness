@@ -68,6 +68,7 @@ test("protects appsec's medium default, preserves other user tiers and removes d
   });
   t.after(() => hooks.deregister());
   const agents = new Map([
+    ["fast", { mode: "subagent", permissions: [{ action: "read", effect: "allow" }] }],
     ["medium", { model: { providerID: "fixture", id: "review", variant: "high" } }],
     ["security/appsec", { mode: "all", permissions: [{ action: "*", effect: "deny" }] }],
   ]);
@@ -101,6 +102,10 @@ test("protects appsec's medium default, preserves other user tiers and removes d
     model: { providerID: "fixture", id: "review", variant: "high" },
     permissions: [{ action: "*", effect: "deny" }],
   });
+  assert.deepEqual(agents.get("fast").permissions, [
+    { action: "read", effect: "allow" },
+    { action: "skill", resource: "ponytail*", effect: "deny" },
+  ]);
   agents.get("medium").model = { providerID: "fixture", id: "saved-preset-medium" };
   transform({
     get: (id) => agents.get(id),
@@ -266,8 +271,19 @@ test("/direct skips delegation through tool continuations without changing other
     await hooks.prompt(event);
     return { role: "user", text: event.prompt.text, metadata: event.metadata };
   };
+  const subagent = {
+    description: "Delegate a task",
+    input: {
+      type: "object",
+      properties: { agent: { type: "string", enum: ["fast", "explore"] } },
+    },
+  };
   const request = async (...messages) => {
-    const event = { messages, system: [], tools: { subagent: {}, router_verify: {}, read: {} } };
+    const event = {
+      messages,
+      system: [],
+      tools: { subagent, router_verify: {}, read: {} },
+    };
     await hooks.context(event);
     return event;
   };
@@ -281,7 +297,9 @@ test("/direct skips delegation through tool continuations without changing other
     { role: "tool" },
     { role: "user", text: "Instructions" },
   );
-  assert.deepEqual(continuation.tools, { read: {} });
+  assert.deepEqual(Object.keys(continuation.tools), ["subagent", "read"]);
+  assert.deepEqual(continuation.tools.subagent.input.properties.agent.enum, ["explore"]);
+  assert.match(continuation.tools.subagent.description, /explore/);
   assert.deepEqual(continuation.system, []);
   assert.equal((await admit("parent", "/direct Find foo")).text, "Find foo");
   assert.equal((await admit("child", "/direct Find foo")).text, "/direct Find foo (routed)");

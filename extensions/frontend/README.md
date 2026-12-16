@@ -17,19 +17,15 @@ extensions:
 
 Sin `extensions.frontend.tools` se registran `playwright`, `imagetooling`, `storybook`,
 `open-pencil` y `osp-marketing-tools`.
-Para añadir MCPs de SEO, analytics o UI, decláralos bajo el rol correspondiente:
+Para añadir MCPs propios, decláralos bajo el único rol `frontend`:
 
 ```yaml
 extensions:
   frontend:
     enabled: true
     tools:
-      seo:
-        name: my-seo
-        type: remote
-        url: https://example.test/mcp
-      analytics:
-        - name: my-analytics
+      frontend:
+        - name: my-seo
           type: remote
           url: https://example.test/mcp
         - name: my-traffic
@@ -37,19 +33,16 @@ extensions:
           url: https://example.test/mcp
 ```
 
-SEO admite una sola definición. Analytics y UI admiten una definición o una
-lista.
+El rol `frontend` admite una definición o una lista.
 
-## Agentes y división de herramientas
+## Agente único
 
-Tres especialistas con MCPs disjuntos; cada uno solo ve los suyos. Hay tres
-y no más: un cuarto quedaría solapando a UI.
+`frontend/frontend` reúne UI, SEO y analytics con todas las herramientas del
+paquete: no hay especialistas separados ni MCPs disjuntos.
 
-| Agente    | Fichero                                   | MCPs                                                                                          | Skills                                                                                                                                    |
-| --------- | ----------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| UI        | `extensions/frontend/agents/ui.md`        | `playwright`, `imagetooling`, `storybook`, `open-pencil`, más los MCPs que declares bajo `ui` | `frontend-design`, `design-taste-frontend`, `impeccable`, `make-interfaces-feel-better`, `transitions-dev`, `transitions-polish`, GSAP x8 |
-| SEO       | `extensions/frontend/agents/seo.md`       | `osp-marketing-tools` más los MCPs que declares bajo `seo`                                    | (sin skills propias en origen; MCP)                                                                                                       |
-| Analytics | `extensions/frontend/agents/analytics.md` | herramientas del rol `analytics` que definas en `extensions.frontend.tools`                   | (sin skills propias en origen; MCP)                                                                                                       |
+| Agente              | Fichero                                  | MCPs                                                                                                                    | Skills                                                                                                                                    |
+| ------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `frontend/frontend` | `extensions/frontend/agents/frontend.md` | `playwright`, `imagetooling`, `storybook`, `open-pencil`, `osp-marketing-tools` y los MCPs que declares bajo `frontend` | `frontend-design`, `design-taste-frontend`, `impeccable`, `make-interfaces-feel-better`, `transitions-dev`, `transitions-polish`, GSAP x8 |
 
 `modern-web-guidance`, Impeccable, GSAP y Transitions son skills incluidas en
 este paquete y se registran solo cuando `extensions.frontend.enabled` es `true`.
@@ -60,21 +53,21 @@ de cliente.
 
 Los MCPs integrados se cargan sin declararlos en `extensions.frontend.tools`.
 
-| Servidor              | Rol                              | Notas                                                                                                                                                                                |
-| --------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `playwright`          | UI (browser automation)          | siempre puesto con el frontend, vía `npx -y @playwright/mcp@latest`; lanza un navegador controlado por Playwright (no se configura en el yml)                                        |
-| `imagetooling`        | UI (transformación de imagen)    | por defecto monta el proyecto en `/workspace`; se puede sustituir o desactivar en `extensions.frontend.imagetooling`                                                                 |
-| `storybook`           | UI (componentes y documentación) | CruzNess arranca `storybook-mcp` como proceso local; Storybook debe estar sirviendo su índice en `http://localhost:6006/index.json`. El MCP puede descargar Chromium la primera vez. |
-| `open-pencil`         | UI (diseño visual)               | CruzNess arranca `@open-pencil/mcp` con `npx`; requiere tener OpenPencil abierto con un documento cargado.                                                                           |
-| `osp-marketing-tools` | SEO (keywords, contenido)        | siempre puesto con el frontend, vía Docker (`mcp/osp_marketing_tools`). El agente SEO lo usa; UI y analytics lo tienen denegado.                                                     |
+| Servidor              | Rol                                      | Notas                                                                                                                                                                                |
+| --------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `playwright`          | `frontend` (browser automation)          | siempre puesto con el frontend, vía `npx -y @playwright/mcp@latest`; lanza un navegador controlado por Playwright (no se configura en el yml)                                        |
+| `imagetooling`        | `frontend` (transformación de imagen)    | por defecto monta el proyecto en `/workspace`; se puede sustituir o desactivar en `extensions.frontend.imagetooling`                                                                 |
+| `storybook`           | `frontend` (componentes y documentación) | CruzNess arranca `storybook-mcp` como proceso local; Storybook debe estar sirviendo su índice en `http://localhost:6006/index.json`. El MCP puede descargar Chromium la primera vez. |
+| `open-pencil`         | `frontend` (diseño visual)               | CruzNess arranca `@open-pencil/mcp` con `npx`; requiere tener OpenPencil abierto con un documento cargado.                                                                           |
+| `osp-marketing-tools` | `frontend` (keywords, contenido)         | siempre puesto con el frontend, vía Docker (`mcp/osp_marketing_tools`). El agente único lo usa.                                                                                      |
 
 `sonarqube` se habilita de forma opcional desde el [paquete security](../security/README.md).
 `docker` (infra genérica) y `brag` (skill de vídeo) siguen fuera del paquete.
 
-OpenCode deniega las herramientas por defecto a estos agentes. UI y SEO
-pueden leer, buscar y editar en el proyecto y cargar skills; Analytics solo
-puede leer. Cada rol accede a sus propios MCP y recursos. Ninguno tiene shell,
-delegación, Code Mode ni acceso implícito a los MCP globales.
+OpenCode deniega las herramientas por defecto al agente. `frontend/frontend`
+puede leer, buscar y editar en el proyecto y cargar skills. Accede a todos los
+MCP del paquete y a los que definas. No tiene shell, delegación, Code Mode ni
+acceso implícito a los MCP globales.
 
 ### Imagetooling
 
@@ -82,7 +75,7 @@ Omite `extensions.frontend.imagetooling` para usar la imagen pública
 `ghcr.io/javizuurc/imagetooling:latest` con el protocolo `2026-07-28`, o usa
 `imagetooling: { enabled: false }` para desactivarla. Para sustituirla, define
 un servidor local en esa misma clave.
-El nombre `imagetooling` está reservado y no se admite en `tools.ui`.
+El nombre `imagetooling` está reservado y no se admite en `tools.frontend`.
 
 Ejemplo con Docker si tienes una imagen local `imagetooling:legacy`:
 

@@ -109,7 +109,7 @@ test("SonarQube is opt-in, reserves its name and forwards remote settings by nam
   ]);
 });
 
-test("frontend registers one project-aware imagetooling server with UI-only permissions", async (t) => {
+test("frontend registers one project-aware imagetooling server on its single agent", async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), "cruzness project $&-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   async function configure(imagetooling) {
@@ -159,16 +159,13 @@ test("frontend registers one project-aware imagetooling server with UI-only perm
     environment: { MODE: "test" },
   });
   assert.equal(imageConfig(frontend.normalize({ imagetooling: override })).disabled, true);
-  for (const [role, rules] of Object.entries(frontend.agentPermissions(servers))) {
-    assert.equal(
-      rules.filter(({ action }) => action === "imagetooling_*").length,
-      role === "ui" ? 1 : 0,
-    );
+  for (const rules of Object.values(frontend.agentPermissions(servers))) {
+    assert.equal(rules.filter(({ action }) => action === "imagetooling_*").length, 1);
   }
   const disabled = await configure({ enabled: false });
   assert.equal(imageConfig(disabled).disabled, true);
   assert.ok(
-    !frontend.agentPermissions(disabled).ui.some(({ action }) => action === "imagetooling_*"),
+    !frontend.agentPermissions(disabled).frontend.some(({ action }) => action === "imagetooling_*"),
   );
   await assert.rejects(configure(null), /extensions\.frontend\.imagetooling/);
   for (const invalid of [
@@ -188,7 +185,7 @@ test("frontend registers one project-aware imagetooling server with UI-only perm
     );
   }
   for (const name of ["imagetooling", "imagetooling_extra"]) {
-    const tools = { ui: { ...override, name } };
+    const tools = { frontend: { ...override, name } };
     assert.throws(() => frontend.normalize({ tools, imagetooling: override }), /reserved MCP name/);
   }
 });

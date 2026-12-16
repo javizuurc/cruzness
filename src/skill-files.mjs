@@ -23,6 +23,11 @@ export async function listSkillIds(directory, { optional = false } = {}) {
     .sort();
 }
 
+/** The router prompt already carries the exploration policy. */
+export function filterRouterSkills(skills, routerEnabled) {
+  return routerEnabled ? skills.filter(({ id }) => id !== "efficient-exploration") : skills;
+}
+
 /** Read every `<id>/SKILL.md` under a skills directory, sorted by id. */
 export async function readSkills(directory, options) {
   const ids = await listSkillIds(directory, options);

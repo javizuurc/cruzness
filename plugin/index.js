@@ -8,10 +8,10 @@ import { pruneChats } from "../src/chats-prune.mjs";
 import { registerModelRouter } from "../src/model-router.mjs";
 import { routerStatus } from "../src/router-tui.mjs";
 import { registerExtensions, registerSkills } from "../src/extension-plugin.mjs";
-import { readSkills } from "../src/skill-files.mjs";
+import { filterRouterSkills, readSkills } from "../src/skill-files.mjs";
 import { taskCompletionPreferences } from "../src/task-completion.mjs";
 import { recordToolInventory } from "../src/tool-inventory.mjs";
-import { registerBundledPlugins } from "../src/bundled-plugins.mjs";
+import { excludeAgents, registerBundledPlugins } from "../src/bundled-plugins.mjs";
 import { beginToolCall, recordToolUsage } from "../src/tool-usage.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -20,7 +20,8 @@ const bundledPlugins = [
   {
     id: "ponytail",
     package: "@dietrichgebert/ponytail",
-    setup: (context) => ponytail.setup(context),
+    // fast investigates; it does not choose how to simplify an implementation.
+    setup: (context) => ponytail.setup(excludeAgents(context, ["fast"])),
   },
 ];
 
@@ -29,7 +30,9 @@ export default Plugin.define({
   async setup(context) {
     const directory = context.location?.directory;
     await registerCruznessMcpServers(context);
-    await registerSkills(context, await readSkills(path.join(root, "skills")), Skill, {
+    const config = directory ? await readCruznessConfig(directory) : undefined;
+    const skills = await readSkills(path.join(root, "skills"));
+    await registerSkills(context, filterRouterSkills(skills, config?.router.enabled), Skill, {
       skipExisting: true,
     });
 
@@ -41,7 +44,6 @@ export default Plugin.define({
         return { enabled: config.chats.notifications };
       },
     });
-    const config = await readCruznessConfig(directory);
     await context.rpc.register(routerStatus, {
       async statusOptions() {
         if (!config.router.enabled) return { enabled: false };
