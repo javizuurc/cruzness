@@ -254,6 +254,36 @@ it(
               assert.equal(agent.model.id, tier);
             }
             const appsec = agents.find(({ id }) => id === "security/appsec");
+            const fast = agents.find(({ id }) => id === "fast");
+            const effect = (action) =>
+              fast.permissions.findLast((rule) => rule.action === action || rule.action === "*")
+                ?.effect;
+            for (const action of [
+              "read",
+              "grep",
+              "glob",
+              "context7_query-docs",
+              "context7_resolve-library-id",
+              "codebase-memory_search_graph",
+              "codebase-memory_get_code_snippet",
+              "codebase-memory_get_file_outline",
+              "codebase-memory_trace_path",
+              "ctx_search",
+            ]) {
+              assert.equal(effect(action), "allow", action);
+            }
+            for (const action of [
+              "shell",
+              "execute",
+              "edit",
+              "subagent",
+              "codebase-memory_index_repository",
+              "codebase-memory_delete_project",
+              "ctx_execute",
+              "context7_other",
+            ]) {
+              assert.equal(effect(action), "deny", action);
+            }
             assert.equal(appsec?.model?.providerID, "fixture");
             assert.equal(appsec.model.id, "medium");
             const pentest = agents.find(({ id }) => id === "security/pentest");

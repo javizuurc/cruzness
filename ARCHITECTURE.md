@@ -78,8 +78,9 @@ A simplified view of the folder structure.
   settings. On load it syncs only the project JSONC file and, when enabled,
   loads `opencode-model-router/server.ts`. Extension agents use `mode: all`,
   so CruzNess applies their effective tier models after router setup.
-  `/direct` gates the router's prompt and
-  context hooks by message metadata without toggling shared bypass state.
+  `/direct` gates the router's prompt and context hooks by message metadata.
+  The execution hook checks the requested and resolved agents, including resumed
+  child sessions: `explore` is exclusive to direct turns when routing is enabled.
   For decision models, the adapter translates the pinned host classifier's
   single and batch questions to `experimental.generate.decisions`. The router
   still handles filtering, classification rules, voting, timeouts and fallback.

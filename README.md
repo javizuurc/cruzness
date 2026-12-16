@@ -128,8 +128,14 @@ CruzNess includes the [opencode-model-router](https://github.com/marco-jardim/op
 V2 server and terminal status. Remove any separate router installation first.
 Set `router.enabled: true` in `cruzness.yml` and run `/reload`. Your selected
 chat model orchestrates work across `fast`, `medium` and `heavy` subagents.
-Use `/direct Review the migration` to skip delegation for one message, including
-tool continuations. `/bypass on` lasts until you turn it off with `/bypass off`.
+Use `/direct Review the migration` to skip tier routing for one message, including
+tool continuations. Only `explore` may be delegated during that turn. With the
+router enabled, normal exploration uses `fast` instead. `/bypass on` lasts until
+you turn it off with `/bypass off`.
+
+The router replaces the bundled `efficient-exploration` skill. `fast` skips
+Ponytail and can use native reads, Context7 when available, `ctx_search` and
+four Codebase Memory queries (search, outline, snippet and call paths).
 
 #### Choose models and a classifier
 

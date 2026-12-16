@@ -32,10 +32,12 @@ test("keeps prompt hooks out of excluded agents only", async () => {
   const wrapped = excludeAgents(context, ["fast"]);
   assert.equal(wrapped.session.prompt(), "prompt");
   wrapped.session.hook("context", (event) => event.system.push("ponytail"));
+  wrapped.session.hook("compaction", (event) => event.system.push("ponytail"));
   wrapped.session.hook("prompt", (event) => (event.prompt.text += "!"));
-  const [contextHook, promptHook] = registered;
+  const [contextHook, compactionHook, promptHook] = registered;
   const fast = { agent: "fast", system: [] };
   await contextHook.callback(fast);
+  await compactionHook.callback(fast);
   assert.deepEqual(fast.system, []);
   const medium = { agent: "medium", system: [] };
   await contextHook.callback(medium);
