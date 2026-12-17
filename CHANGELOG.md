@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2.1.0 — 2026-12-17
+
 - Consolidate the frontend extension into one `frontend/frontend` agent with every package MCP and skill.
 - Select the exploration agent deterministically: `fast` with the router and `explore` in `/direct`; skip efficient-exploration when the router is enabled and Ponytail in `fast`.
 - Add the agent-deduplication benchmark plan in `metrics/benchmark-agent-dedup.md`.
