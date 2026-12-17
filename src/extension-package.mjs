@@ -47,6 +47,7 @@ export function createExtensionPackage({
   builtinServers = {},
   builtinRole,
   builtinRoles = {},
+  roleAliases = {},
 }) {
   const roles = Object.keys(agentTools);
   const builtinNames = Object.keys(builtinServers);
@@ -60,7 +61,8 @@ export function createExtensionPackage({
     const reservedNames = [...nativeActions, ...builtinNames, ...reserved];
     const servers = [];
     for (const [role, value] of Object.entries(tools)) {
-      if (!roles.includes(role)) {
+      const owner = roleAliases[role] ?? role;
+      if (!roles.includes(owner)) {
         throw new TypeError(`unknown ${label} role "${role}" (known: ${roles.join(", ")})`);
       }
       if (singleRoles.includes(role) && Array.isArray(value)) {
@@ -84,7 +86,7 @@ export function createExtensionPackage({
         if (servers.some((other) => overlap(name, other.name))) {
           throw new TypeError(`${label}.${role} uses a duplicate or overlapping MCP name: ${name}`);
         }
-        servers.push({ role, name, config });
+        servers.push({ role: owner, name, config });
       }
     }
     // Resolve once so registration and permissions use the same set of servers.

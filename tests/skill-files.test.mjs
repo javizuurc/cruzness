@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { readSkills, splitFrontmatter } from "../src/skill-files.mjs";
+import { filterRouterSkills, readSkills, splitFrontmatter } from "../src/skill-files.mjs";
 
 const skillsDirectory = fileURLToPath(new URL("../skills/", import.meta.url));
 
@@ -32,6 +32,12 @@ describe("skill files", () => {
       assert.ok(skill.content.length > 0, `${skill.id} has a body`);
       assert.equal(skill.path, path.join(skillsDirectory, skill.id, "SKILL.md"));
     }
+  });
+
+  it("drops efficient-exploration only when the router is enabled", () => {
+    const skills = [{ id: "efficient-exploration" }, { id: "find-skills" }];
+    assert.deepEqual(filterRouterSkills(skills, true), [{ id: "find-skills" }]);
+    assert.deepEqual(filterRouterSkills(skills, false), skills);
   });
 
   it("rejects a skill without name or description", async () => {

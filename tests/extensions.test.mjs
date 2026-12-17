@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -117,7 +117,7 @@ test("SonarQube is opt-in, reserves its name and forwards remote settings by nam
   assert.equal(local[2], "C:/project");
 });
 
-test("frontend registers one project-aware imagetooling server", async (t) => {
+test("frontend registers one project-aware imagetooling server on its single agent", async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), "cruzness project $&-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   async function configure(imagetooling) {
@@ -167,11 +167,8 @@ test("frontend registers one project-aware imagetooling server", async (t) => {
     environment: { MODE: "test" },
   });
   assert.equal(imageConfig(frontend.normalize({ imagetooling: override })).disabled, true);
-  for (const [role, rules] of Object.entries(frontend.agentPermissions(servers))) {
-    assert.equal(
-      rules.filter(({ action }) => action === "imagetooling_*").length,
-      role === "frontend" ? 1 : 0,
-    );
+  for (const rules of Object.values(frontend.agentPermissions(servers))) {
+    assert.equal(rules.filter(({ action }) => action === "imagetooling_*").length, 1);
   }
   const disabled = await configure({ enabled: false });
   assert.equal(imageConfig(disabled).disabled, true);
@@ -215,6 +212,29 @@ test("validates untrusted definitions before building permissions or registering
   ]) {
     assert.throws(() => extension.normalize({ tools }), message);
   }
+});
+
+test("legacy frontend tool groups remain aliases for the frontend agent", () => {
+  const remote = { type: "remote", url: "https://example.test/mcp" };
+  const servers = frontend.normalize({
+    tools: {
+      ui: remote,
+      seo: { ...remote, name: "my-seo" },
+      analytics: [remote, { ...remote, name: "my-traffic", disabled: true }],
+    },
+  });
+  const permissions = frontend.agentPermissions(servers);
+  assert.deepEqual(Object.keys(permissions), ["frontend"]);
+  const grants = permissions.frontend
+    .filter((rule) => rule.effect === "allow")
+    .map((rule) => rule.action);
+  for (const name of ["ui", "my-seo", "analytics"]) assert.ok(grants.includes(`${name}_*`));
+  assert.ok(!grants.includes("my-traffic_*"));
+  assert.throws(() => frontend.normalize({ tools: { seo: [remote] } }), /single server/);
+  assert.throws(
+    () => frontend.normalize({ tools: { ui: remote, frontend: { ...remote, name: "ui_more" } } }),
+    /overlapping MCP name/,
+  );
 });
 
 test("grants exact MCP actions and keeps custom servers isolated by role", () => {

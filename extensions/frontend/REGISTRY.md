@@ -31,7 +31,7 @@ La tabla se genera desde el lock: no la edites a mano. Regenera con
 
 ## Notas
 
-- SEO y analytics no traen skills propias del proyecto origen: trabajan con
-  sus MCPs y las skills frontend incluidas.
+- El agente único `frontend/frontend` cubre UI, SEO y analytics con sus MCPs
+  y todas las skills frontend incluidas.
 - `modern-web-guidance` es obligatoria primero en cualquier tarea HTML/CSS
   o JS de cliente (los pesos del modelo contienen patrones obsoletos).

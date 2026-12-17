@@ -58,7 +58,7 @@ A simplified view of the folder structure.
   src/                 # config, extension-package pattern, and skill-file helpers
   tests/               # npm test; test:unit, test:integration and test:smoke per layer
   extensions/frontend/ # optional frontend package (UI + SEO + analytics), independent of core
-    agents/            # ui + seo + analytics specialists, disjoint MCP allowlists
+    agents/            # one frontend agent with every package MCP and skill
   extensions/security/ # optional appsec + pentest package, independent of core
     agents/            # appsec + pentest specialists, disjoint MCP allowlists
     skills/            # existing threat-model skill (security-review lives in the core baseline)
@@ -78,8 +78,9 @@ A simplified view of the folder structure.
   settings. On load it syncs only the project JSONC file and, when enabled,
   loads `opencode-model-router/server.ts`. Extension agents use `mode: all`,
   so CruzNess applies their effective tier models after router setup.
-  `/direct` gates the router's prompt and
-  context hooks by message metadata without toggling shared bypass state.
+  `/direct` gates the router's prompt and context hooks by message metadata.
+  The execution hook checks the requested and resolved agents, including resumed
+  child sessions: `explore` is exclusive to direct turns when routing is enabled.
   For decision models, the adapter translates the pinned host classifier's
   single and batch questions to `experimental.generate.decisions`. The router
   still handles filtering, classification rules, voting, timeouts and fallback.
@@ -88,8 +89,8 @@ A simplified view of the folder structure.
   Project startup cannot change classifier destinations or trusted commands.
 - `src/router-tui.mjs`: reads status preferences via RPC and loads the upstream
   TUI entry when enabled.
-- `extensions/frontend/`: optional UI/SEO package; CruzNess registers
-  its agents, cached skills from `skills-lock.json`, and MCPs through the OpenCode plugin SDK only
+- `extensions/frontend/`: optional UI, SEO and analytics package; CruzNess registers
+  its single agent, cached skills from `skills-lock.json`, and MCPs through the OpenCode plugin SDK only
   when `extensions.frontend.enabled` is true.
 - `extensions/security/`: optional appsec/pentest package; CruzNess
   registers its agents and skills only when `extensions.security.enabled` is
@@ -224,8 +225,8 @@ CruzNess has no standalone runtime. Execution behaviour belongs to OpenCode; its
 
 1. Developer installs the npm plugin globally or adds it to one project's OpenCode config, then creates that project's `cruzness.yml` from `cruzness.yml.example`.
 2. OpenCode loads the CruzNess package; the plugin registers its MCP servers and base skills from the package, then reads the local YAML.
-3. When `extensions.frontend.enabled` is true, CruzNess registers frontend
-   agents, cached skills from `skills-lock.json`, and MCPs through the OpenCode plugin SDK. When false,
+3. When `extensions.frontend.enabled` is true, CruzNess registers one frontend
+   agent, cached skills from `skills-lock.json`, and MCPs through the OpenCode plugin SDK. When false,
    it registers none of the optional package. External frontend skills download
    into `.cruzness/cache/extensions/frontend/`, which OpenCode discovers without a second copy.
    Security follows the same contract: it registers the appsec and

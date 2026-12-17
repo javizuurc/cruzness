@@ -18,7 +18,12 @@ export default {
     let tui;
     const dispose = await plugin.setup({
       ...ctx,
-      mcp: { ...ctx.mcp, transform() {} },
+      mcp: {
+        ...ctx.mcp,
+        transform() {},
+        // Advertise the docs server to the router without connecting to it.
+        list: async () => ({ data: [{ name: "context7", status: { status: "connected" } }] }),
+      },
       rpc: {
         ...ctx.rpc,
         async register(contract, methods) {

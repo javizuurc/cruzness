@@ -1,4 +1,4 @@
-# CruzNess
+﻿# CruzNess
 
 CruzNess is an **OpenCode plugin** that provides shared agents, skills, and MCPs. Install it globally or per project; each project keeps its own preferences in `cruzness.yml`.
 
@@ -15,7 +15,7 @@ Start from the same setup across repositories instead of configuring each one fr
 - MCP servers configured and distributed by the CruzNess plugin.
 - Base skills (`find-skills`, `security-review`, `skill-*`, doc design, work-unit commits) registered by the plugin, so the baseline reads them without copying files.
 - Local OpenCode plugin for project notification preferences.
-- Optional frontend package (one frontend agent for UI, SEO and analytics, MCPs, skills), off unless enabled.
+- Optional frontend package (one agent for UI, SEO and analytics, MCPs and skills), off unless enabled.
 - Optional security package (appsec + pentest agents, MCPs, skills), off unless enabled.
 - Optional deploy package (CI + release agents, GitHub Actions reads, Dokploy, skills), off unless enabled.
 - Optional [model router](#model-router-optional) with per-tier models and a separate task classifier.
@@ -127,8 +127,14 @@ CruzNess includes the [opencode-model-router](https://github.com/marco-jardim/op
 V2 server and terminal status. Remove any separate router installation first.
 Set `router.enabled: true` in `cruzness.yml` and run `/reload`. Your selected
 chat model orchestrates work across `fast`, `medium` and `heavy` subagents.
-Use `/direct Review the migration` to skip delegation for one message, including
-tool continuations. `/bypass on` lasts until you turn it off with `/bypass off`.
+Use `/direct Review the migration` to skip tier routing for one message, including
+tool continuations. Only `explore` may be delegated during that turn. With the
+router enabled, normal exploration uses `fast` instead. `/bypass on` lasts until
+you turn it off with `/bypass off`.
+
+The router replaces the bundled `efficient-exploration` skill. `fast` skips
+Ponytail and can use native reads, Context7 when available, `ctx_search` and
+four Codebase Memory queries (search, outline, snippet and call paths).
 
 #### Choose models and a classifier
 
@@ -262,11 +268,11 @@ CruzNess never runs the setup automatically.
 
 ### Frontend package (optional)
 
-`extensions.frontend.enabled: true` enables the frontend agent for UI, SEO and
-analytics work, its 15 skills from `skills-lock.json` through the OpenCode
-plugin SDK, and starts the bundled `playwright`, `imagetooling` and Storybook
-MCPs. It is off by default. Reload OpenCode after changing the flag. Configure
-additional UI, SEO or analytics MCPs under `extensions.frontend.tools.frontend`:
+`extensions.frontend.enabled: true` enables one frontend agent for UI, SEO and
+analytics work, its 15 skills from `skills-lock.json` through the OpenCode plugin
+SDK, and starts the bundled `playwright`, `imagetooling` and Storybook MCPs. It is
+off by default. Reload OpenCode after changing the flag. Configure additional
+frontend MCPs under `extensions.frontend.tools`:
 
 ```yaml
 extensions:

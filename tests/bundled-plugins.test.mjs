@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { registerBundledPlugins } from "../src/bundled-plugins.mjs";
+import { excludeAgents, registerBundledPlugins } from "../src/bundled-plugins.mjs";
 
 test("rejects standalone bundled plugins by id or package source", async () => {
   for (const [entry, plugin] of [
@@ -19,6 +19,32 @@ test("rejects standalone bundled plugins by id or package source", async () => {
     );
     assert.equal(setupCalled, false);
   }
+});
+
+test("keeps prompt hooks out of excluded agents only", async () => {
+  const registered = [];
+  const context = {
+    session: {
+      hook: (name, callback) => registered.push({ name, callback }),
+      prompt: () => "prompt",
+    },
+  };
+  const wrapped = excludeAgents(context, ["fast"]);
+  assert.equal(wrapped.session.prompt(), "prompt");
+  wrapped.session.hook("context", (event) => event.system.push("ponytail"));
+  wrapped.session.hook("compaction", (event) => event.system.push("ponytail"));
+  wrapped.session.hook("prompt", (event) => (event.prompt.text += "!"));
+  const [contextHook, compactionHook, promptHook] = registered;
+  const fast = { agent: "fast", system: [] };
+  await contextHook.callback(fast);
+  await compactionHook.callback(fast);
+  assert.deepEqual(fast.system, []);
+  const medium = { agent: "medium", system: [] };
+  await contextHook.callback(medium);
+  assert.deepEqual(medium.system, ["ponytail"]);
+  const prompt = { prompt: { text: "x" } };
+  await promptHook.callback(prompt);
+  assert.equal(prompt.prompt.text, "x!");
 });
 
 test("sets up bundled plugins with shared context and cleans up in reverse order", async () => {

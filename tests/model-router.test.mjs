@@ -19,6 +19,7 @@ import {
   registerModelRouter,
   routerGenerate,
   routerSession,
+  routerTools,
   syncRouterOverrides,
 } from "../src/model-router.mjs";
 
@@ -68,6 +69,17 @@ test("protects appsec's medium default, preserves other user tiers and removes d
   });
   t.after(() => hooks.deregister());
   const agents = new Map([
+    [
+      "fast",
+      {
+        mode: "subagent",
+        permissions: [
+          { action: "*", resource: "*", effect: "deny" },
+          { action: "read", resource: "*", effect: "allow" },
+          { action: "codebase-memory_trace_path", resource: "*", effect: "deny" },
+        ],
+      },
+    ],
     ["medium", { model: { providerID: "fixture", id: "review", variant: "high" } }],
     ["security/appsec", { mode: "all", permissions: [{ action: "*", effect: "deny" }] }],
   ]);
@@ -76,6 +88,7 @@ test("protects appsec's medium default, preserves other user tiers and removes d
     location: { directory },
     plugin: { list: async () => ({ data: [] }) },
     command: { transform: async () => {} },
+    tool: { hook() {}, transform() {} },
     session: {},
     model: {},
     experimental: { generate: {} },
@@ -101,6 +114,11 @@ test("protects appsec's medium default, preserves other user tiers and removes d
     model: { providerID: "fixture", id: "review", variant: "high" },
     permissions: [{ action: "*", effect: "deny" }],
   });
+  const permissions = agents.get("fast").permissions;
+  assert.equal(
+    permissions.findLast(({ action }) => action === "codebase-memory_trace_path").effect,
+    "deny",
+  );
   agents.get("medium").model = { providerID: "fixture", id: "saved-preset-medium" };
   transform({
     get: (id) => agents.get(id),
@@ -247,7 +265,7 @@ test("preserves ordinary chat classifiers and grader calls", async () => {
   }
 });
 
-test("/direct skips delegation through tool continuations without changing other turns or children", async () => {
+test("/direct permits only explore through continuations without leaking into other turns", async () => {
   const hooks = {};
   const session = routerSession({
     hook(name, callback) {
@@ -266,8 +284,19 @@ test("/direct skips delegation through tool continuations without changing other
     await hooks.prompt(event);
     return { role: "user", text: event.prompt.text, metadata: event.metadata };
   };
+  const subagent = {
+    description: "Delegate a task",
+    input: {
+      type: "object",
+      properties: { agent: { type: "string", enum: ["fast", "explore", "medium"] } },
+    },
+  };
   const request = async (...messages) => {
-    const event = { messages, system: [], tools: { subagent: {}, router_verify: {}, read: {} } };
+    const event = {
+      messages,
+      system: [],
+      tools: { subagent, router_verify: {}, read: {} },
+    };
     await hooks.context(event);
     return event;
   };
@@ -275,14 +304,61 @@ test("/direct skips delegation through tool continuations without changing other
   assert.equal(direct.text, "Find foo");
   assert.deepEqual((await request(direct)).system, []);
   const normal = await admit("parent", "Find bar");
-  assert.deepEqual((await request(direct, normal)).system, ["routing protocol"]);
+  const routed = await request(direct, normal);
+  assert.deepEqual(routed.system, ["routing protocol"]);
+  assert.deepEqual(routed.tools.subagent.input.properties.agent.enum, ["fast", "medium"]);
+  assert.deepEqual(subagent.input.properties.agent.enum, ["fast", "explore", "medium"]);
   const continuation = await request(
     direct,
     { role: "tool" },
     { role: "user", text: "Instructions" },
   );
-  assert.deepEqual(continuation.tools, { read: {} });
+  assert.deepEqual(Object.keys(continuation.tools), ["subagent", "read"]);
+  assert.deepEqual(continuation.tools.subagent.input.properties.agent.enum, ["explore"]);
+  assert.match(continuation.tools.subagent.description, /explore/);
   assert.deepEqual(continuation.system, []);
   assert.equal((await admit("parent", "/direct Find foo")).text, "Find foo");
   assert.equal((await admit("child", "/direct Find foo")).text, "/direct Find foo (routed)");
+});
+
+test("enforces the actual delegation target even for forged input and resumed sessions", async () => {
+  const session = {
+    context: async () => [
+      { type: "user", metadata: { cruznessDirect: true } },
+      { type: "synthetic" },
+      { type: "assistant", id: "direct" },
+      { type: "user", metadata: { cruznessDirect: false } },
+      { type: "assistant", id: "normal" },
+    ],
+    get: async ({ sessionID }) => ({ agent: sessionID === "other" ? "medium" : "explore" }),
+  };
+  let execute;
+  let routed = 0;
+  const tool = {
+    hook(name, hook) {
+      execute = hook;
+    },
+  };
+  routerTools({ tool, session }).hook("execute.before", (event) => {
+    routed++;
+    if (event.input?.redirect) event.input.agent = "medium";
+  });
+  const call = (messageID, agent, sessionID, redirect) =>
+    execute({
+      tool: "subagent",
+      messageID,
+      sessionID: "parent",
+      input: { agent, sessionID, redirect },
+    });
+  await call("direct", "explore");
+  await assert.rejects(call("direct", "fast"), /only permits explore/);
+  await assert.rejects(call("direct", "explore", "other"), /only permits explore/);
+  assert.equal(routed, 1);
+  await assert.rejects(call("direct", "explore", undefined, true), /only permits explore/);
+  await assert.rejects(call("normal", "explore"), /Use fast/);
+  await assert.rejects(call("normal", "fast", "exploration"), /Use fast/);
+  await call("normal", "fast");
+  await call("normal", "medium", "other");
+  await execute({ tool: "read" });
+  assert.equal(routed, 5);
 });
