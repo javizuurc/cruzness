@@ -120,7 +120,6 @@ To load the Desktop integration, install the plugin globally. The preference sti
 
 The plugin also registers CruzNess's MCP servers, so projects only need to load the plugin; server definitions stay with the harness.
 The GitHub MCP reads `GITHUB_PERSONAL_ACCESS_TOKEN` from the OpenCode process environment. It stays disabled when that variable is unset. CruzNess does not read tokens from project files.
-The local Git MCP is scoped to the current project directory; its tools can read and modify that repository. It requires Node.js 20+ and Git.
 
 ### Model router (optional)
 
