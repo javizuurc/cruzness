@@ -121,11 +121,15 @@ function model(value, key) {
   }
 }
 
+const telemetryLevels = ["off", "basic", "advanced"];
+
 function normalizeChats(chats) {
   mapping(chats, "chats");
   for (const key of Object.keys(chats)) {
-    if (key !== "notifications" && key !== "delete_days") {
-      throw new TypeError(`chats.${key} is not supported (only notifications, delete_days)`);
+    if (!["notifications", "delete_days", "telemetry", "telemetry_days"].includes(key)) {
+      throw new TypeError(
+        `chats.${key} is not supported (only notifications, delete_days, telemetry, telemetry_days)`,
+      );
     }
   }
 
@@ -135,7 +139,22 @@ function normalizeChats(chats) {
     throw new TypeError("chats.delete_days must be a positive integer or null");
   }
 
-  return { notifications, delete_days: deleteDays };
+  // Absent telemetry means off: nothing is captured unless the project opts in.
+  const telemetry = chats.telemetry ?? "off";
+  if (!telemetryLevels.includes(telemetry)) {
+    throw new TypeError("chats.telemetry must be one of off, basic, advanced");
+  }
+  const telemetryDays = chats.telemetry_days ?? 30;
+  if (!Number.isInteger(telemetryDays) || telemetryDays < 1 || telemetryDays > 365) {
+    throw new TypeError("chats.telemetry_days must be an integer between 1 and 365");
+  }
+
+  return {
+    notifications,
+    delete_days: deleteDays,
+    telemetry,
+    telemetry_days: telemetryDays,
+  };
 }
 
 function normalizeRouter(router) {

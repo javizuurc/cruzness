@@ -1,6 +1,8 @@
 chats:
   notifications: true
   delete_days: 30
+  # telemetry: basic      # off (default) | basic | advanced
+  # telemetry_days: 30    # 1-365, independent from delete_days
 router:
   enabled: false
   models:

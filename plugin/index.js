@@ -10,9 +10,8 @@ import { routerStatus } from "../src/router-tui.mjs";
 import { registerExtensions, registerSkills } from "../src/extension-plugin.mjs";
 import { filterRouterSkills, readSkills } from "../src/skill-files.mjs";
 import { taskCompletionPreferences } from "../src/task-completion.mjs";
-import { recordToolInventory } from "../src/tool-inventory.mjs";
+import { createTelemetryCapture } from "../src/telemetry/capture.mjs";
 import { excludeAgents, registerBundledPlugins } from "../src/bundled-plugins.mjs";
-import { beginToolCall, recordToolUsage } from "../src/tool-usage.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const bundledPlugins = [
@@ -53,17 +52,51 @@ export default Plugin.define({
         return options;
       },
     });
-    await context.session.hook("context", (event) =>
-      recordToolInventory(event).catch((error) => {
-        console.warn("CruzNess could not record tool inventory", error);
-      }),
-    );
-    await context.tool.hook("execute.before", beginToolCall);
-    await context.tool.hook("execute.after", (event) =>
-      recordToolUsage(event).catch((error) => {
-        console.warn("CruzNess could not record tool usage", error);
-      }),
-    );
+    const telemetry = createTelemetryCapture({
+      directory,
+      level: config.chats.telemetry,
+      retentionDays: config.chats.telemetry_days,
+    });
+    let stopModelUsage;
+    if (telemetry) {
+      await context.session.hook("context", (event) =>
+        telemetry.recordToolInventory(event).catch((error) => {
+          console.warn("CruzNess could not record telemetry inventory", error);
+        }),
+      );
+      await context.tool.hook("execute.before", (event) => telemetry.beginToolCall(event));
+      await context.tool.hook("execute.after", (event) =>
+        telemetry.recordToolUsage(event).catch((error) => {
+          console.warn("CruzNess could not record telemetry", error);
+        }),
+      );
+      if (context.event?.subscribe) {
+        const abort = new AbortController();
+        stopModelUsage = () => abort.abort();
+        const stream = context.event.subscribe({
+          types: ["session.step.ended", "session.step.failed", "session.usage.recorded"],
+          signal: abort.signal,
+        });
+        (async () => {
+          for await (const event of stream) {
+            try {
+              await telemetry.recordModelUsage(event);
+            } catch (error) {
+              if (!abort.signal.aborted) {
+                console.warn("CruzNess could not record telemetry usage", error);
+              }
+            }
+          }
+        })().catch((error) => {
+          if (!abort.signal.aborted) {
+            console.warn("CruzNess could not subscribe to telemetry usage", error);
+          }
+        });
+      }
+      telemetry.prune().catch((error) => {
+        console.warn("CruzNess could not prune telemetry", error);
+      });
+    }
     // Retention only: old sessions of this project, never pinned, never the
     // context-mode store. Best effort so a prune failure never breaks load.
     pruneChats({ directory, deleteDays: config.chats.delete_days }).catch((error) => {
@@ -72,6 +105,7 @@ export default Plugin.define({
     await registerExtensions(context, config.extensions, Skill);
     const cleanupModelRouter = await registerModelRouter(context, config.router, config.extensions);
     return async () => {
+      stopModelUsage?.();
       await cleanupModelRouter?.();
       await cleanupBundledPlugins();
     };

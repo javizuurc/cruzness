@@ -10,7 +10,7 @@ export function beginToolCall(event) {
   pending.set(event.id, { startedAt: Date.now(), sequence: ++sequence });
 }
 
-function getCategory(tool, namespace, command) {
+export function getCategory(tool, namespace, command) {
   if (tool === "skill") return "skill";
   if (namespace) return "mcp";
   if (tool === "subagent") return "delegation";
@@ -44,7 +44,7 @@ function getCategory(tool, namespace, command) {
 
 // Counts segments outside quotes; `&&`/`||` are conditional, so this is an
 // upper bound on the commands actually run.
-function getCommandSegments(command) {
+export function getCommandSegments(command) {
   let segments = 0;
   let hasContent = false;
   let quote;

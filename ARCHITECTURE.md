@@ -104,7 +104,10 @@ A simplified view of the folder structure.
   and `.cruzness/` (skill cache) are Git-ignored, `.opencode/` holds local
   OpenCode wiring, ignored by `knip`, and observability records live in
   OpenCode's global config directory (`~/.config/opencode/cruzness/observability/`),
-  shared across projects and outside every repository.
+  shared across projects and outside every repository. Telemetry
+  (`chats.telemetry`) writes daily `telemetry-usage-*.jsonl` and, in `advanced`,
+  `telemetry-events-*.jsonl` files there; project separation uses a salted
+  identifier inside each record, not a directory per project.
 - Local OpenCode config files are ignored in this checkout. Load the plugin
   through the package entry points rather than duplicate local adapters.
 

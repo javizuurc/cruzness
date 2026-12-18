@@ -1,6 +1,7 @@
 import { Plugin } from "@opencode/plugin/tui";
 import { onTaskCompletion } from "../src/task-completion.mjs";
 import { registerRouterStatus } from "../src/router-tui.mjs";
+import { registerTelemetryCommand } from "../src/telemetry/tui.mjs";
 
 export default Plugin.define({
   id: "cruzness.tui",
@@ -16,6 +17,7 @@ export default Plugin.define({
         }),
     );
     const stopStatus = await registerRouterStatus(context);
+    registerTelemetryCommand(context);
     return () => {
       stopNotifications();
       stopStatus?.();
