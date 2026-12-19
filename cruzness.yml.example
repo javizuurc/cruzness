@@ -1,6 +1,9 @@
 chats:
   notifications: true
   delete_days: 30
+  telemetry: "off" # off (default) | basic | advanced
+  telemetry_days: 30 # 1-365, independent from delete_days
+  # Viewer inside OpenCode (read-only): /telemetry [status|summary|usage|agents|tools|skills|mcp|extensions|sessions|cost|efficiency|compare] [period]
 router:
   enabled: false
   models:

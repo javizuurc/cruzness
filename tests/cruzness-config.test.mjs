@@ -86,7 +86,12 @@ describe("CruzNess project configuration", () => {
     const directory = await scratchDirectory();
     try {
       const { chats, router, extensions, development } = await readCruznessConfig(directory);
-      assert.deepEqual(chats, { notifications: false, delete_days: null });
+      assert.deepEqual(chats, {
+        notifications: false,
+        delete_days: null,
+        telemetry: "off",
+        telemetry_days: 30,
+      });
       assert.equal(router.enabled, false);
       assert.ok(Object.values(extensions).every(({ enabled }) => !enabled));
       assert.equal(development, null);
@@ -102,7 +107,12 @@ describe("CruzNess project configuration", () => {
       await writeFile(path.join(directory, "cruzness.yml"), example);
 
       const { chats, development } = await readCruznessConfig(directory);
-      assert.deepEqual(chats, { notifications: true, delete_days: 30 });
+      assert.deepEqual(chats, {
+        notifications: true,
+        delete_days: 30,
+        telemetry: "off",
+        telemetry_days: 30,
+      });
       assert.deepEqual(development, { method: "sdd", tool: "spec-kit" });
     } finally {
       await rm(directory, { recursive: true, force: true });
@@ -361,7 +371,7 @@ describe("CruzNess project configuration", () => {
       );
       await assert.rejects(
         readCruznessConfig(directory),
-        /chats\.sound is not supported \(only notifications, delete_days\)/,
+        /chats\.sound is not supported \(only notifications, delete_days, telemetry, telemetry_days\)/,
       );
       await writeFile(
         path.join(directory, "cruzness.yml"),
@@ -388,6 +398,8 @@ describe("CruzNess project configuration", () => {
       assert.deepEqual((await readCruznessConfig(directory)).chats, {
         notifications: false,
         delete_days: 30,
+        telemetry: "off",
+        telemetry_days: 30,
       });
 
       for (const [source, message] of [
@@ -402,6 +414,61 @@ describe("CruzNess project configuration", () => {
 
       await writeFile(path.join(directory, "cruzness.yml"), "chats:\n  delete_days: null\n");
       assert.equal((await readCruznessConfig(directory)).chats.delete_days, null);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("reads and validates chats.telemetry levels and retention", async () => {
+    const directory = await scratchDirectory();
+    try {
+      assert.deepEqual((await readCruznessConfig(directory)).chats, {
+        notifications: false,
+        delete_days: null,
+        telemetry: "off",
+        telemetry_days: 30,
+      });
+
+      await writeFile(
+        path.join(directory, "cruzness.yml"),
+        "chats:\n  telemetry: advanced\n  telemetry_days: 90\n",
+      );
+      assert.deepEqual((await readCruznessConfig(directory)).chats, {
+        notifications: false,
+        delete_days: null,
+        telemetry: "advanced",
+        telemetry_days: 90,
+      });
+
+      for (const [source, message] of [
+        ["chats:\n  telemetry: verbose\n", /chats\.telemetry must be one of off, basic, advanced/],
+        ["chats:\n  telemetry: true\n", /chats\.telemetry must be one of off, basic, advanced/],
+        [
+          "chats:\n  telemetry: basic\n  telemetry_days: 0\n",
+          /chats\.telemetry_days must be an integer between 1 and 365/,
+        ],
+        [
+          "chats:\n  telemetry: basic\n  telemetry_days: 366\n",
+          /chats\.telemetry_days must be an integer between 1 and 365/,
+        ],
+        [
+          "chats:\n  telemetry: basic\n  telemetry_days: 1.5\n",
+          /chats\.telemetry_days must be an integer between 1 and 365/,
+        ],
+      ]) {
+        await writeFile(path.join(directory, "cruzness.yml"), source);
+        await assert.rejects(readCruznessConfig(directory), message);
+      }
+
+      // Retention is independent from chat deletion and can be declared while off.
+      await writeFile(
+        path.join(directory, "cruzness.yml"),
+        "chats:\n  delete_days: 7\n  telemetry_days: 90\n",
+      );
+      const { chats } = await readCruznessConfig(directory);
+      assert.equal(chats.telemetry, "off");
+      assert.equal(chats.telemetry_days, 90);
+      assert.equal(chats.delete_days, 7);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

@@ -108,13 +108,17 @@ Structure and data flow: [ARCHITECTURE](ARCHITECTURE.md).
 chats:
   notifications: true
   delete_days: 30
+  # telemetry: basic      # off (default) | basic | advanced
+  # telemetry_days: 30
 ```
 
 With `notifications: true`, CruzNess shows a system notification when the client is in the background after a successful task and never plays a sound. `false` turns off CruzNess notifications in both clients; OpenCode's built-in alerts have their own settings.
 
 `chats.delete_days` keeps chat hygiene: on startup the plugin deletes sessions of the current project older than that many days, always preserving pinned sessions. It is retention, not a full wipe, and it never touches the context-mode store. Omit it or set it to `null` to disable pruning.
 
-The plugin locally records the tool names visible at the OpenCode context hook, with session, agent, model, and timestamp metadata. Records append to `cruzness/observability/tool-inventory.jsonl` in OpenCode's global config directory (`~/.config/opencode`, or the directory set by `OPENCODE_CONFIG_DIR`/`XDG_CONFIG_HOME`), so no project repository tracks them, and they contain no prompts, schemas, arguments, or tool results. No `cruzness.yml` setting is needed. The hook snapshot is the registered tool catalog at CruzNess's place in hook order, before OpenCode applies permission rules and other later transforms; it can include tools the model never received.
+`chats.telemetry` enables local telemetry: `off` by default, `basic` for aggregated usage, or `advanced` for per-call detail, session-scoped target hashes, and inventory snapshots. `chats.telemetry_days` (1–365, default 30) is its retention and is independent from `chats.delete_days`: pruning chats never deletes telemetry, and pruning telemetry never deletes chats. Project and session identifiers are salted hashes; the salt stays in the same local directory. When OpenCode emits its local usage events, Cruzness also records per-step token counts and USD cost; reports show `N/D`, never zero, when a source is unavailable. Inspect it with `npm run telemetry -- summary --period 7d` (also `status`, `tools`, `agents`, `efficiency`, `compare`, `export`, `clear`) or, inside OpenCode, `/telemetry [status|summary|usage|agents|tools|skills|mcp|extensions|sessions|cost|efficiency|compare] [period]`. `export` and `clear` remain CLI-only because they write or delete files. Full reference: [docs/telemetry.md](docs/telemetry.md).
+
+With telemetry enabled, Cruzness records tool usage and, at the context hook, the tool names visible at that point, with session, agent, model, and timestamp metadata. Records append to daily `telemetry-usage-*.jsonl` files (and `telemetry-events-*.jsonl` in `advanced`) under `cruzness/observability/` in OpenCode's global config directory (`~/.config/opencode`, or the directory set by `OPENCODE_CONFIG_DIR`/`XDG_CONFIG_HOME`), so no project repository tracks them. They contain no prompts, schemas, arguments, command text, file paths, or tool results. The hook snapshot is the registered tool catalog at CruzNess's place in hook order, before OpenCode applies permission rules and other later transforms; it can include tools the model never received. Legacy `tool-usage.jsonl` and `tool-inventory.jsonl` files are kept as history and are still read by `npm run report:tool-usage`.
 
 To load the Desktop integration, install the plugin globally. The preference still comes from each project's `cruzness.yml`.
 
