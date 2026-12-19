@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { observabilityDirectory } from "../../src/observability.mjs";
+import { observabilityDirectory } from "../../src/telemetry/storage.mjs";
 import { runTelemetryCommand } from "../../src/telemetry/command.mjs";
 import { projectIdFor } from "../../src/telemetry/capture.mjs";
 import { registerTelemetryCommand } from "../../src/telemetry/tui.mjs";
@@ -70,6 +70,13 @@ test("resolves /telemetry commands locally", async (t) => {
   const week = await runTelemetryCommand({ directory, environment, input: "week" });
   assert.match(week, /últimos 7 días/);
 
+  const sessions = await runTelemetryCommand({ directory, environment, input: "sessions" });
+  assert.match(sessions, /SESIONES/);
+  assert.match(sessions, /provider\/model/);
+
+  const skills = await runTelemetryCommand({ directory, environment, input: "skills" });
+  assert.match(skills, /Sin datos/);
+
   const status = await runTelemetryCommand({ directory, environment, input: "status" });
   assert.match(status, /Nivel\s+basic/);
 
@@ -77,6 +84,15 @@ test("resolves /telemetry commands locally", async (t) => {
     runTelemetryCommand({ directory, environment, input: "summary nope" }),
     /periodo no válido/,
   );
+});
+
+test("a report with telemetry off does not create the store", async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), "cruzness-readonly-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const environment = { OPENCODE_CONFIG_DIR: path.join(directory, "config") };
+  const output = await runTelemetryCommand({ directory, environment, input: "summary" });
+  assert.match(output, /CRUZNESS · TELEMETRY/);
+  await assert.rejects(readdir(observabilityDirectory(environment)), { code: "ENOENT" });
 });
 
 test("registers a /telemetry slash command that shows a local dialog", async (t) => {

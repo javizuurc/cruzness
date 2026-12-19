@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
-import { observabilityDirectory } from "../../../src/observability.mjs";
+import { observabilityDirectory } from "../../../src/telemetry/storage.mjs";
 import { createTelemetryCapture } from "../../../src/telemetry/capture.mjs";
 import { loadTelemetry, summarize } from "../../../src/telemetry/report.mjs";
 
@@ -55,6 +55,7 @@ async function runLevel(level) {
       await capture?.recordToolUsage(call);
       durations.push(performance.now() - before);
     }
+    await capture?.flush();
     const elapsed = performance.now() - started;
     if (global.gc) global.gc();
     const heapAfter = process.memoryUsage().heapUsed;

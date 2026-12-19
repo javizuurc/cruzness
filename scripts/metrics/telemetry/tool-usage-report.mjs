@@ -139,7 +139,7 @@ try {
   }
   if (args.length < 1 || args.length > 2) {
     throw new Error(
-      "Usage: node scripts/metrics/tool-usage-report.mjs <tool-usage.jsonl> [<after.jsonl>] [--inventory <tool-inventory.jsonl>]",
+      "Usage: node scripts/metrics/telemetry/tool-usage-report.mjs <tool-usage.jsonl> [<after.jsonl>] [--inventory <tool-inventory.jsonl>]",
     );
   }
   const before = summarize(await loadLines(args[0]));

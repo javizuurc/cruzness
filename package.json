@@ -8,7 +8,8 @@
   },
   "bin": {
     "cruzness-setup-development": "./scripts/setup-development.mjs",
-    "cruzness-setup-router": "./scripts/setup-router.mjs"
+    "cruzness-setup-router": "./scripts/setup-router.mjs",
+    "cruzness-telemetry": "./scripts/metrics/telemetry/cli.mjs"
   },
   "files": [
     "plugin/",
@@ -17,6 +18,7 @@
     "scripts/setup-development.mjs",
     "scripts/setup-router.mjs",
     "scripts/skills-registry.mjs",
+    "scripts/metrics/telemetry/",
     "scripts/sonar/",
     "extensions/*/extension.mjs",
     "extensions/security/sonarqube.mjs",
@@ -40,13 +42,14 @@
   },
   "scripts": {
     "test": "node --test \"tests/*.test.mjs\" \"tests/telemetry/*.test.mjs\"",
-    "test:unit": "node --test \"tests/cruzness-config.test.mjs\" \"tests/model-router.test.mjs\" \"tests/chats-prune.test.mjs\" \"tests/extensions.test.mjs\" \"tests/metrics.test.mjs\" \"tests/benchmark.test.mjs\" \"tests/benchmark-report.test.mjs\" \"tests/benchmark-docs.test.mjs\" \"tests/setup-development.test.mjs\" \"tests/bundled-plugins.test.mjs\" \"tests/skill-files.test.mjs\" \"tests/skills-registry.test.mjs\" \"tests/harness-benchmark.test.mjs\" \"tests/sonar-local.test.mjs\" \"tests/telemetry/capture.test.mjs\" \"tests/telemetry/report.test.mjs\" \"tests/telemetry/command.test.mjs\"",
+    "test:unit": "node --test \"tests/cruzness-config.test.mjs\" \"tests/model-router.test.mjs\" \"tests/chats-prune.test.mjs\" \"tests/extensions.test.mjs\" \"tests/metrics.test.mjs\" \"tests/benchmark.test.mjs\" \"tests/benchmark-report.test.mjs\" \"tests/benchmark-docs.test.mjs\" \"tests/setup-development.test.mjs\" \"tests/bundled-plugins.test.mjs\" \"tests/skill-files.test.mjs\" \"tests/skills-registry.test.mjs\" \"tests/harness-benchmark.test.mjs\" \"tests/sonar-local.test.mjs\" \"tests/telemetry/*.test.mjs\"",
     "test:integration": "node --test \"tests/opencode-isolated.test.mjs\" \"tests/security-opencode.test.mjs\" \"tests/harness.test.mjs\"",
     "test:smoke": "node --test \"tests/smoke.test.mjs\"",
+    "test:telemetry": "node --test \"tests/telemetry/*.test.mjs\"",
     "benchmark:harness": "node scripts/metrics/harness-benchmark.mjs",
     "benchmark:telemetry": "node scripts/metrics/telemetry/benchmark.mjs",
     "telemetry": "node scripts/metrics/telemetry/cli.mjs",
-    "report:tool-usage": "node scripts/metrics/tool-usage-report.mjs",
+    "report:tool-usage": "node scripts/metrics/telemetry/tool-usage-report.mjs",
     "skills:registry": "node scripts/skills-registry.mjs",
     "sonar:mcp": "node scripts/sonar/run-sonarqube-mcp.mjs",
     "lint": "oxlint",

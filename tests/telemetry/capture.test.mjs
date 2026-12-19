@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { observabilityDirectory } from "../../src/observability.mjs";
+import { observabilityDirectory } from "../../src/telemetry/storage.mjs";
 import {
   createTelemetryCapture,
   enforceStorageBudget,
@@ -27,7 +27,7 @@ test("off captures nothing and creates no telemetry files", async (t) => {
   await assert.rejects(readdir(observabilityDirectory(environment)), { code: "ENOENT" });
 });
 
-test("basic keeps a sanitized usage record with a stable project and hashed session", async (t) => {
+test("basic batches a sanitized usage record with a stable project and hashed session", async (t) => {
   const { directory, environment } = await scratch(t);
   const capture = createTelemetryCapture({ directory, level: "basic", environment });
   capture.beginToolCall({ id: "call_1" });
@@ -39,6 +39,7 @@ test("basic keeps a sanitized usage record with a stable project and hashed sess
     input: { command: "git status && cat private.txt", filePath: "C:\\private\\secret.txt" },
     status: "completed",
   });
+  await capture.flush();
 
   const names = await readdir(observabilityDirectory(environment));
   const usageFile = findFile(names, "telemetry-usage-");
@@ -47,12 +48,15 @@ test("basic keeps a sanitized usage record with a stable project and hashed sess
   const text = await readFile(path.join(observabilityDirectory(environment), usageFile), "utf8");
   assert.doesNotMatch(text, /private|secret|ses_secret_value|git status/);
   const [record] = text.trim().split("\n").map(JSON.parse);
+  assert.equal(record.type, "tool.batch");
   assert.match(record.project, /^p_[0-9a-f]{12}$/);
-  assert.match(record.session, /^s_[0-9a-f]{12}$/);
-  assert.equal(record.category, "git");
-  assert.equal(record.segments, 2);
-  assert.equal(record.status, "success");
-  assert.equal(typeof record.durationMs, "number");
+  const [entry] = record.entries;
+  assert.match(entry.session, /^s_[0-9a-f]{12}$/);
+  assert.equal(entry.category, "git");
+  assert.equal(entry.segments, 2);
+  assert.equal(entry.calls, 1);
+  assert.equal(entry.successes, 1);
+  assert.equal(entry.durationSamples, 1);
 
   const salt = await readFile(
     path.join(observabilityDirectory(environment), "telemetry-salt"),
@@ -128,12 +132,79 @@ test("retention only deletes files that belong entirely to the calling project",
   assert.deepEqual(removed.sort(), [
     "telemetry-events-2026-01-02.jsonl",
     "telemetry-usage-2026-01-01.jsonl",
+    "telemetry-usage-2026-01-03.jsonl (1)",
   ]);
   assert.deepEqual((await readdir(directory)).sort(), [
     "telemetry-usage-2026-01-03.jsonl",
     "telemetry-usage-2026-12-18.jsonl",
     "tool-usage.jsonl",
   ]);
+  const mixed = await readFile(path.join(directory, "telemetry-usage-2026-01-03.jsonl"), "utf8");
+  assert.doesNotMatch(mixed, /p_a/);
+  assert.match(mixed, /p_b/);
+});
+
+test("suspends capture after the storage budget is exceeded", async (t) => {
+  const { directory, environment } = await scratch(t);
+  const capture = createTelemetryCapture({
+    directory,
+    level: "basic",
+    environment,
+    storageBudgetBytes: 200,
+  });
+  const event = (index) => ({
+    id: `call_${index}`,
+    sessionID: "ses",
+    agent: "fast",
+    tool: "read",
+    input: { filePath: `C:\\private\\${index}.txt` },
+    status: "completed",
+  });
+  capture.beginToolCall(event(0));
+  await capture.recordToolUsage(event(0));
+  await capture.flush();
+  assert.equal(capture.stats().suspended, true);
+
+  capture.beginToolCall(event(1));
+  await capture.recordToolUsage(event(1));
+  await capture.flush();
+  assert.equal(capture.stats().dropped, 1);
+});
+
+test("keeps model event deduplication across capture reloads", async (t) => {
+  const { directory, environment } = await scratch(t);
+  const event = {
+    type: "session.step.ended",
+    created: Date.parse("2026-12-18T10:00:00.000Z"),
+    location: { directory },
+    data: {
+      sessionID: "ses_raw",
+      assistantMessageID: "msg_1",
+      cost: 0.25,
+      tokens: { input: 100, output: 10, reasoning: 0, cache: { read: 0, write: 0 } },
+    },
+  };
+  const first = createTelemetryCapture({ directory, level: "advanced", environment });
+  await first.recordModelUsage(event);
+  await first.close();
+
+  const second = createTelemetryCapture({ directory, level: "advanced", environment });
+  await second.recordModelUsage(event);
+  await second.close();
+
+  const names = await readdir(observabilityDirectory(environment));
+  const usageFile = findFile(names, "telemetry-usage-");
+  const models = (await readFile(path.join(observabilityDirectory(environment), usageFile), "utf8"))
+    .trim()
+    .split("\n")
+    .map(JSON.parse)
+    .filter((record) => record.type === "model");
+  assert.equal(models.length, 1);
+
+  const seenFile = findFile(names, "telemetry-seen-");
+  assert.ok(seenFile);
+  const seen = await readFile(path.join(observabilityDirectory(environment), seenFile), "utf8");
+  assert.doesNotMatch(seen, /ses_raw|msg_1/);
 });
 
 test("storage budget evicts the oldest detailed events first", async (t) => {
@@ -173,15 +244,19 @@ test("deduplicates non-consecutive redeliveries of the same model event", async 
     data: { ...event.data, assistantMessageID: "msg_2" },
   });
   await capture.recordModelUsage(event);
+  await capture.flush();
 
   const names = await readdir(observabilityDirectory(environment));
   const usageFile = findFile(names, "telemetry-usage-");
-  const models = (await readFile(path.join(observabilityDirectory(environment), usageFile), "utf8"))
+  const [batch] = (
+    await readFile(path.join(observabilityDirectory(environment), usageFile), "utf8")
+  )
     .trim()
     .split("\n")
     .map(JSON.parse)
-    .filter((record) => record.type === "model");
-  assert.equal(models.length, 2);
+    .filter((record) => record.type === "model.batch");
+  assert.equal(batch.entries.length, 1);
+  assert.equal(batch.entries[0].responses, 2);
 });
 
 test("concurrent captures append complete lines without losing records", async (t) => {
@@ -205,14 +280,26 @@ test("concurrent captures append complete lines without losing records", async (
       index % 2 ? call(first, index) : call(second, index),
     ),
   );
+  await Promise.all([first.flush(), second.flush()]);
 
   const names = await readdir(observabilityDirectory(environment));
   const usageFile = findFile(names, "telemetry-usage-");
-  const lines = (await readFile(path.join(observabilityDirectory(environment), usageFile), "utf8"))
+  const records = (
+    await readFile(path.join(observabilityDirectory(environment), usageFile), "utf8")
+  )
     .trim()
-    .split("\n");
-  assert.equal(lines.length, 20);
-  for (const line of lines) assert.doesNotThrow(() => JSON.parse(line));
+    .split("\n")
+    .map(JSON.parse);
+  // One batch per capture process, both append-only and complete.
+  assert.equal(records.length, 2);
+  assert.equal(
+    records.reduce(
+      (total, record) =>
+        total + record.entries.reduce((subtotal, entry) => subtotal + entry.calls, 0),
+      0,
+    ),
+    20,
+  );
 });
 
 test("records model consumption from local usage events and ignores cumulative or foreign ones", async (t) => {
@@ -259,26 +346,29 @@ test("records model consumption from local usage events and ignores cumulative o
     },
   });
 
+  await capture.flush();
+
   const names = await readdir(observabilityDirectory(environment));
   const usageFile = findFile(names, "telemetry-usage-");
-  const records = (
+  const [batch] = (
     await readFile(path.join(observabilityDirectory(environment), usageFile), "utf8")
   )
     .trim()
     .split("\n")
     .map(JSON.parse)
-    .filter((record) => record.type === "model");
-  assert.equal(records.length, 1);
-  assert.equal(records[0].agent, "fast");
-  assert.equal(records[0].model, "provider/model");
-  assert.equal(records[0].input, 1000);
-  assert.equal(records[0].output, 100);
-  assert.equal(records[0].reasoning, 10);
-  assert.equal(records[0].cacheRead, 400);
-  assert.equal(records[0].cacheWrite, 50);
-  assert.equal(records[0].cost, 0.25);
-  assert.equal(records[0].currency, "USD");
-  assert.equal(records[0].source, "session.step.ended");
-  assert.match(records[0].session, /^s_[0-9a-f]{12}$/);
-  assert.doesNotMatch(JSON.stringify(records), /ses_raw|msg_1/);
+    .filter((record) => record.type === "model.batch");
+  assert.equal(batch.entries.length, 1);
+  const [entry] = batch.entries;
+  assert.equal(entry.agent, "fast");
+  assert.equal(entry.model, "provider/model");
+  assert.equal(entry.input, 1000);
+  assert.equal(entry.output, 100);
+  assert.equal(entry.reasoning, 10);
+  assert.equal(entry.cacheRead, 400);
+  assert.equal(entry.cacheWrite, 50);
+  assert.equal(entry.cost, 0.25);
+  assert.equal(entry.currency, "USD");
+  assert.equal(entry.source, "session.step.ended");
+  assert.match(entry.session, /^s_[0-9a-f]{12}$/);
+  assert.doesNotMatch(JSON.stringify(batch), /ses_raw|msg_1/);
 });

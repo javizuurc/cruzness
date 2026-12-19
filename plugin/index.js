@@ -106,6 +106,13 @@ export default Plugin.define({
     const cleanupModelRouter = await registerModelRouter(context, config.router, config.extensions);
     return async () => {
       stopModelUsage?.();
+      await telemetry?.close();
+      const telemetryStats = telemetry?.stats();
+      if (telemetryStats?.dropped) {
+        console.warn(
+          `CruzNess dropped ${telemetryStats.dropped} telemetry records (storage budget reached)`,
+        );
+      }
       await cleanupModelRouter?.();
       await cleanupBundledPlugins();
     };

@@ -1,6 +1,6 @@
 import { readFile, readdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { observabilityDirectory } from "../observability.mjs";
+import { observabilityDirectory } from "./storage.mjs";
 
 const TELEMETRY_FILE = /^telemetry-(usage|events)-(\d{4}-\d{2}-\d{2})\.jsonl$/;
 const INACTIVITY_GAP_MS = 5 * 60 * 1000;
@@ -203,6 +203,7 @@ function emptyAgentModel(agent, model) {
     cacheWrite: 0,
     cost: {},
     costSamples: 0,
+    tokenSamples: 0,
   };
 }
 
@@ -222,14 +223,28 @@ export function summarize(records, range = {}, options = {}) {
   const tools = usage.filter((record) => record.type === "tool");
   const sessionsInfo = usage.filter((record) => record.type === "session");
   const modelRecords = usage.filter((record) => record.type === "model");
+  const toolBatches = usage.filter((record) => record.type === "tool.batch");
+  const modelBatches = usage.filter((record) => record.type === "model.batch");
   const inventories = events.filter((record) => record.type === "inventory");
   const detailedTools = events.filter((record) => record.type === "tool");
 
   const sessions = new Set();
   const activeDays = new Set();
+  const byHour = Array.from({ length: 24 }, () => 0);
+  const byWeekday = Array.from({ length: 7 }, () => 0);
   for (const record of usage) {
     if (record.session) sessions.add(record.session);
-    if (typeof record.at === "string") activeDays.add(record.at.slice(0, 10));
+    for (const entry of record.entries ?? []) {
+      if (entry.session) sessions.add(entry.session);
+    }
+    if (typeof record.at === "string") {
+      activeDays.add(record.at.slice(0, 10));
+      const date = new Date(record.at);
+      if (!Number.isNaN(date.getTime())) {
+        byHour[date.getUTCHours()]++;
+        byWeekday[date.getUTCDay()]++;
+      }
+    }
   }
 
   const sessionModel = new Map();
@@ -252,6 +267,7 @@ export function summarize(records, range = {}, options = {}) {
   let failures = 0;
   let cancellations = 0;
   let unknownStatus = 0;
+  let batchCalls = 0;
 
   for (const record of tools) {
     const tool = record.tool ?? "other";
@@ -285,6 +301,41 @@ export function summarize(records, range = {}, options = {}) {
     pair.calls++;
   }
 
+  for (const record of toolBatches) {
+    for (const entry of record.entries ?? []) {
+      const count = Number.isInteger(entry.calls) && entry.calls > 0 ? entry.calls : 0;
+      if (!count) continue;
+      batchCalls += count;
+      const tool = entry.tool ?? "other";
+      const stat = add(byTool, tool, () => ({ calls: 0, errors: 0, durations: [] }));
+      stat.calls += count;
+      const errors = Number.isFinite(entry.errors) ? entry.errors : 0;
+      stat.errors += errors;
+      failures += errors;
+      successes += Number.isFinite(entry.successes) ? entry.successes : 0;
+      cancellations += Number.isFinite(entry.cancelled) ? entry.cancelled : 0;
+      unknownStatus += Number.isFinite(entry.unknown) ? entry.unknown : 0;
+      if (Number.isFinite(entry.durationMs)) {
+        stat.batchDurationMs = (stat.batchDurationMs ?? 0) + entry.durationMs;
+      }
+      if (Number.isFinite(entry.durationSamples)) {
+        stat.batchDurationSamples = (stat.batchDurationSamples ?? 0) + entry.durationSamples;
+      }
+      addCount(byCategory, entry.category ?? "other", count);
+      addCount(byAgent, entry.agent ?? "unknown", count);
+      if (entry.server) addCount(byServer, entry.server, count);
+      if (entry.server && extensionServers[entry.server]) {
+        addCount(byExtension, extensionServers[entry.server], count);
+      }
+      if (entry.skill) addCount(bySkill, entry.skill, count);
+      const model = sessionModel.get(entry.session) ?? null;
+      if (model) addCount(byModel, model, count);
+      const key = `${entry.agent ?? "unknown"}\0${model ?? ""}`;
+      const pair = add(agentModel, key, () => emptyAgentModel(entry.agent ?? "unknown", model));
+      pair.calls += count;
+    }
+  }
+
   const tokens = { input: 0, output: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0, samples: 0 };
   const cost = { byCurrency: {}, samples: 0, withoutCurrency: 0 };
   for (const record of modelRecords) {
@@ -302,6 +353,7 @@ export function summarize(records, range = {}, options = {}) {
       hasTokens = true;
     }
     if (hasTokens) tokens.samples++;
+    if (hasTokens) pair.tokenSamples++;
     if (Number.isFinite(record.cost) && record.cost >= 0) {
       if (typeof record.currency === "string" && /^[A-Z]{3}$/.test(record.currency)) {
         cost.byCurrency[record.currency] = (cost.byCurrency[record.currency] ?? 0) + record.cost;
@@ -314,9 +366,159 @@ export function summarize(records, range = {}, options = {}) {
     }
   }
 
+  for (const record of modelBatches) {
+    for (const entry of record.entries ?? []) {
+      const responses =
+        Number.isInteger(entry.responses) && entry.responses > 0 ? entry.responses : 0;
+      if (!responses) continue;
+      const agent =
+        entry.agent && entry.agent !== "unknown"
+          ? entry.agent
+          : (sessionAgent.get(entry.session) ?? "unknown");
+      const model = entry.model ?? sessionModel.get(entry.session) ?? null;
+      if (model) addCount(byModel, model, responses);
+      const key = `${agent}\0${model ?? ""}`;
+      const pair = add(agentModel, key, () => emptyAgentModel(agent, model));
+      pair.responses += responses;
+      let hasTokens = false;
+      for (const field of ["input", "output", "reasoning", "cacheRead", "cacheWrite"]) {
+        if (!Number.isFinite(entry[field]) || entry[field] < 0) continue;
+        tokens[field] += entry[field];
+        pair[field] += entry[field];
+        hasTokens = true;
+      }
+      if (hasTokens) tokens.samples += responses;
+      if (hasTokens) {
+        pair.tokenSamples +=
+          Number.isInteger(entry.tokenSamples) && entry.tokenSamples > 0
+            ? entry.tokenSamples
+            : responses;
+      }
+      if (
+        Number.isFinite(entry.cost) &&
+        entry.cost >= 0 &&
+        typeof entry.currency === "string" &&
+        /^[A-Z]{3}$/.test(entry.currency)
+      ) {
+        cost.byCurrency[entry.currency] = (cost.byCurrency[entry.currency] ?? 0) + entry.cost;
+        pair.cost[entry.currency] = (pair.cost[entry.currency] ?? 0) + entry.cost;
+        pair.costSamples += responses;
+        cost.samples += responses;
+      }
+    }
+  }
+
+  const compactions =
+    modelRecords.filter((record) => record.origin === "compaction").length +
+    modelBatches.reduce(
+      (total, record) =>
+        total +
+        (record.entries ?? [])
+          .filter((entry) => entry.origin === "compaction")
+          .reduce(
+            (subtotal, entry) =>
+              subtotal + (Number.isInteger(entry.responses) ? entry.responses : 0),
+            0,
+          ),
+      0,
+    );
+
+  const sessionDetails = new Map();
+  function detail(key) {
+    if (!sessionDetails.has(key)) {
+      sessionDetails.set(key, {
+        session: key,
+        agent: null,
+        model: null,
+        calls: 0,
+        responses: 0,
+        input: 0,
+        output: 0,
+        cacheRead: 0,
+        cost: {},
+        firstAt: null,
+        lastAt: null,
+      });
+    }
+    return sessionDetails.get(key);
+  }
+  function touch(entry, at) {
+    if (typeof at !== "string") return;
+    if (!entry.firstAt || at < entry.firstAt) entry.firstAt = at;
+    if (!entry.lastAt || at > entry.lastAt) entry.lastAt = at;
+  }
+  for (const record of usage) {
+    const entry = detail(record.session ?? "unknown");
+    if (record.agent) entry.agent = record.agent;
+    if (record.model) entry.model = record.model;
+    touch(entry, record.at);
+    if (record.type === "tool") entry.calls++;
+    if (record.type === "model") {
+      entry.responses++;
+      for (const field of ["input", "output", "cacheRead"]) {
+        if (Number.isFinite(record[field]) && record[field] >= 0) entry[field] += record[field];
+      }
+      if (
+        Number.isFinite(record.cost) &&
+        record.cost >= 0 &&
+        typeof record.currency === "string" &&
+        /^[A-Z]{3}$/.test(record.currency)
+      ) {
+        entry.cost[record.currency] = (entry.cost[record.currency] ?? 0) + record.cost;
+      }
+    }
+  }
+  for (const record of toolBatches) {
+    for (const entry of record.entries ?? []) {
+      const item = detail(entry.session ?? "unknown");
+      if (entry.agent) item.agent = entry.agent;
+      item.calls += Number.isInteger(entry.calls) ? entry.calls : 0;
+      touch(item, record.window?.from);
+      touch(item, record.window?.to);
+    }
+  }
+  for (const record of modelBatches) {
+    for (const entry of record.entries ?? []) {
+      const item = detail(entry.session ?? "unknown");
+      if (entry.agent) item.agent = entry.agent;
+      if (entry.model) item.model = entry.model;
+      item.responses += Number.isInteger(entry.responses) ? entry.responses : 0;
+      for (const field of ["input", "output", "cacheRead"]) {
+        if (Number.isFinite(entry[field]) && entry[field] >= 0) item[field] += entry[field];
+      }
+      if (
+        Number.isFinite(entry.cost) &&
+        entry.cost >= 0 &&
+        typeof entry.currency === "string" &&
+        /^[A-Z]{3}$/.test(entry.currency)
+      ) {
+        item.cost[entry.currency] = (item.cost[entry.currency] ?? 0) + entry.cost;
+      }
+      touch(item, record.at);
+    }
+  }
+  const sessionDetailsList = [...sessionDetails.values()]
+    .map((entry) => ({
+      ...entry,
+      agent: entry.agent ?? sessionAgent.get(entry.session) ?? "unknown",
+      model: entry.model ?? sessionModel.get(entry.session) ?? null,
+    }))
+    .sort((a, b) => (b.lastAt ?? "").localeCompare(a.lastAt ?? ""));
+
   const durations = sumDurations(tools);
-  const activeTimeMs = mergeActiveTime(tools);
-  const calls = tools.length;
+  const activeTimeMs = mergeActiveTime([
+    ...tools,
+    ...toolBatches
+      .map((record) => {
+        const from = Date.parse(record.window?.from);
+        const to = Date.parse(record.window?.to);
+        return Number.isFinite(from) && Number.isFinite(to) && to >= from
+          ? { at: new Date(to).toISOString(), durationMs: to - from }
+          : null;
+      })
+      .filter(Boolean),
+  ]);
+  const calls = tools.length + batchCalls;
   const categorized = [...byCategory.values()].reduce((total, value) => total + value, 0);
 
   const reads = detailedTools.filter((record) => record.tool === "read");
@@ -344,7 +546,8 @@ export function summarize(records, range = {}, options = {}) {
     sessions: sessions.size,
     activeDays: activeDays.size,
     streak: dayStreak(activeDays),
-    compactions: modelRecords.filter((record) => record.origin === "compaction").length,
+    activity: { byHour, byWeekday },
+    compactions,
     tools: {
       calls,
       successes,
@@ -364,10 +567,13 @@ export function summarize(records, range = {}, options = {}) {
         tool,
         calls: value.calls,
         errors: value.errors,
-        averageDurationMs: value.durations.length
-          ? value.durations.reduce((total, duration) => total + duration, 0) /
-            value.durations.length
-          : null,
+        averageDurationMs: (() => {
+          const total =
+            value.durations.reduce((sum, duration) => sum + duration, 0) +
+            (value.batchDurationMs ?? 0);
+          const samples = value.durations.length + (value.batchDurationSamples ?? 0);
+          return samples ? total / samples : null;
+        })(),
         p95DurationMs: percentile(value.durations, 0.95),
       }))
       .sort((a, b) => b.calls - a.calls || a.tool.localeCompare(b.tool)),
@@ -382,6 +588,7 @@ export function summarize(records, range = {}, options = {}) {
       declared: declaredTools.size,
       unusedTools,
     },
+    sessionDetails: sessionDetailsList,
     agentModels: [...agentModel.values()].sort(
       (a, b) => b.calls + b.responses - (a.calls + a.responses) || a.agent.localeCompare(b.agent),
     ),

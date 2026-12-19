@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { observabilityDirectory } from "../../src/observability.mjs";
+import { observabilityDirectory } from "../../src/telemetry/storage.mjs";
 import {
   clearTelemetry,
   exportRecords,
@@ -179,6 +179,12 @@ test("summarizes usage, agent x model, tokens and cost without inventing values"
   assert.equal(summary.efficiency.repeatedReadShare, 0.5);
   assert.equal(summary.efficiency.errorRate, 1 / 3);
   assert.deepEqual(summary.inventory.unusedTools, ["bash"]);
+  assert.equal(summary.sessionDetails.length, 1);
+  assert.equal(summary.sessionDetails[0].calls, 3);
+  assert.equal(summary.sessionDetails[0].responses, 3);
+  assert.equal(summary.sessionDetails[0].agent, "fast");
+  assert.equal(summary.sessionDetails[0].model, "provider/model");
+  assert.deepEqual(summary.sessionDetails[0].cost, { USD: 0.75 });
 });
 
 test("attributes MCP calls to enabled extensions", async (t) => {
@@ -219,6 +225,90 @@ test("attributes MCP calls to enabled extensions", async (t) => {
     { extensionServers: { "security-mcp": "security" } },
   );
   assert.deepEqual(summary.extensions, { security: 1 });
+});
+
+test("summarizes basic batches without double counting", async (t) => {
+  const { environment } = await scratch(t);
+  const at = "2026-12-18T10:00:00.000Z";
+  await writeRecords(environment, "telemetry-usage-2026-12-18.jsonl", [
+    {
+      v: 1,
+      type: "session",
+      at,
+      project: PROJECT,
+      session: SESSION,
+      agent: "fast",
+      model: "provider/model",
+      toolCount: 2,
+    },
+    {
+      v: 1,
+      type: "tool.batch",
+      at,
+      project: PROJECT,
+      level: "basic",
+      window: { from: "2026-12-18T09:59:00.000Z", to: at },
+      entries: [
+        {
+          session: SESSION,
+          agent: "fast",
+          tool: "read",
+          category: "file-explore",
+          from: "2026-12-18T09:59:00.000Z",
+          to: at,
+          calls: 2,
+          successes: 2,
+          errors: 0,
+          cancelled: 0,
+          unknown: 0,
+          durationMs: 200,
+          durationSamples: 2,
+          segments: 0,
+          segmentSamples: 0,
+        },
+      ],
+    },
+    {
+      v: 1,
+      type: "model.batch",
+      at,
+      project: PROJECT,
+      level: "basic",
+      entries: [
+        {
+          session: SESSION,
+          agent: "fast",
+          model: "provider/model",
+          source: "session.step.ended",
+          currency: "USD",
+          responses: 2,
+          input: 1000,
+          output: 100,
+          reasoning: 0,
+          cacheRead: 500,
+          cacheWrite: 0,
+          cost: 0.5,
+          tokenSamples: 2,
+        },
+      ],
+    },
+  ]);
+  const loaded = await loadTelemetry(environment, { project: PROJECT });
+  const summary = summarize(loaded.records);
+  assert.equal(summary.tools.calls, 2);
+  assert.equal(summary.tools.successes, 2);
+  assert.equal(summary.byTool[0].tool, "read");
+  assert.equal(summary.byTool[0].calls, 2);
+  assert.equal(summary.byTool[0].averageDurationMs, 100);
+  assert.equal(summary.byTool[0].p95DurationMs, null);
+  assert.equal(summary.tokens.input, 1000);
+  assert.equal(summary.tokens.samples, 2);
+  assert.deepEqual(summary.cost.byCurrency, { USD: 0.5 });
+  assert.equal(summary.agentModels[0].calls, 2);
+  assert.equal(summary.agentModels[0].responses, 2);
+  assert.equal(summary.sessionDetails[0].calls, 2);
+  assert.equal(summary.sessionDetails[0].responses, 2);
+  assert.equal(summary.efficiency.callsPerSession, 2);
 });
 
 test("parses relative and explicit periods", () => {

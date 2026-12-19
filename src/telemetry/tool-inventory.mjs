@@ -1,4 +1,4 @@
-import { appendObservability } from "./observability.mjs";
+import { appendObservability } from "./storage.mjs";
 
 export async function recordToolInventory(event, environment) {
   const record = {

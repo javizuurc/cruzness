@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-import { writeFile } from "node:fs/promises";
+import { stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { readCruznessConfig } from "../../../src/cruzness-config.mjs";
-import { projectIdFor } from "../../../src/telemetry/capture.mjs";
+import { existingProjectIdFor } from "../../../src/telemetry/capture.mjs";
 import {
   clearTelemetry,
   diffSummaries,
@@ -17,6 +17,10 @@ import {
   formatComparison,
   formatCost,
   formatEfficiency,
+  formatExtensions,
+  formatServers,
+  formatSessions,
+  formatSkills,
   formatStatus,
   formatSummary,
   formatTools,
@@ -45,17 +49,17 @@ async function main() {
   if (command === "help" || options.help) {
     console.log(`Uso: npm run telemetry -- <comando> [opciones]
 
-Comandos: status, summary, usage, cost, tools, agents, efficiency, compare, export, clear
-Opciones: --period 7d|30d|today|month|YYYY-MM-DD..YYYY-MM-DD
+Comandos: status, summary, usage, cost, tools, agents, skills, mcp, extensions, sessions, efficiency, compare, export, clear
+Opciones: --period 7d|week|30d|today|month|YYYY-MM-DD..YYYY-MM-DD
           --all-projects  --json  --format json|csv  --output <archivo>
-          --before <fecha>  --yes  --directory <ruta>`);
+          --force  --before <fecha>  --yes  --directory <ruta>`);
     return;
   }
 
   const directory = path.resolve(options.directory ?? process.cwd());
   const environment = process.env;
   const config = await readCruznessConfig(directory);
-  const project = await projectIdFor(directory, environment);
+  const project = await existingProjectIdFor(directory, environment);
   const extensionServers = {};
   for (const [name, extension] of Object.entries(config.extensions)) {
     if (!extension.enabled) continue;
@@ -67,14 +71,14 @@ Opciones: --period 7d|30d|today|month|YYYY-MM-DD..YYYY-MM-DD
     const storage = await storageStatus(environment);
     const loaded = await loadTelemetry(environment);
     const summary = summarize(loaded.records, {}, summaryOptions);
-    console.log(formatStatus({ config, storage, loaded, summary, project }));
+    console.log(formatStatus({ config, storage, loaded, summary, project: project ?? "N/D" }));
     if (options.json)
       console.log(JSON.stringify({ config: config.chats, storage, summary }, null, 2));
     return;
   }
 
   const period = parsePeriod(options.period ?? "30d");
-  const scope = options["all-projects"] ? undefined : project;
+  const scope = options["all-projects"] ? undefined : (project ?? "p_none");
   const loaded = await loadTelemetry(environment, {
     project: scope,
     from: period.from,
@@ -98,6 +102,18 @@ Opciones: --period 7d|30d|today|month|YYYY-MM-DD..YYYY-MM-DD
   } else if (command === "tools") {
     if (options.json) console.log(JSON.stringify(summary.byTool, null, 2));
     else console.log(formatTools(summary));
+  } else if (command === "skills") {
+    if (options.json) console.log(JSON.stringify(summary.bySkill, null, 2));
+    else console.log(formatSkills(summary));
+  } else if (command === "mcp") {
+    if (options.json) console.log(JSON.stringify(summary.byServer, null, 2));
+    else console.log(formatServers(summary));
+  } else if (command === "extensions") {
+    if (options.json) console.log(JSON.stringify(summary.extensions, null, 2));
+    else console.log(formatExtensions(summary));
+  } else if (command === "sessions") {
+    if (options.json) console.log(JSON.stringify(summary.sessionDetails, null, 2));
+    else console.log(formatSessions(summary));
   } else if (command === "efficiency") {
     if (options.json) console.log(JSON.stringify(summary.efficiency, null, 2));
     else console.log(formatEfficiency(summary));
@@ -126,10 +142,19 @@ Opciones: --period 7d|30d|today|month|YYYY-MM-DD..YYYY-MM-DD
     const format = options.format ?? "json";
     const output = exportRecords(loaded.records, format);
     if (options.output) {
-      await writeFile(path.resolve(options.output), output, { mode: 0o600 });
-      console.log(
-        `Exportados ${loaded.records.length} registros a ${path.resolve(options.output)}`,
-      );
+      const target = path.resolve(options.output);
+      let exists = true;
+      try {
+        await stat(target);
+      } catch (error) {
+        if (error.code === "ENOENT") exists = false;
+        else throw error;
+      }
+      if (exists && !options.force) {
+        throw new Error(`el archivo ya existe: ${target} (usa --force)`);
+      }
+      await writeFile(target, output, { mode: 0o600 });
+      console.log(`Exportados ${loaded.records.length} registros a ${target}`);
     } else {
       process.stdout.write(output);
     }
@@ -138,7 +163,7 @@ Opciones: --period 7d|30d|today|month|YYYY-MM-DD..YYYY-MM-DD
     if (before && Number.isNaN(before.getTime()))
       throw new Error(`fecha no válida: ${options.before}`);
     const result = await clearTelemetry(environment, {
-      project,
+      project: project ?? "p_none",
       before,
       allProjects: Boolean(options["all-projects"]),
       dryRun: !options.yes,

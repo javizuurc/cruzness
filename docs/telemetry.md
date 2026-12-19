@@ -32,13 +32,12 @@ chats:
 | `basic`    | Tool calls, categories, status, durations, per-session agent/model, token counts and USD cost when available. |
 | `advanced` | Basic plus per-call events with sequence, session-scoped target hashes, and tool inventory snapshots.         |
 
-`basic` and `advanced` both write one record per event. `basic` keeps a minimal
-delta (tool, category, status, duration, session/agent/model) with no sequence,
-target hash or inventory; `advanced` adds that detail in the events stream.
-Reports aggregate the usage stream only, so the duplicated detail is never
-counted twice. Aggregating in memory before writing would lose data on a crash
-and need read-modify-write coordination in a directory shared by every project,
-so the append-only delta is deliberate.
+`basic` buffers counters in memory and flushes one aggregate record every 50
+events, on a session-context update and when the plugin unloads; it keeps no
+per-call history, sequence, target hash or inventory. `advanced` writes each
+event immediately and adds the detailed record in the events stream. Reports
+aggregate the usage stream only, so the duplicated detail is never counted
+twice. A crash can lose at most the buffered basic events (fewer than 50).
 
 ## Flow
 
@@ -73,7 +72,8 @@ Everything is appended as JSONL under OpenCode's global config directory:
 ```text
 ~/.config/opencode/cruzness/observability/
 ├── telemetry-salt                    # local salt for project/session hashes
-├── telemetry-last-prune              # retention marker
+├── telemetry-last-prune-<project>    # per-project retention marker
+├── telemetry-seen-<project>.json     # bounded dedup fingerprints (hashes)
 ├── telemetry-usage-YYYY-MM-DD.jsonl   # basic and advanced
 ├── telemetry-events-YYYY-MM-DD.jsonl  # advanced only
 ├── tool-usage.jsonl                  # legacy history
@@ -97,17 +97,21 @@ safe pattern; anything else is replaced or dropped.
 
 Project and session identifiers are truncated SHA-256 digests of the real value
 with the local salt. Advanced target identifiers are additionally scoped to the
-session, so the same file cannot be correlated across sessions.
+session, so the same file cannot be correlated across sessions. Deduplication
+fingerprints persisted in `telemetry-seen-<project>.json` contain only salted
+hashes and numeric token/cost values.
 
 ## Retention
 
-When telemetry is active, CruzNess prunes once a day, per project: a shared day
-file is deleted only when every record in it belongs to the project running the
-prune. Mixed or unattributable files are left for an explicit `clear`, so one
-project's retention can never delete another project's data. Legacy
-`tool-usage.jsonl` and `tool-inventory.jsonl` are left untouched. A global
-budget of 1 GiB evicts the oldest detailed event files first and then the oldest
-usage files; today's file is never evicted because it is still being written.
+When telemetry is active, CruzNess prunes once a day, per project: a file is
+deleted only when every record in it belongs to the project running the prune.
+A shared file is rewritten to remove only that project's expired lines, keeping
+the other projects' records and any corrupt line; an explicit `clear` handles
+the rest. Legacy `tool-usage.jsonl` and `tool-inventory.jsonl` are left
+untouched. A global budget of 1 GiB evicts the oldest detailed event files first
+and then the oldest usage files; today's file is never evicted because it is
+still being written. If the budget still cannot be met, capture suspends and
+the dropped records are reported when the plugin unloads.
 
 ## Consumption and cost
 
@@ -133,13 +137,20 @@ npm run telemetry -- usage --period 30d
 npm run telemetry -- agents
 npm run telemetry -- cost
 npm run telemetry -- tools
+npm run telemetry -- skills
+npm run telemetry -- mcp
+npm run telemetry -- extensions
+npm run telemetry -- sessions
 npm run telemetry -- efficiency
 npm run telemetry -- compare --period 7d
 npm run telemetry -- export --format csv --output report.csv
 npm run telemetry -- clear --before 2026-12-01
 ```
 
-Inside OpenCode, `/telemetry [status|summary|usage|agents|tools|cost|efficiency|compare] [periodo]`
+`export --output` refuses to overwrite an existing file unless `--force` is
+passed. `clear` shows what it would remove unless `--yes` is passed.
+
+Inside OpenCode, `/telemetry [status|summary|usage|agents|tools|skills|mcp|extensions|sessions|cost|efficiency|compare] [periodo]`
 shows the same local report in a dialog without calling a model. Defaults:
 `summary`, `7d`. `export` and `clear` stay in the CLI only: they write files or
 delete data, which should not happen from a report dialog.
@@ -164,8 +175,12 @@ Metric definitions:
 
 - Context-window utilization and turn/message counts are not exposed by the
   plugin hooks used here, so they are not reported.
+- `basic` reports do not include percentiles or concurrency: its aggregates keep
+  sums and counts, not each duration.
 - Sessions without a model inventory may show `N/D` for the model.
 - Cost is only available when OpenCode's usage events provide it.
+- Deduplication across simultaneous processes is best-effort: the last writer
+  of a project's seen file wins.
 - Legacy files are not migrated because they carry no project attribution.
 
 ## Benchmark
@@ -176,6 +191,6 @@ npm run benchmark:telemetry
 
 It compares `off`, `basic` and `advanced` over 2000 simulated tool calls
 (`--calls=100000` for a larger run) and prints p50/p95 overhead, storage and
-report time. On the reference Windows machine: basic p95 ≈ 0.4-0.6 ms,
-advanced p95 ≈ 0.9-1.1 ms, and a 2000-record report ≈ 13-21 ms. These are
-measurements, not guarantees; rerun on your hardware.
+report time. On the reference Windows machine: basic p95 ≈ 0,04 ms (batched),
+advanced p95 ≈ 1,0 ms, and a report ≈ 9-21 ms. These are measurements, not
+guarantees; rerun on your hardware.

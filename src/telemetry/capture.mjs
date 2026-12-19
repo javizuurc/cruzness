@@ -1,13 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, readFile, readdir, stat, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { observabilityDirectory, appendObservability } from "../observability.mjs";
-import { getCategory, getCommandSegments } from "../tool-usage.mjs";
+import { observabilityDirectory, appendObservability } from "./storage.mjs";
+import { getCategory, getCommandSegments } from "./tool-usage.mjs";
 
 const SALT_FILE = "telemetry-salt";
 const PRUNE_MARKER = "telemetry-last-prune";
 const MAX_PENDING_CALLS = 1000;
 const MAX_SEEN_MODEL_EVENTS = 2000;
+const FLUSH_AT = 50;
 export const DEFAULT_STORAGE_BUDGET_BYTES = 1024 * 1024 * 1024;
 const MODEL_EVENT_TYPES = new Set([
   "session.step.ended",
@@ -25,24 +26,33 @@ function canonicalProject(directory) {
   return process.platform === "win32" ? resolved.toLowerCase() : resolved;
 }
 
-async function loadSalt(environment) {
+async function readSalt(environment) {
   const directory = observabilityDirectory(environment);
   if (saltCache.has(directory)) return saltCache.get(directory);
-  const file = path.join(directory, SALT_FILE);
-  let salt;
   try {
-    salt = (await readFile(file, "utf8")).trim();
+    const salt = (await readFile(path.join(directory, SALT_FILE), "utf8")).trim();
+    if (!/^[0-9a-f]{32}$/.test(salt)) throw new Error("telemetry salt is invalid");
+    saltCache.set(directory, salt);
+    return salt;
   } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-    await mkdir(directory, { recursive: true });
-    salt = randomBytes(16).toString("hex");
-    try {
-      await writeFile(file, `${salt}\n`, { flag: "wx", mode: 0o600 });
-    } catch (writeError) {
-      // Another process created the salt first: use theirs.
-      if (writeError.code !== "EEXIST") throw writeError;
-      salt = (await readFile(file, "utf8")).trim();
-    }
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+async function loadSalt(environment) {
+  const existing = await readSalt(environment);
+  if (existing) return existing;
+  const directory = observabilityDirectory(environment);
+  const file = path.join(directory, SALT_FILE);
+  await mkdir(directory, { recursive: true });
+  let salt = randomBytes(16).toString("hex");
+  try {
+    await writeFile(file, `${salt}\n`, { flag: "wx", mode: 0o600 });
+  } catch (writeError) {
+    // Another process created the salt first: use theirs.
+    if (writeError.code !== "EEXIST") throw writeError;
+    salt = (await readFile(file, "utf8")).trim();
   }
   if (!/^[0-9a-f]{32}$/.test(salt)) throw new Error("telemetry salt is invalid");
   saltCache.set(directory, salt);
@@ -56,6 +66,13 @@ function digest(salt, scope, value) {
 export async function projectIdFor(directory, environment = process.env) {
   const salt = await loadSalt(environment);
   return `p_${digest(salt, "project", canonicalProject(directory))}`;
+}
+
+// Read-only variant: a report must not create the store or the salt when
+// telemetry was never enabled.
+export async function existingProjectIdFor(directory, environment = process.env) {
+  const salt = await readSalt(environment);
+  return salt ? `p_${digest(salt, "project", canonicalProject(directory))}` : null;
 }
 
 async function sessionIdFor(sessionID, environment) {
@@ -93,6 +110,7 @@ export function createTelemetryCapture({
   level,
   retentionDays = 30,
   environment = process.env,
+  storageBudgetBytes = DEFAULT_STORAGE_BUDGET_BYTES,
 }) {
   if (!directory || level === "off" || !["basic", "advanced"].includes(level)) return null;
 
@@ -101,15 +119,192 @@ export function createTelemetryCapture({
   const sessions = new Map();
   const seenModelEvents = new Set();
   const modelEventOrder = [];
+  const toolBuffer = new Map();
+  const modelBuffer = new Map();
+  let buffered = 0;
+  let suspended = false;
+  let dropped = 0;
   let sequence = 0;
   const project = projectIdFor(directory, environment);
 
   async function append(stream, record) {
+    if (suspended) {
+      dropped++;
+      return;
+    }
     await appendObservability(
       `telemetry-${stream}-${record.at.slice(0, 10)}.jsonl`,
       record,
       environment,
     );
+  }
+
+  function bufferKey(...parts) {
+    return parts.map((part) => part ?? "").join("\0");
+  }
+
+  function bufferTool(record) {
+    const key = bufferKey(
+      record.session,
+      record.agent,
+      record.tool,
+      record.category,
+      record.server,
+      record.skill,
+    );
+    if (!toolBuffer.has(key)) {
+      toolBuffer.set(key, {
+        session: record.session,
+        agent: record.agent,
+        tool: record.tool,
+        category: record.category,
+        ...(record.server ? { server: record.server } : {}),
+        ...(record.skill ? { skill: record.skill } : {}),
+        from: record.at,
+        to: record.at,
+        calls: 0,
+        successes: 0,
+        errors: 0,
+        cancelled: 0,
+        unknown: 0,
+        durationMs: 0,
+        durationSamples: 0,
+        segments: 0,
+        segmentSamples: 0,
+      });
+    }
+    const entry = toolBuffer.get(key);
+    entry.calls++;
+    entry[
+      record.status === "success"
+        ? "successes"
+        : record.status === "error"
+          ? "errors"
+          : record.status === "cancelled"
+            ? "cancelled"
+            : "unknown"
+    ]++;
+    if (Number.isFinite(record.durationMs)) {
+      entry.durationMs += record.durationMs;
+      entry.durationSamples++;
+    }
+    if (Number.isFinite(record.segments)) {
+      entry.segments += record.segments;
+      entry.segmentSamples++;
+    }
+    entry.to = record.at;
+    buffered++;
+  }
+
+  function bufferModel(record) {
+    const key = bufferKey(
+      record.session,
+      record.agent,
+      record.model,
+      record.source,
+      record.currency,
+      record.finish,
+      record.origin,
+    );
+    if (!modelBuffer.has(key)) {
+      modelBuffer.set(key, {
+        session: record.session,
+        agent: record.agent,
+        model: record.model,
+        source: record.source,
+        ...(record.currency ? { currency: record.currency } : {}),
+        ...(record.finish ? { finish: record.finish } : {}),
+        ...(record.origin ? { origin: record.origin } : {}),
+        responses: 0,
+        input: 0,
+        output: 0,
+        reasoning: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        cost: 0,
+        tokenSamples: 0,
+      });
+    }
+    const entry = modelBuffer.get(key);
+    entry.responses++;
+    let hasTokens = false;
+    for (const field of ["input", "output", "reasoning", "cacheRead", "cacheWrite"]) {
+      if (!Number.isFinite(record[field])) continue;
+      entry[field] += record[field];
+      hasTokens = true;
+    }
+    if (hasTokens) entry.tokenSamples++;
+    if (Number.isFinite(record.cost) && record.currency) entry.cost += record.cost;
+    buffered++;
+  }
+
+  async function flush() {
+    if (!toolBuffer.size && !modelBuffer.size) return;
+    const at = new Date().toISOString();
+    const projectId = await project;
+    const toolEntries = [...toolBuffer.values()];
+    const modelEntries = [...modelBuffer.values()];
+    toolBuffer.clear();
+    modelBuffer.clear();
+    buffered = 0;
+    if (toolEntries.length) {
+      const from = toolEntries.map((entry) => entry.from).sort()[0];
+      const to = toolEntries
+        .map((entry) => entry.to)
+        .sort()
+        .at(-1);
+      await append("usage", {
+        v: 1,
+        type: "tool.batch",
+        at,
+        project: projectId,
+        level,
+        window: { from, to },
+        entries: toolEntries,
+      });
+    }
+    if (modelEntries.length) {
+      await append("usage", {
+        v: 1,
+        type: "model.batch",
+        at,
+        project: projectId,
+        level,
+        entries: modelEntries,
+      });
+    }
+    if ((await telemetryStorageBytes(environment)) > storageBudgetBytes) suspended = true;
+  }
+
+  const seenFile = async () => {
+    const projectId = await project;
+    return path.join(observabilityDirectory(environment), `telemetry-seen-${projectId}.json`);
+  };
+  let seenLoaded = null;
+  async function loadSeen() {
+    const file = await seenFile();
+    try {
+      const values = JSON.parse(await readFile(file, "utf8"));
+      if (!Array.isArray(values)) return;
+      for (const value of values.slice(-MAX_SEEN_MODEL_EVENTS)) {
+        if (typeof value !== "string" || seenModelEvents.has(value)) continue;
+        seenModelEvents.add(value);
+        modelEventOrder.push(value);
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
+    }
+  }
+  async function persistSeen() {
+    if (!modelEventOrder.length) return;
+    const file = await seenFile();
+    const temporary = `${file}.tmp-${process.pid}`;
+    await writeFile(
+      temporary,
+      `${JSON.stringify(modelEventOrder.slice(-MAX_SEEN_MODEL_EVENTS))}\n`,
+      { mode: 0o600 },
+    );
+    await rename(temporary, file);
   }
 
   return {
@@ -149,6 +344,11 @@ export function createTelemetryCapture({
         const skill = safeName(event.input?.id);
         if (skill) base.skill = skill;
       }
+      if (level === "basic") {
+        bufferTool(base);
+        if (buffered >= FLUSH_AT) await flush();
+        return;
+      }
       await append("usage", base);
 
       if (level === "advanced") {
@@ -171,6 +371,7 @@ export function createTelemetryCapture({
       const session = await sessionIdFor(event?.sessionID, environment);
       if (!session || seenInventory.get(session) === signature) return;
       seenInventory.set(session, signature);
+      await flush();
 
       const record = {
         v: 1,
@@ -217,7 +418,14 @@ export function createTelemetryCapture({
 
       // Bounded memory of delivered events: consecutive and non-consecutive
       // redeliveries are skipped without dropping legitimate later steps.
-      const fingerprint = `${event.type}|${data.sessionID}|${data.assistantMessageID ?? ""}|${cost ?? ""}|${tokenFields.input ?? ""}|${tokenFields.output ?? ""}`;
+      // Persisted fingerprints contain only salted hashes and numbers.
+      await (seenLoaded ??= loadSeen());
+      const session = await sessionIdFor(data.sessionID, environment);
+      const message =
+        typeof data.assistantMessageID === "string"
+          ? digest(await loadSalt(environment), "message", data.assistantMessageID)
+          : "";
+      const fingerprint = `${event.type}|${session ?? ""}|${message}|${cost ?? ""}|${tokenFields.input ?? ""}|${tokenFields.output ?? ""}`;
       if (seenModelEvents.has(fingerprint)) return;
       seenModelEvents.add(fingerprint);
       modelEventOrder.push(fingerprint);
@@ -232,7 +440,7 @@ export function createTelemetryCapture({
           ? new Date(event.created).toISOString()
           : new Date().toISOString(),
         project: await project,
-        session: await sessionIdFor(data.sessionID, environment),
+        session,
         agent: known?.agent ?? "unknown",
         model: known?.model ?? null,
         ...tokenFields,
@@ -247,11 +455,35 @@ export function createTelemetryCapture({
           ? { origin: data.source }
           : {}),
       };
+      if (level === "basic") {
+        bufferModel(record);
+        if (buffered >= FLUSH_AT) await flush();
+        return;
+      }
       await append("usage", record);
     },
 
+    flush,
+
+    stats() {
+      return { dropped, suspended };
+    },
+
+    async close() {
+      await flush();
+      await persistSeen();
+    },
+
     async prune() {
-      return pruneTelemetryDaily(environment, retentionDays, new Date(), await project);
+      await flush();
+      const removed = await pruneTelemetryDaily(
+        environment,
+        retentionDays,
+        new Date(),
+        await project,
+      );
+      suspended = (await telemetryStorageBytes(environment)) > storageBudgetBytes;
+      return removed;
     },
   };
 }
@@ -270,6 +502,33 @@ async function projectsInFile(file) {
     }
   }
   return projects;
+}
+
+async function removeProjectLines(file, project) {
+  const text = await readFile(file, "utf8");
+  const kept = [];
+  let removed = 0;
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      if (JSON.parse(line).project === project) {
+        removed++;
+        continue;
+      }
+    } catch {
+      // Keep corrupt lines: they cannot be attributed safely.
+    }
+    kept.push(line);
+  }
+  if (!removed) return 0;
+  if (!kept.length) {
+    await unlink(file);
+    return removed;
+  }
+  const temporary = `${file}.tmp-${process.pid}`;
+  await writeFile(temporary, `${kept.join("\n")}\n`, { mode: 0o600 });
+  await rename(temporary, file);
+  return removed;
 }
 
 export async function pruneTelemetry(
@@ -297,9 +556,16 @@ export async function pruneTelemetry(
     const file = path.join(directory, name);
     if (project) {
       // Shared directory: one project's retention must never delete another
-      // project's records. Mixed or unattributable files wait for clear.
+      // project's records.
       const projects = await projectsInFile(file);
-      if (projects.size !== 1 || !projects.has(project)) continue;
+      if (!projects.has(project)) continue;
+      if (projects.size > 1) {
+        // Mixed file: remove only this project's expired lines. The day file is
+        // no longer appended to, so the rewrite cannot race with capture.
+        const count = await removeProjectLines(file, project);
+        if (count) removed.push(`${name} (${count})`);
+        continue;
+      }
     }
     try {
       await unlink(file);
@@ -309,6 +575,23 @@ export async function pruneTelemetry(
     }
   }
   return removed;
+}
+
+export async function telemetryStorageBytes(environment = process.env) {
+  const directory = observabilityDirectory(environment);
+  let entries;
+  try {
+    entries = await readdir(directory);
+  } catch (error) {
+    if (error.code === "ENOENT") return 0;
+    throw error;
+  }
+  let total = 0;
+  for (const name of entries) {
+    if (!TELEMETRY_FILE.test(name)) continue;
+    total += (await stat(path.join(directory, name))).size;
+  }
+  return total;
 }
 
 export async function enforceStorageBudget(

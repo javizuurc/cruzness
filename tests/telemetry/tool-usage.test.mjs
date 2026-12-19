@@ -3,8 +3,8 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { observabilityDirectory } from "../src/observability.mjs";
-import { beginToolCall, recordToolUsage } from "../src/tool-usage.mjs";
+import { observabilityDirectory } from "../../src/telemetry/storage.mjs";
+import { beginToolCall, recordToolUsage } from "../../src/telemetry/tool-usage.mjs";
 
 const base = { sessionID: "ses_fixture", agent: "build" };
 

@@ -7,7 +7,7 @@ Issue #18 proposed reducing net tool calls by 20–30% with measurement. The dec
 The baseline was re-captured on this branch with the new CLI:
 
 ```text
-node scripts/metrics/tool-usage-report.mjs ~/.config/opencode/cruzness/observability/tool-usage.jsonl --inventory .../tool-inventory.jsonl
+node scripts/metrics/telemetry/tool-usage-report.mjs ~/.config/opencode/cruzness/observability/tool-usage.jsonl --inventory .../tool-inventory.jsonl
 ```
 
 It covers machine-wide telemetry from 2026-12-12 to 2026-12-15: 82 sessions and 1,610 calls.

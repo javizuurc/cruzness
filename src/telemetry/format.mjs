@@ -60,9 +60,11 @@ export function formatComparison(rows) {
     "────────────────────────────────────────────────────────────",
   ];
   for (const row of rows) {
-    lines.push(
-      `  ${row.label.padEnd(24)} ${formatCompareValue(row).padStart(12)}   ${formatDelta(row.change)}`,
-    );
+    const change =
+      row.format === "percent" && Number.isFinite(row.current) && Number.isFinite(row.previous)
+        ? `${row.current - row.previous >= 0 ? "+" : ""}${formatNumber((row.current - row.previous) * 100, 1)} pp`
+        : formatDelta(row.change);
+    lines.push(`  ${row.label.padEnd(24)} ${formatCompareValue(row).padStart(12)}   ${change}`);
   }
   return lines.join("\n");
 }
@@ -90,6 +92,12 @@ export function formatSummary(summary, { project } = {}) {
     line("Sesiones", formatNumber(summary.sessions)),
     line("Días activos", formatNumber(summary.activeDays)),
     line("Racha actual", `${formatNumber(summary.streak)} días`),
+    line(
+      "Hora punta (UTC)",
+      summary.activity.byHour.some((value) => value)
+        ? `${String(summary.activity.byHour.indexOf(Math.max(...summary.activity.byHour))).padStart(2, "0")}:00`
+        : "N/D",
+    ),
     line("Tiempo activo estimado", formatDuration(efficiency.activeTimeMs)),
     "",
     "HERRAMIENTAS",
@@ -141,9 +149,72 @@ export function formatAgentModels(summary) {
     lines.push(
       `  ${(entry.agent ?? "unknown").padEnd(10)} ${(entry.model ?? "N/D").padEnd(28)} ` +
         `llamadas ${formatNumber(entry.calls).padStart(5)}  respuestas ${formatNumber(entry.responses).padStart(4)}  ` +
-        `in ${formatTokens(entry.input).padStart(8)}  out ${formatTokens(entry.output).padStart(8)}  ` +
-        `caché ${formatTokens(entry.cacheRead).padStart(8)}  coste ${entryCosts || "N/D"}`,
+        `in ${(entry.tokenSamples ? formatTokens(entry.input) : "N/D").padStart(8)}  ` +
+        `out ${(entry.tokenSamples ? formatTokens(entry.output) : "N/D").padStart(8)}  ` +
+        `caché ${(entry.tokenSamples ? formatTokens(entry.cacheRead) : "N/D").padStart(8)}  coste ${entryCosts || "N/D"}`,
     );
+  }
+  return lines.join("\n");
+}
+
+export function formatSkills(summary) {
+  const lines = ["SKILLS", "────────────────────────────────────────────────────────────"];
+  const entries = Object.entries(summary.bySkill);
+  if (!entries.length) {
+    lines.push("  Sin datos.");
+    return lines.join("\n");
+  }
+  for (const [skill, calls] of entries) {
+    lines.push(`  ${skill.padEnd(28)} ${formatNumber(calls)} cargas`);
+  }
+  return lines.join("\n");
+}
+
+export function formatServers(summary) {
+  const lines = ["MCP", "────────────────────────────────────────────────────────────"];
+  const entries = Object.entries(summary.byServer);
+  if (!entries.length) {
+    lines.push("  Sin datos.");
+    return lines.join("\n");
+  }
+  for (const [server, calls] of entries) {
+    lines.push(`  ${server.padEnd(28)} ${formatNumber(calls)} llamadas`);
+  }
+  return lines.join("\n");
+}
+
+export function formatExtensions(summary) {
+  const lines = ["EXTENSIONES", "────────────────────────────────────────────────────────────"];
+  const entries = Object.entries(summary.extensions);
+  if (!entries.length) {
+    lines.push("  Sin actividad MCP atribuible.");
+    return lines.join("\n");
+  }
+  for (const [name, calls] of entries) {
+    lines.push(`  ${name.padEnd(28)} ${formatNumber(calls)} llamadas MCP`);
+  }
+  return lines.join("\n");
+}
+
+export function formatSessions(summary) {
+  const lines = ["SESIONES", "────────────────────────────────────────────────────────────"];
+  if (!summary.sessionDetails.length) {
+    lines.push("  Sin datos.");
+    return lines.join("\n");
+  }
+  for (const entry of summary.sessionDetails.slice(0, 20)) {
+    const entryCosts = Object.entries(entry.cost)
+      .map(([currency, amount]) => formatMoney(amount, currency))
+      .join(" ");
+    lines.push(
+      `  ${entry.session.padEnd(14)} ${(entry.agent ?? "unknown").padEnd(8)} ${(entry.model ?? "N/D").padEnd(24)} ` +
+        `llamadas ${formatNumber(entry.calls).padStart(5)}  respuestas ${formatNumber(entry.responses).padStart(4)}  ` +
+        `in ${formatTokens(entry.input).padStart(8)}  out ${formatTokens(entry.output).padStart(8)}  ` +
+        `coste ${(entryCosts || "N/D").padEnd(10)} último ${entry.lastAt?.slice(0, 16).replace("T", " ") ?? "N/D"}`,
+    );
+  }
+  if (summary.sessionDetails.length > 20) {
+    lines.push(`  … ${summary.sessionDetails.length - 20} sesiones más`);
   }
   return lines.join("\n");
 }

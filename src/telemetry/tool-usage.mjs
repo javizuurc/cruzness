@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { appendObservability } from "./observability.mjs";
+import { appendObservability } from "./storage.mjs";
 
 const pending = new Map();
 let sequence = 0;

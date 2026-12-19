@@ -15,7 +15,7 @@ const unregister = registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { default: plugin } = await import("../plugin/index.js");
+const { default: plugin } = await import("../../plugin/index.js");
 
 async function setupPlugin(directory, events = []) {
   let contextHook;
@@ -121,22 +121,23 @@ test("captures model usage from the local event stream and stops on cleanup", as
     },
   ]);
   await new Promise((resolve) => setTimeout(resolve, 50));
+  await cleanup();
 
   const observability = path.join(directory, "cruzness/observability");
   const [usageFile] = (await readdir(observability)).filter((name) =>
     name.startsWith("telemetry-usage-"),
   );
-  const records = (await readFile(path.join(observability, usageFile), "utf8"))
+  const [batch] = (await readFile(path.join(observability, usageFile), "utf8"))
     .trim()
     .split("\n")
     .map(JSON.parse)
-    .filter((record) => record.type === "model");
-  assert.equal(records.length, 1);
-  assert.equal(records[0].cost, 0.1);
-  assert.equal(records[0].currency, "USD");
-  assert.equal(records[0].input, 10);
-  assert.equal(records[0].finish, "stop");
-  assert.match(records[0].session, /^s_[0-9a-f]{12}$/);
-  assert.doesNotMatch(JSON.stringify(records), /ses_context_fixture|msg_fixture/);
-  await cleanup();
+    .filter((record) => record.type === "model.batch");
+  assert.equal(batch.entries.length, 1);
+  const [entry] = batch.entries;
+  assert.equal(entry.cost, 0.1);
+  assert.equal(entry.currency, "USD");
+  assert.equal(entry.input, 10);
+  assert.equal(entry.finish, "stop");
+  assert.match(entry.session, /^s_[0-9a-f]{12}$/);
+  assert.doesNotMatch(JSON.stringify(batch), /ses_context_fixture|msg_fixture/);
 });

@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
-const script = fileURLToPath(new URL("../scripts/metrics/tool-usage-report.mjs", import.meta.url));
+const script = fileURLToPath(
+  new URL("../../scripts/metrics/telemetry/tool-usage-report.mjs", import.meta.url),
+);
 
 describe("tool usage report", () => {
   it("summarizes telemetry, compares files, tolerates older lines, and rejects malformed input", async () => {

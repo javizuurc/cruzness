@@ -1,11 +1,15 @@
 import { readCruznessConfig } from "../cruzness-config.mjs";
-import { projectIdFor } from "./capture.mjs";
+import { existingProjectIdFor } from "./capture.mjs";
 import { diffSummaries, loadTelemetry, parsePeriod, storageStatus, summarize } from "./report.mjs";
 import {
   formatAgentModels,
   formatComparison,
   formatCost,
   formatEfficiency,
+  formatExtensions,
+  formatServers,
+  formatSessions,
+  formatSkills,
   formatStatus,
   formatSummary,
   formatTools,
@@ -17,6 +21,10 @@ const COMMANDS = new Set([
   "usage",
   "agents",
   "tools",
+  "skills",
+  "mcp",
+  "extensions",
+  "sessions",
   "cost",
   "efficiency",
   "compare",
@@ -26,7 +34,8 @@ const COMMANDS = new Set([
 // machine: config, hashed identifiers, JSONL reads and text formatting.
 export async function runTelemetryCommand({ directory, input = "", environment = process.env }) {
   const config = await readCruznessConfig(directory);
-  const project = await projectIdFor(directory, environment);
+  const project = await existingProjectIdFor(directory, environment);
+  const scope = project ?? "p_none";
   const extensionServers = {};
   for (const [name, extension] of Object.entries(config.extensions)) {
     if (!extension.enabled) continue;
@@ -40,26 +49,35 @@ export async function runTelemetryCommand({ directory, input = "", environment =
     const storage = await storageStatus(environment);
     const loaded = await loadTelemetry(environment);
     const summary = summarize(loaded.records, {}, { extensionServers });
-    return formatStatus({ config, storage, loaded, summary, project });
+    return formatStatus({ config, storage, loaded, summary, project: project ?? "N/D" });
   }
 
   const period = parsePeriod(parts[0] ?? "7d");
-  const loaded = await loadTelemetry(environment, { project, from: period.from, to: period.to });
+  const loaded = await loadTelemetry(environment, {
+    project: scope,
+    from: period.from,
+    to: period.to,
+  });
   const summary = summarize(loaded.records, period, { extensionServers });
   if (command === "compare") {
     const length = period.to.getTime() - period.from.getTime();
     const previousTo = new Date(period.from.getTime() - 1);
     const previousFrom = new Date(previousTo.getTime() - length);
     const previous = summarize(
-      (await loadTelemetry(environment, { project, from: previousFrom, to: previousTo })).records,
+      (await loadTelemetry(environment, { project: scope, from: previousFrom, to: previousTo }))
+        .records,
       { from: previousFrom, to: previousTo, label: "periodo anterior" },
       { extensionServers },
     );
     return formatComparison(diffSummaries(summary, previous));
   }
   if (command === "tools") return formatTools(summary);
+  if (command === "skills") return formatSkills(summary);
+  if (command === "mcp") return formatServers(summary);
+  if (command === "extensions") return formatExtensions(summary);
+  if (command === "sessions") return formatSessions(summary);
   if (command === "usage" || command === "agents") return formatAgentModels(summary);
   if (command === "efficiency") return formatEfficiency(summary);
   if (command === "cost") return formatCost(summary);
-  return formatSummary(summary, { project });
+  return formatSummary(summary, { project: project ?? "N/D" });
 }

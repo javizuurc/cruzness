@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { recordToolInventory } from "../src/tool-inventory.mjs";
+import { recordToolInventory } from "../../src/telemetry/tool-inventory.mjs";
 
 test("records only tool names and session correlation metadata, appending snapshots", async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), "tool-inventory-"));
