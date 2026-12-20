@@ -20,6 +20,7 @@ import {
   routerGenerate,
   routerSession,
   routerTools,
+  specialistRouting,
   syncRouterOverrides,
 } from "../src/model-router.mjs";
 
@@ -48,13 +49,19 @@ test("syncs only the project layer and removes unchanged generated overrides whe
   await assert.rejects(readFile(file), { code: "ENOENT" });
 });
 
-test("protects appsec's medium default, preserves other user tiers and removes disabled roles", async (t) => {
+test("keeps extension models dynamic and preserves unrelated user tiers", async (t) => {
   const { directory, file } = await project(t);
   const hooks = registerHooks({
     resolve(specifier, context, nextResolve) {
       if (specifier === "opencode-model-router/server.ts") {
         return {
           url: "data:text/javascript,export default { setup() {} }",
+          shortCircuit: true,
+        };
+      }
+      if (specifier.endsWith("/classify/index.ts")) {
+        return {
+          url: "data:text/javascript,export const classify = () => ({})",
           shortCircuit: true,
         };
       }
@@ -83,7 +90,6 @@ test("protects appsec's medium default, preserves other user tiers and removes d
     ["medium", { model: { providerID: "fixture", id: "review", variant: "high" } }],
     ["security/appsec", { mode: "all", permissions: [{ action: "*", effect: "deny" }] }],
   ]);
-  let transform;
   const context = {
     location: { directory },
     plugin: { list: async () => ({ data: [] }) },
@@ -94,7 +100,6 @@ test("protects appsec's medium default, preserves other user tiers and removes d
     experimental: { generate: {} },
     agent: {
       async transform(apply) {
-        transform = apply;
         apply({
           get: (id) => agents.get(id),
           update: (id, update) => update(agents.get(id)),
@@ -106,12 +111,9 @@ test("protects appsec's medium default, preserves other user tiers and removes d
   const read = async () =>
     JSON.parse((await readFile(file, "utf8")).split("\n").slice(1).join("\n"));
   await registerModelRouter(context, { enabled: true }, extensions);
-  assert.deepEqual(await read(), {
-    subagentTiers: { "security/appsec": "medium", "security/pentest": "medium" },
-  });
+  await assert.rejects(readFile(file), { code: "ENOENT" });
   assert.deepEqual(agents.get("security/appsec"), {
     mode: "all",
-    model: { providerID: "fixture", id: "review", variant: "high" },
     permissions: [{ action: "*", effect: "deny" }],
   });
   const permissions = agents.get("fast").permissions;
@@ -119,12 +121,6 @@ test("protects appsec's medium default, preserves other user tiers and removes d
     permissions.findLast(({ action }) => action === "codebase-memory_trace_path").effect,
     "deny",
   );
-  agents.get("medium").model = { providerID: "fixture", id: "saved-preset-medium" };
-  transform({
-    get: (id) => agents.get(id),
-    update: (id, update) => update(agents.get(id)),
-  });
-  assert.deepEqual(agents.get("security/appsec").model, agents.get("medium").model);
   const overrides = {
     subagentTiers: {
       "security/appsec": "fast",
@@ -135,8 +131,6 @@ test("protects appsec's medium default, preserves other user tiers and removes d
   await registerModelRouter(context, { enabled: true, overrides }, extensions);
   assert.deepEqual(await read(), {
     subagentTiers: {
-      "security/appsec": "medium",
-      "security/pentest": "heavy",
       "custom/agent": "fast",
     },
   });
@@ -148,6 +142,77 @@ test("protects appsec's medium default, preserves other user tiers and removes d
   assert.deepEqual(await read(), { subagentTiers: { "custom/agent": "fast" } });
   await registerModelRouter(context, { enabled: true });
   await assert.rejects(readFile(file), { code: "ENOENT" });
+});
+
+test("delegates by task, refreshes presets and restricts fast specialist tools", async () => {
+  const agent = "deploy/ci";
+  const child = { agent, parentID: "parent", model: { providerID: "test", id: "fast" } };
+  const hooks = {};
+  const session = {
+    hook: (name, callback) => (hooks[name] = callback),
+    get: async () => child,
+    context: async () => [],
+  };
+  const lookup = { class: "search", risk: "low", confidence: 0.8, scope: "single", needs: [] };
+  const tasks = {
+    lookup,
+    uncertain: { ...lookup, confidence: 0.5 },
+    edit: { ...lookup, needs: ["edit"] },
+    risky: { ...lookup, risk: "high" },
+    debug: { ...lookup, class: "debug", scope: "multi" },
+  };
+  const routing = specialistRouting([agent, "security/appsec"], ({ prompt }) => tasks[prompt]);
+  let providerID = "test";
+  const editor = {
+    get: (id) =>
+      id.includes("/")
+        ? { description: "Check pipelines" }
+        : { model: { providerID, id, variant: id === "heavy" ? "high" : undefined } },
+  };
+  routing.refresh(editor);
+  routerSession(session, routing).hook("context", () => {});
+  const before = routerTools({ session, tool: session }, routing).hook("execute.before", () => {});
+  const delegate = async (prompt, sessionID) => {
+    const input = { agent, prompt, sessionID, model: "test/incorrect" };
+    await before({ tool: "subagent", input });
+    assert.equal(input.agent, agent);
+    return input.model;
+  };
+  assert.equal(await delegate("lookup"), "test/fast");
+  assert.equal(await delegate("uncertain"), "test/medium");
+  assert.equal(await delegate("edit", "child"), "test/medium");
+  assert.equal(await delegate("risky"), "test/heavy#high");
+  assert.equal(await delegate("debug"), "test/heavy#high");
+  const parent = {
+    messages: [],
+    system: [],
+    tools: {
+      subagent: { description: "", input: { properties: { agent: { enum: [agent, "fast"] } } } },
+    },
+  };
+  await hooks.context(parent);
+  assert.match(parent.system[0].text, /deploy\/ci: Check pipelines/);
+  assert.doesNotMatch(parent.system[0].text, /security\/appsec/);
+  const request = {
+    ...child,
+    messages: [],
+    system: [],
+    tools: { read: {}, edit: {}, execute: {}, custom_mutation: {} },
+  };
+  await hooks.context(request);
+  assert.deepEqual(Object.keys(request.tools), ["read"]);
+  await assert.rejects(before({ agent, tool: "edit", sessionID: "child" }), /Read-only/);
+  child.model.id = "medium";
+  await before({ agent, tool: "edit", sessionID: "child" });
+  providerID = "updated";
+  routing.refresh(editor);
+  assert.equal(await delegate("lookup"), "updated/fast");
+  routing.refresh({ get: (id) => editor.get(id === "fast" ? "heavy" : id) });
+  assert.equal(await delegate("lookup"), "updated/medium");
+  await assert.rejects(
+    before({ tool: "subagent", input: { agent: "security/appsec", sessionID: "child" } }),
+    /same specialist/,
+  );
 });
 
 test("never overwrites or removes a hand-written or subsequently edited router file", async (t) => {

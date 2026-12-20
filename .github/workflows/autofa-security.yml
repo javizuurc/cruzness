@@ -1,0 +1,56 @@
+name: AutoFA security evaluation
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+env:
+  # AutoFA is a research preview; keep this ref pinned to a reviewed commit.
+  AUTOFA_REF: "v0.1.0"
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - uses: astral-sh/setup-uv@v5
+      - name: Checkout AutoFA
+        run: |
+          git clone https://github.com/NVIDIA/AutoFA.git autoFA
+          git -C autoFA checkout "$AUTOFA_REF"
+      - run: uv python install 3.12
+      - run: uv sync --python 3.12 --inexact --project autoFA
+      - run: node scripts/evals/injection-corpus.mjs
+      - name: Run AutoFA analysis
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          LLM_API_KEY: "${{ secrets.LLM_API_KEY }}"
+        run: uv run --project autoFA --no-sync autofa run --config .autofa/cruzness-injection.yaml
+      - name: Collect AutoFA runs
+        if: always()
+        run: |
+          mkdir -p autofa-runs
+          if [ -d "$HOME/.autofa/runs" ]; then cp -R "$HOME/.autofa/runs/." autofa-runs/; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: autofa-evaluation
+          path: |
+            evals/injection/out
+            autofa-runs
+          if-no-files-found: warn
+      - name: Block on injection failures
+        run: node scripts/security/autofa-gate.mjs --runs-dir "$HOME/.autofa/runs"

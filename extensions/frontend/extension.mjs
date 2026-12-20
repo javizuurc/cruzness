@@ -6,6 +6,19 @@ const playwrightBase = {
   disabled: false,
 };
 
+const chromeDevtools = {
+  type: "local",
+  command: [
+    "npx",
+    "-y",
+    "chrome-devtools-mcp@latest",
+    "--headless",
+    "--isolated",
+    "--no-usage-statistics",
+  ],
+  disabled: false,
+};
+
 const imagetoolingBase = {
   type: "local",
   protocol: "2026-07-28",
@@ -94,6 +107,7 @@ function imagetoolingConfig(settings, projectRoot) {
 
 const builtinServers = {
   playwright: playwrightBase,
+  "chrome-devtools": chromeDevtools,
   imagetooling: imagetoolingConfig,
   storybook,
   "open-pencil": openPencil,

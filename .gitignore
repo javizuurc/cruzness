@@ -19,3 +19,5 @@ node_modules/
 /.agents/skills/
 # local ODD task documents
 /odd/
+# Generated injection corpus analyzed by AutoFA
+/evals/injection/out/

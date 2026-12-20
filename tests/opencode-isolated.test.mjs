@@ -154,6 +154,7 @@ it(
         );
         for (const name of [
           "playwright",
+          "chrome-devtools",
           "imagetooling",
           "storybook",
           "open-pencil",
@@ -171,6 +172,7 @@ it(
           ),
         );
         for (const action of [
+          "chrome-devtools_*",
           "storybook_*",
           "my-seo_*",
           "my-metrics_*",
@@ -197,7 +199,7 @@ it(
       });
 
       await t.test(
-        "applies extension tiers and keeps AppSec on the effective medium model",
+        "selects models per extension task and ignores legacy specialist tier overrides",
         async () => {
           const fixture = path.join(plugins, "router.js");
           const server = new URL("./fixtures/isolated-router-plugin.mjs", import.meta.url).href;
@@ -284,10 +286,9 @@ it(
             ]) {
               assert.equal(effect(action), "deny", action);
             }
-            assert.equal(appsec?.model?.providerID, "fixture");
-            assert.equal(appsec.model.id, "medium");
+            assert.ok(appsec && !appsec.model);
             const pentest = agents.find(({ id }) => id === "security/pentest");
-            assert.equal(pentest?.model?.id, "heavy");
+            assert.ok(pentest && !pentest.model);
             assert.deepEqual(await probe("router-results.json", null), {
               tui: { enabled: true, footer: true, childView: true, runningRow: true, maxRows: 4 },
               notices: [],
@@ -296,6 +297,7 @@ it(
               single: "review",
               batch: ["review", "implement"],
               invalid: "invalid",
+              selected: ["fixture/fast", "fixture/medium", "fixture/heavy", "fixture/heavy"],
             });
           } finally {
             await rm(fixture);

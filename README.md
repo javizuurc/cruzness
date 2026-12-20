@@ -161,9 +161,13 @@ router:
   analyse. Define all three, or keep `overrides.activePreset` to change only
   some tiers of that preset. `/tiers` shows the effective ones. Your own chat
   model still orchestrates.
-- Extension agents default to `medium`. Set `router.overrides.subagentTiers`
-  by agent ID (for example, `{ "frontend/frontend": heavy }`) to follow another
-  tier in the active preset. `security/appsec` always follows `medium`.
+- When delegating, the orchestrator is prompted to prefer enabled specialists
+  whose descriptions match the task. CruzNess uses the router's local rules on
+  each delegation, including follow-ups: `fast` for simple read-only lookups,
+  `medium` for implementation or uncertain requests, and `heavy` for high-risk,
+  repository-wide or complex analysis. Fast lookups use a restricted tool set.
+  Remove old extension entries from `router.overrides.subagentTiers`; CruzNess
+  ignores them for enabled specialists. Other subagent mappings still apply.
 - `classifier` identifies the kind of task when local rules are uncertain. It
   does not execute the task. To switch, use a model ID from `/router models`,
   such as `opencode-go/gpt-6-luna-decision`, and apply the classifier again.
@@ -357,12 +361,32 @@ Future work only; nothing here is committed or scheduled. Every future package f
 
 ### Agent packages
 
-| Package | Agents                      | Covers                                                                             |
-| ------- | --------------------------- | ---------------------------------------------------------------------------------- |
-| Review  | testing, code-review        | Quality gates: coverage gaps, flaky-test triage, missing tests, diff and PR review |
-| Docs    | api-docs, changelog, guides | API reference, changelogs, user and contributor guides                             |
+| Package     | Agents                                | Covers                                                                             |
+| ----------- | ------------------------------------- | ---------------------------------------------------------------------------------- |
+| Review      | testing, code-review                  | Quality gates: coverage gaps, flaky-test triage, missing tests, diff and PR review |
+| Docs        | api-docs, changelog, guides           | API reference, changelogs, user and contributor guides                             |
+| Backend     | api-engineer, backend-architect       | HTTP APIs, service boundaries, error handling and data contracts                   |
+| Database    | database-engineer, migration-reviewer | Schema changes, migrations, query review and rollback plans                        |
+| Performance | profiler, performance-reviewer        | Profiling, hot paths and regressions backed by measurements                        |
+| Mobile      | mobile-engineer                       | Mobile clients and platform-specific review                                        |
 
 The Review package registers its tooling once (coverage and test-runner wrappers) and its agents share it, so a project enables one package instead of repeating the same tools per domain. Boundaries between packages stay open until each one is specified. Security and Deploy already ship as optional packages (see [Security package](#security-package-optional) and [Deploy package](#deploy-package-optional)); Review keeps testing and code review.
+
+### Plugin capabilities
+
+Capabilities that live in the plugin itself rather than in an agent package:
+
+| Capability         | What it would add                                                                                                                                                             |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Doctor             | A `/cruzness doctor` check of the plugin set, `cruzness.yml`, loaded skills and MCP authentication, reported as pass/warn/fail with concrete fixes.                           |
+| Init               | A `/cruzness init` that detects the project stack and proposes which extensions to enable before writing `cruzness.yml`.                                                      |
+| Smart verification | Extends `router_verify` to pick checks from the change itself: typecheck, lint, affected tests, API contracts, migrations and docs links.                                     |
+| Context budget     | Per-task token budget, repeated-read and failed-call detection, delegation limits, and model escalation only when there is evidence of being stuck.                           |
+| Telemetry insights | A `/cruzness insights` report over a period: repeated reads, failed calls, unused MCP tools, tokens per task, model/agent breakdown and regressions. Needs telemetry enabled. |
+| Project memory     | Per-project memory of decisions, conventions, verified fixes and working commands under `.cruzness/memory/`, retrieved selectively and expired when stale.                    |
+| Status dashboard   | A TUI panel (and the experimental GUI part) with model, router preset, context use, tokens, tool calls, errors and enabled extensions.                                        |
+
+If pursued, the order follows dependencies: Doctor and Init first, then Review with smart verification, then telemetry insights and context budget on top of data already captured, then project memory, and the dashboard last.
 
 ### Tooling to evaluate
 
@@ -378,6 +402,10 @@ Candidates from tooling research, not adopted and not measured yet. Each one is 
 | Matt Pocock skills                          | TDD, clarify-before-implement, and error-triage ideas                              | Adapt the useful ideas as OpenCode skills; do not vendor the Claude Code package                            |
 
 Already evaluated and covered, so not repeated here: context-mode, ponytail, SonarQube (in the [security package](#security-package-optional)), and Spec Kit (an optional method).
+
+### Not planned
+
+More MCPs enabled by default, specialist agents with overlapping responsibilities, a vector database without a demonstrated need, a second compaction system beside Context Mode, automatic router tuning without a benchmark, and a standalone web dashboard that needs another server.
 
 Scalability and technical constraints stay with [ARCHITECTURE 06](ARCHITECTURE.md#06-scalability--future-considerations).
 

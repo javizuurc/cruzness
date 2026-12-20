@@ -15,8 +15,8 @@ extensions:
 
 ### Por agente (`extensions.frontend.tools`)
 
-Sin `extensions.frontend.tools` se registran `playwright`, `imagetooling`, `storybook`,
-`open-pencil` y `osp-marketing-tools`.
+Sin `extensions.frontend.tools` se registran `playwright`, `chrome-devtools`,
+`imagetooling`, `storybook`, `open-pencil` y `osp-marketing-tools`.
 Para aÃ±adir MCPs propios, declÃ¡ralos bajo el Ãºnico rol `frontend`:
 
 ```yaml
@@ -36,19 +36,19 @@ extensions:
 El rol `frontend` admite una definiciÃ³n o una lista.
 
 Los grupos anteriores `tools.ui`, `tools.seo` y `tools.analytics` siguen siendo
-vÃ¡lidos y conservan sus nombres de servidor. Todos los MCP habilitados de esos
-grupos pasan al mismo agente, que tambiÃ©n puede editar. Para invocarlo o fijar
-su modelo en `router.overrides.subagentTiers`, sustituye `frontend/ui`,
-`frontend/seo` y `frontend/analytics` por una sola entrada `frontend/frontend`.
+válidos y conservan sus nombres de servidor. Todos los MCP habilitados de esos
+grupos pasan al mismo agente, que también puede editar. Usa `frontend/frontend`
+en lugar de `frontend/ui`, `frontend/seo` y `frontend/analytics`. Con el router
+activado, CruzNess elige el modelo para cada tarea delegada.
 
 ## Agente Ãºnico
 
 `frontend/frontend` reÃºne UI, SEO y analytics con todas las herramientas del
 paquete: no hay especialistas separados ni MCPs disjuntos.
 
-| Agente              | Fichero                                  | MCPs                                                                                                                    | Skills                                                                                                                                    |
-| ------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `frontend/frontend` | `extensions/frontend/agents/frontend.md` | `playwright`, `imagetooling`, `storybook`, `open-pencil`, `osp-marketing-tools` y los MCPs que declares bajo `frontend` | `frontend-design`, `design-taste-frontend`, `impeccable`, `make-interfaces-feel-better`, `transitions-dev`, `transitions-polish`, GSAP x8 |
+| Agente              | Fichero                                  | MCPs                                                                                                                                       | Skills                                                                                                                                    |
+| ------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `frontend/frontend` | `extensions/frontend/agents/frontend.md` | `playwright`, `chrome-devtools`, `imagetooling`, `storybook`, `open-pencil`, `osp-marketing-tools` y los MCPs que declares bajo `frontend` | `frontend-design`, `design-taste-frontend`, `impeccable`, `make-interfaces-feel-better`, `transitions-dev`, `transitions-polish`, GSAP x8 |
 
 `modern-web-guidance`, Impeccable, GSAP y Transitions son skills incluidas en
 este paquete y se registran solo cuando `extensions.frontend.enabled` es `true`.
@@ -59,13 +59,14 @@ de cliente.
 
 Los MCPs integrados se cargan sin declararlos en `extensions.frontend.tools`.
 
-| Servidor              | Rol                                       | Notas                                                                                                                                                                                |
-| --------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `playwright`          | `frontend` (browser automation)           | siempre puesto con el frontend, vÃ­a `npx -y @playwright/mcp@latest`; lanza un navegador controlado por Playwright (no se configura en el yml)                                        |
-| `imagetooling`        | `frontend` (transformaciÃ³n de imagen)    | por defecto monta el proyecto en `/workspace`; se puede sustituir o desactivar en `extensions.frontend.imagetooling`                                                                 |
-| `storybook`           | `frontend` (componentes y documentaciÃ³n) | CruzNess arranca `storybook-mcp` como proceso local; Storybook debe estar sirviendo su Ã­ndice en `http://localhost:6006/index.json`. El MCP puede descargar Chromium la primera vez. |
-| `open-pencil`         | `frontend` (diseÃ±o visual)               | CruzNess arranca `@open-pencil/mcp` con `npx`; requiere tener OpenPencil abierto con un documento cargado.                                                                           |
-| `osp-marketing-tools` | `frontend` (keywords, contenido)          | siempre puesto con el frontend, vÃ­a Docker (`mcp/osp_marketing_tools`). El agente Ãºnico lo usa.                                                                                     |
+| Servidor              | Rol                                       | Notas                                                                                                                                                                                                       |
+| --------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `playwright`          | `frontend` (browser automation)           | siempre puesto con el frontend, vÃ­a `npx -y @playwright/mcp@latest`; lanza un navegador controlado por Playwright (no se configura en el yml)                                                               |
+| `chrome-devtools`     | `frontend` (rendimiento y trazas)         | siempre puesto con el frontend, mediante `npx -y chrome-devtools-mcp@latest --headless --isolated --no-usage-statistics`; requiere Chrome estable instalado y no comparte perfil con el navegador habitual. |
+| `imagetooling`        | `frontend` (transformaciÃ³n de imagen)    | por defecto monta el proyecto en `/workspace`; se puede sustituir o desactivar en `extensions.frontend.imagetooling`                                                                                        |
+| `storybook`           | `frontend` (componentes y documentaciÃ³n) | CruzNess arranca `storybook-mcp` como proceso local; Storybook debe estar sirviendo su Ã­ndice en `http://localhost:6006/index.json`. El MCP puede descargar Chromium la primera vez.                        |
+| `open-pencil`         | `frontend` (diseÃ±o visual)               | CruzNess arranca `@open-pencil/mcp` con `npx`; requiere tener OpenPencil abierto con un documento cargado.                                                                                                  |
+| `osp-marketing-tools` | `frontend` (keywords, contenido)          | siempre puesto con el frontend, vÃ­a Docker (`mcp/osp_marketing_tools`). El agente Ãºnico lo usa.                                                                                                            |
 
 `sonarqube` se habilita de forma opcional desde el [paquete security](../security/README.md).
 `docker` (infra genÃ©rica) y `brag` (skill de vÃ­deo) siguen fuera del paquete.

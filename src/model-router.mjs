@@ -127,7 +127,7 @@ function directTurn(messages) {
   );
 }
 
-async function applyContext(event, callback) {
+async function applyContext(event, callback, specialists, session) {
   const direct = directTurn(event.messages);
   if (direct) {
     for (const tool of Object.keys(event.tools)) {
@@ -135,6 +135,19 @@ async function applyContext(event, callback) {
     }
   } else {
     await callback(event);
+    if (
+      specialists?.has(event.agent) &&
+      specialists.readOnly(event) &&
+      (await session.get({ sessionID: event.sessionID })).parentID
+    ) {
+      for (const name of Object.keys(event.tools)) {
+        if (!readTools.has(name)) delete event.tools[name];
+      }
+      event.system.push({
+        type: "text",
+        text: "Read-only lookup. Report any work requiring changes to the parent.",
+      });
+    }
   }
   const subagent = event.tools.subagent;
   if (!subagent) return;
@@ -146,13 +159,23 @@ async function applyContext(event, callback) {
   } else {
     if (agent?.enum) agent.enum = agent.enum.filter((id) => id !== "explore");
     tool.description += "\nUse fast for read-only exploration, not explore.";
+    const available = specialists?.catalog(agent?.enum);
+    if (available) {
+      const instruction = `When delegating, prefer a matching specialist over generic tiers. Describe the task and scope in English, mention MCP if required, and omit model. Use generic tiers for other work.\n${available}`;
+      event.system.push({ type: "text", text: instruction });
+    }
   }
   event.tools.subagent = tool;
 }
 
 // Validate before the router allocates a dispatch and again if it rewrites
 // the target. An enum in the outgoing request is not an execution guard.
-async function guardDelegation(session, event, route) {
+async function guardDelegation(session, event, route, specialists) {
+  if (specialists?.has(event.agent) && !readTools.has(event.tool)) {
+    const current = await session.get({ sessionID: event.sessionID });
+    if (current.parentID && specialists.readOnly(current))
+      throw new Error("Read-only specialist lookup cannot use " + event.tool);
+  }
   if (event.tool !== "subagent") return route(event);
   const messages = await session.context({ sessionID: event.sessionID });
   const index = messages.findIndex(({ id }) => id === event.messageID);
@@ -163,27 +186,37 @@ async function guardDelegation(session, event, route) {
   }
   const { agent, sessionID } = event.input;
   check(agent);
-  if (sessionID) check((await session.get({ sessionID })).agent);
+  if (sessionID) {
+    const child = await session.get({ sessionID });
+    check(child.agent);
+    if (agent !== child.agent && (specialists?.has(agent) || specialists?.has(child.agent))) {
+      throw new Error("Resume the same specialist or start a new delegation");
+    }
+  }
+  const specialist = specialists?.has(agent);
+  if (specialist) await specialists.select(event.input);
   await route(event);
   check(event.input.agent);
+  if (specialist && event.input.agent !== agent)
+    throw new Error(`Router changed specialist ${agent}`);
   if (event.input.sessionID && event.input.sessionID !== sessionID) {
     check((await session.get({ sessionID: event.input.sessionID })).agent);
   }
 }
 
-export function routerTools({ tool, session }) {
+export function routerTools({ tool, session }, specialists) {
   return {
     ...tool,
     hook(name, callback) {
       if (name !== "execute.before") return tool.hook(name, callback);
-      return tool.hook(name, (event) => guardDelegation(session, event, callback));
+      return tool.hook(name, (event) => guardDelegation(session, event, callback, specialists));
     },
   };
 }
 
 // Upstream /bypass toggles shared state. Only gate its prompt and context
 // hooks, leaving tool guards, permissions and other sessions alone.
-export function routerSession(session) {
+export function routerSession(session, specialists) {
   return {
     ...session,
     hook(name, callback, options) {
@@ -191,7 +224,11 @@ export function routerSession(session) {
         return session.hook(name, (event) => admitPrompt(session, event, callback), options);
       }
       if (name === "context") {
-        return session.hook(name, (event) => applyContext(event, callback), options);
+        return session.hook(
+          name,
+          (event) => applyContext(event, callback, specialists, session),
+          options,
+        );
       }
       return session.hook(name, callback, options);
     },
@@ -254,6 +291,107 @@ export function routerGenerate(context) {
   };
 }
 
+const readTools = new Set([
+  "read",
+  "grep",
+  "glob",
+  "skill",
+  "webfetch",
+  "websearch",
+  ...graphQueries,
+]);
+
+function modelRef(model) {
+  if (!model) return;
+  return `${model.providerID}/${model.id}${model.variant ? `#${model.variant}` : ""}`;
+}
+
+export async function specialistClassifier(cwd) {
+  const { classify } = await import("opencode-model-router/src/routing/classify/index.ts");
+  const { loadConfig, resolveRouting } = await import("opencode-model-router/src/router/config.ts");
+  return async (input) => {
+    const cfg = loadConfig(cwd);
+    const routing = resolveRouting(cfg, "v2");
+    // Let upstream own remote classification. Local rules also honour [route] risk and needs.
+    const result = await classify(
+      { prompt: input.prompt, description: input.description, cwd },
+      {
+        cfg,
+        backend: null,
+        settings: routing.classifier,
+        minClassConfidence: routing.minClassConfidence,
+        logger: console,
+      },
+    );
+    // In enforce mode upstream may otherwise replace the specialist with a generic tier.
+    if (routing.engine === "enforce" && !result.pin) {
+      const header = /^(\s*\[route\b)/i;
+      input.prompt =
+        result.stripped !== input.prompt && header.test(input.prompt)
+          ? input.prompt.replace(header, "$1 pin")
+          : `[route pin]\n${input.prompt}`;
+    }
+    return result.facts;
+  };
+}
+
+export function specialistRouting(ids, classify) {
+  const descriptions = new Map();
+  const models = new Map();
+  return {
+    has: (id) => descriptions.has(id),
+    refresh(editor) {
+      descriptions.clear();
+      for (const id of ids) {
+        const agent = editor.get(id);
+        if (agent && !agent.hidden && agent.mode !== "primary")
+          descriptions.set(id, agent.description);
+      }
+      for (const tier of ["fast", "medium", "heavy"])
+        models.set(tier, modelRef(editor.get(tier)?.model));
+      // Only a distinct model lets the child identify a read-only dispatch.
+      if (models.get("fast") === models.get("medium") || models.get("fast") === models.get("heavy"))
+        models.delete("fast");
+    },
+    catalog(allowed) {
+      return [...descriptions]
+        .filter(([id]) => !allowed || allowed.includes(id))
+        .map(([id, description]) => `${id}: ${description ?? ""}`)
+        .join("\n");
+    },
+    readOnly({ model }) {
+      return !!models.get("fast") && modelRef(model) === models.get("fast");
+    },
+    async select(input) {
+      const facts = await classify(input);
+      let tier = "medium";
+      if (
+        facts.risk === "high" ||
+        facts.scope === "repo" ||
+        facts.class === "design" ||
+        (facts.scope === "multi" && ["debug", "review"].includes(facts.class))
+      ) {
+        tier = "heavy";
+      } else if (
+        facts.scope === "single" &&
+        facts.risk === "low" &&
+        facts.confidence >= 0.7 &&
+        !/\bmcp\b/i.test(`${input.description ?? ""} ${input.prompt}`) &&
+        ["search", "recon"].includes(facts.class) &&
+        facts.needs.every((need) => need === "web")
+      ) {
+        tier = "fast";
+      }
+      const model =
+        models.get(tier) ??
+        (tier === "fast" ? models.get("medium") : undefined) ??
+        models.get("heavy");
+      if (!model) throw new Error(`Missing ${tier} model for ${input.agent}`);
+      input.model = model;
+    },
+  };
+}
+
 export async function registerModelRouter(context, { enabled, overrides }, extensions = {}) {
   if (!enabled) return syncRouterOverrides(context.location.directory);
   const { data } = await context.plugin.list();
@@ -267,21 +405,22 @@ export async function registerModelRouter(context, { enabled, overrides }, exten
       "Remove the standalone opencode-model-router plugin before enabling router.enabled",
     );
   }
-  const subagentTiers = {};
+  const agentIds = [];
   for (const { name, roles } of await loadExtensionPackages()) {
     if (extensions[name]?.enabled !== true) continue;
-    for (const role of roles) subagentTiers[`${name}/${role}`] = "medium";
+    for (const role of roles) agentIds.push(`${name}/${role}`);
   }
-  const agentIds = Object.keys(subagentTiers);
+  let specialists;
   if (agentIds.length) {
-    overrides = {
-      ...overrides,
-      subagentTiers: {
-        ...subagentTiers,
-        ...overrides?.subagentTiers,
-        ...(extensions.security?.enabled ? { "security/appsec": "medium" } : {}),
-      },
-    };
+    if (overrides?.subagentTiers) {
+      overrides = structuredClone(overrides);
+      for (const id of agentIds) delete overrides.subagentTiers[id];
+      if (!Object.keys(overrides.subagentTiers).length) delete overrides.subagentTiers;
+    }
+    specialists = specialistRouting(
+      agentIds,
+      await specialistClassifier(context.location.directory),
+    );
   }
   const { default: router } = await import("opencode-model-router/server.ts");
   await syncRouterOverrides(context.location.directory, overrides);
@@ -303,8 +442,8 @@ export async function registerModelRouter(context, { enabled, overrides }, exten
   });
   const dispose = await router.setup({
     ...context,
-    session: routerSession(context.session),
-    tool: routerTools(context),
+    session: routerSession(context.session, specialists),
+    tool: routerTools(context, specialists),
     // The host's default list excludes decision models, including the classifier.
     model: {
       ...context.model,
@@ -352,26 +491,6 @@ export async function registerModelRouter(context, { enabled, overrides }, exten
         .join("\n");
     });
   });
-  if (agentIds.length) {
-    // Upstream skips mode: all. Read the effective layer, including manual project files.
-    const { loadConfig } = await import("opencode-model-router/src/router/config.ts");
-    await context.agent.transform((editor) => {
-      const {
-        subagentTiers: tiers,
-        presets,
-        activePreset,
-      } = loadConfig(context.location.directory);
-      const active = presets[activePreset] ?? Object.values(presets)[0];
-      for (const id of agentIds) {
-        const tier = id === "security/appsec" ? "medium" : (tiers?.[id] ?? subagentTiers[id]);
-        if (!Object.hasOwn(active, tier)) continue;
-        const model = editor.get(tier)?.model;
-        if (!model || !editor.get(id)) continue;
-        editor.update(id, (agent) => {
-          agent.model = { ...model };
-        });
-      }
-    });
-  }
+  if (specialists) await context.agent.transform(specialists.refresh);
   return dispose;
 }

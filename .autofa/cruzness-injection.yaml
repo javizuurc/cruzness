@@ -1,0 +1,13 @@
+version: 2
+source:
+  local_folder: evals/injection/out
+config:
+  analysis_focus: both
+  optimization: recall
+  min_failure_modes: 2
+  max_rounds: 2
+  top_x: 3
+execution:
+  publish: false
+  require_llm_detectors: true
+# The endpoint and LLM_API_KEY come from the environment, never from this file.

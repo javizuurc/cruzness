@@ -10,7 +10,11 @@ import {
   CLASS_OPTIONS,
 } from "opencode-model-router/src/routing/classify/index.ts";
 import plugin from "../../plugin/index.js";
-import { routerGenerate } from "../../src/model-router.mjs";
+import {
+  routerGenerate,
+  specialistClassifier,
+  specialistRouting,
+} from "../../src/model-router.mjs";
 
 export default {
   id: "router-fixture",
@@ -61,6 +65,27 @@ export default {
     const single = await backend.classify({ text: "first" }, options);
     const batch = await backend.classifyMany([{ text: "first" }, { text: "second" }], options);
     const invalid = await backend.classify({ text: "invalid" }, options);
+    const agent = "security/appsec";
+    const routing = specialistRouting([agent], await specialistClassifier(directory));
+    routing.refresh({ get: (id) => ({ model: { providerID: "fixture", id } }) });
+    const selected = await Promise.all(
+      [
+        "Find the file named config.js",
+        "Implement a helper in config.js",
+        "Design the production architecture",
+        "[route class=search risk=high]\nFind config.js",
+      ].map(async (prompt) => {
+        const input = { agent, prompt };
+        await routing.select(input);
+        if (
+          !input.prompt.startsWith(
+            prompt.startsWith("[route") ? "[route pin class=search risk=high]" : "[route pin]",
+          )
+        )
+          throw Error("Missing dispatch pin");
+        return input.model;
+      }),
+    );
     await writeFile(
       path.join(directory, "router-results.json"),
       JSON.stringify({
@@ -71,6 +96,7 @@ export default {
         single: single.facts.class,
         batch: batch.map((result) => result.facts.class),
         invalid: invalid.status,
+        selected,
       }),
     );
     return dispose;
