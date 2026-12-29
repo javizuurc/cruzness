@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Target OpenCode 2.7 and Model Router 2.18, remove the stale `webfetch` allowlist entry and legacy Desktop GUI adapter, rely on OpenCode's built-in session-completion notifications, and adopt the router's Anthropic cost data and one-level delegation enforcement (legacy `chats.notifications` remains accepted but is ignored).
+
 ## 2.2.0 — 2026-12-20
 
 - Rework telemetry into a local-only subsystem with `off`, `basic` and `advanced` levels, independent retention, terminal reports, a `/telemetry` viewer and the `cruzness-telemetry` CLI; see [docs/telemetry.md](docs/telemetry.md).

@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { it } from "node:test";
+import { inspectIsolatedOpenCode } from "./fixtures/isolated-opencode.mjs";
 
 const require = createRequire(import.meta.url);
 const executable = process.platform === "win32" ? "opencode.exe" : "opencode";
@@ -87,12 +88,12 @@ it(
         OPENCODE_DISABLE_DEFAULT_PLUGINS: "1",
         OPENCODE_DISABLE_MODELS_FETCH: "1",
       });
-      const run = (...args) =>
-        execFileSync(executable, [...args, "--standalone"], {
+      const inspect = () =>
+        inspectIsolatedOpenCode({
           cwd: root,
           env,
-          encoding: "utf8",
-          timeout: 20_000,
+          executable,
+          pluginId: "cruzness.extension-fixture",
         });
       const log = () =>
         readFile(path.join(root, "data", "opencode", "log", "opencode.log"), "utf8").catch(
@@ -101,8 +102,7 @@ it(
 
       await t.test("registers the security package through the plugin SDK", async () => {
         await writeConfig(true);
-        const defaultAgents = JSON.parse(run("debug", "agents"));
-        run("mcp", "list");
+        const { agents: defaultAgents } = await inspect();
         const defaultMcps = await probe("fixture-mcp.json", {});
         const defaultAppsec = defaultAgents.find(({ id }) => id === "security/appsec").permissions;
         assert.ok(defaultMcps.rea);
@@ -114,8 +114,7 @@ it(
 
         await writeConfig(true, true);
 
-        const agents = JSON.parse(run("debug", "agents"));
-        run("mcp", "list");
+        const { agents } = await inspect();
         const mcps = await probe("fixture-mcp.json", {});
         const rolePermissions = (role) =>
           agents.find(({ id }) => id === `security/${role}`).permissions;
