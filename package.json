@@ -47,6 +47,7 @@
     "test:telemetry": "node --test \"tests/telemetry/*.test.mjs\"",
     "benchmark:harness": "node scripts/metrics/harness-benchmark.mjs",
     "benchmark:telemetry": "node scripts/metrics/telemetry/benchmark.mjs",
+    "benchmark:codebase-memory": "node scripts/metrics/benchmark-codebase-memory.mjs",
     "telemetry": "node scripts/metrics/telemetry/cli.mjs",
     "report:tool-usage": "node scripts/metrics/telemetry/tool-usage-report.mjs",
     "skills:registry": "node scripts/skills-registry.mjs",

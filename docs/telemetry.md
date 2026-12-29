@@ -178,7 +178,10 @@ the machine.
 Metric definitions:
 
 - **Calls per session**: tool calls / sessions with telemetry.
-- **Error rate**: failed calls / tool calls.
+- **Error rate**: failed calls / tool calls. `tools` also prints the rate per
+  tool (`byTool.errorRate`) and a daily evolution for tools with errors as
+  `errors/n` (`byToolDaily`, where `n` is the number of calls in that day/tool
+  cell). Missing dates are omitted, not filled with zero.
 - **Cache read ratio**: cache-read tokens / input tokens, as reported by the
   source.
 - **Repeated reads**: extra reads of the same session-scoped target / reads

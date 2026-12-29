@@ -86,6 +86,48 @@ test("resolves /telemetry commands locally", async (t) => {
   );
 });
 
+test("tools report shows per-tool error rate and daily evolution with n", async (t) => {
+  const { directory, environment } = await fixture(t);
+  const observability = observabilityDirectory(environment);
+  const at = new Date().toISOString();
+  const day = at.slice(0, 10);
+  const project = await projectIdFor(directory, environment);
+  const file = path.join(observability, `telemetry-usage-${day}.jsonl`);
+  const records = [
+    {
+      v: 1,
+      type: "tool",
+      at,
+      project,
+      session: "s_demo",
+      agent: "fast",
+      tool: "patch",
+      category: "file-edit",
+      status: "error",
+      durationMs: 20,
+    },
+    {
+      v: 1,
+      type: "tool",
+      at,
+      project,
+      session: "s_demo",
+      agent: "fast",
+      tool: "patch",
+      category: "file-edit",
+      status: "success",
+      durationMs: 30,
+    },
+  ];
+  await writeFile(file, `${records.map((record) => JSON.stringify(record)).join("\n")}\n`, {
+    flag: "a",
+  });
+  const tools = await runTelemetryCommand({ directory, environment, input: "tools" });
+  assert.match(tools, /tasa\s+50,0 %/);
+  assert.match(tools, /EVOLUCIÓN DIARIA DE ERRORES POR HERRAMIENTA/);
+  assert.match(tools, new RegExp(`${day}[\\s\\S]*patch\\s+1\\/2\\s+50,0 %`));
+});
+
 test("a report with telemetry off does not create the store", async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), "cruzness-readonly-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
