@@ -1,6 +1,6 @@
 # Análisis de errores concentrados en `patch`, `get_code_snippet` y `read` (#39)
 
-Evidencia recogida el 2026-12-29 de la telemetría local (`~/.config/opencode/cruzness/observability/telemetry-usage-2026-12-29.jsonl`, 2.281 llamadas y 43 errores, `1,9 %`), de los mensajes de error redactados de `opencode.db` (`session_part`, 51 llamadas en estado `error`) y de `~/.local/share/opencode/log/opencode.log`. Los mensajes se redactan a `<path>`, `<id>` y `<n>`; no se conservan prompts, rutas ni identificadores de sesión.
+Corte de muestra: 2026-12-29 ~15:40 UTC (el archivo sigue abierto; las cifras crecen con el día). Evidencia recogida de la telemetría local (`~/.config/opencode/cruzness/observability/telemetry-usage-2026-12-29.jsonl`, 2.281 llamadas y 43 errores, `1,9 %`), de los mensajes de error redactados de `opencode.db` (`session_part`, 51 llamadas en estado `error`) y de `~/.local/share/opencode/log/opencode.log`. Los mensajes se redactan a `<path>`, `<id>` y `<n>`; no se conservan prompts, rutas ni identificadores de sesión.
 
 ## Tasas observadas en el reporte de herramientas
 

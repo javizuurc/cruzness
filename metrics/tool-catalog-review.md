@@ -19,7 +19,7 @@ Restantes herramientas declaradas sin uso en las 77 instantáneas:
 
 | Herramienta | Instantáneas | Clasificación | Acción |
 |---|---:|---|
-| `codebase-memory_get_code_snippet` | 77/77 | **Uso esperado / candidata a ajuste de descubrimiento** | Evaluada en el benchmark controlado de #40 (`metrics/codebase-memory-benchmark.md`); sin evidencia de mejora no se refuerza su política. |
+| `codebase-memory_get_code_snippet` | 77/77 | **Uso esperado / bloqueo de alcance MCP** | 0 llamadas también en los 18 intentos del benchmark controlado (#40, `metrics/codebase-memory-benchmark.md`) con índice listo y skill activa; sin evidencia de mejora no se refuerza su política ni se cambia su descripción. |
 | `codebase-memory_trace_path` | 77/77 | **Uso esperado / caso concreto** | Conservar; solo aplica a Investigación de llamadores/callees. |
 | `ctx_batch`, `ctx_index` | 31/77 | **Mantenimiento / caso concreto** | Conservar (`ctx_batch` se usa en modo Code; `ctx_index` para documentación externa). |
 

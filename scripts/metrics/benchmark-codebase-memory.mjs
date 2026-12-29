@@ -183,8 +183,13 @@ async function prepareWork(directory, arm) {
     };
     await copy(source, path.join(directory, name));
   }
-  const skill = path.join(directory, "skills", "efficient-exploration", "SKILL.md");
-  if (arm === "before") await rm(skill, { force: true });
+  // Remove the whole skill directory: an empty directory breaks readSkills().
+  if (arm === "before") {
+    await rm(path.join(directory, "skills", "efficient-exploration"), {
+      recursive: true,
+      force: true,
+    });
+  }
   await copyFile(path.join(ROOT, "package.json"), path.join(directory, "package.json"));
   await symlinkNodeModules(directory);
   await writeFile(

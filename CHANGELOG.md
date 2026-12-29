@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Show per-tool error rate and daily error evolution with `n` per cell in the telemetry tools report, and document the redacted error-cause analysis and tool-catalog review (#39, #41).
+- Publish the controlled codebase-memory before/after benchmark harness and results (`n=9` per arm), and update decision #2 to ADJUST/keep TRIAL without claiming token savings (#40).
 
 - Add redacted, aggregated outcome signals (completion, retries and post-hoc corrections with sample size `n`) to telemetry reports and `/telemetry`, without storing prompts or payloads (#37).
 - Distinguish explicit zero cost and `cacheWrite` from missing data with coverage counts and `N/D`, and document `cacheWrite = 0` and monetary-savings comparisons (#38).

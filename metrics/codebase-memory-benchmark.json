@@ -1,0 +1,713 @@
+{
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "method": "ISO-8601 alternating arms, fixed model, isolated OPENCODE_CONFIG_DIR per run",
+  "arms": {
+    "before": "skills/efficient-exploration/SKILL.md absent",
+    "after": "skills/efficient-exploration/SKILL.md present"
+  },
+  "tasks": [
+    {
+      "id": "storage-writer-reader",
+      "rubric": [
+        "appendObservability",
+        "src/telemetry/storage.mjs",
+        "loadTelemetry",
+        "src/telemetry/report.mjs"
+      ]
+    },
+    {
+      "id": "tool-usage-pipeline",
+      "rubric": ["recordToolUsage", "summarize", "formatTools"]
+    },
+    {
+      "id": "config-and-status",
+      "rubric": ["observabilityDirectory", "normalizeStatus", "src/telemetry/storage.mjs"]
+    }
+  ],
+  "byArm": {
+    "before": {
+      "n": 9,
+      "success": "9/9",
+      "toolCalls": {
+        "mean": 18.889,
+        "variance": 259.111,
+        "n": 9
+      },
+      "broadReads": {
+        "mean": 4.556,
+        "variance": 27.528,
+        "n": 9
+      },
+      "codebaseMemoryCalls": {
+        "mean": 0,
+        "variance": 0,
+        "n": 9
+      },
+      "errorRate": {
+        "mean": 0,
+        "variance": 0,
+        "n": 9
+      },
+      "inputTokens": {
+        "mean": 27015.778,
+        "variance": 169769720.194,
+        "n": 9
+      },
+      "durationMs": {
+        "mean": 56016.667,
+        "variance": 873986261.5,
+        "n": 9
+      }
+    },
+    "after": {
+      "n": 9,
+      "success": "9/9",
+      "toolCalls": {
+        "mean": 20.444,
+        "variance": 215.028,
+        "n": 9
+      },
+      "broadReads": {
+        "mean": 6.444,
+        "variance": 25.528,
+        "n": 9
+      },
+      "codebaseMemoryCalls": {
+        "mean": 0,
+        "variance": 0,
+        "n": 9
+      },
+      "errorRate": {
+        "mean": 0,
+        "variance": 0,
+        "n": 9
+      },
+      "inputTokens": {
+        "mean": 20647.667,
+        "variance": 221771290.5,
+        "n": 9
+      },
+      "durationMs": {
+        "mean": 63557.889,
+        "variance": 1312352165.111,
+        "n": 9
+      }
+    }
+  },
+  "byTask": {
+    "storage-writer-reader": {
+      "before": {
+        "n": 3,
+        "success": "3/3",
+        "toolCalls": {
+          "mean": 10.667,
+          "variance": 5.333,
+          "n": 3
+        },
+        "broadReads": {
+          "mean": 5,
+          "variance": 1,
+          "n": 3
+        },
+        "codebaseMemoryCalls": {
+          "mean": 0,
+          "variance": 0,
+          "n": 3
+        },
+        "errorRate": {
+          "mean": 0,
+          "variance": 0,
+          "n": 3
+        },
+        "inputTokens": {
+          "mean": 15907.333,
+          "variance": 7496920.333,
+          "n": 3
+        },
+        "durationMs": {
+          "mean": 31113,
+          "variance": 55396159,
+          "n": 3
+        }
+      },
+      "after": {
+        "n": 3,
+        "success": "3/3",
+        "toolCalls": {
+          "mean": 8,
+          "variance": 12,
+          "n": 3
+        },
+        "broadReads": {
+          "mean": 4,
+          "variance": 0,
+          "n": 3
+        },
+        "codebaseMemoryCalls": {
+          "mean": 0,
+          "variance": 0,
+          "n": 3
+        },
+        "errorRate": {
+          "mean": 0,
+          "variance": 0,
+          "n": 3
+        },
+        "inputTokens": {
+          "mean": 9009.667,
+          "variance": 29400177.333,
+          "n": 3
+        },
+        "durationMs": {
+          "mean": 27906.333,
+          "variance": 118219192.333,
+          "n": 3
+        }
+      }
+    },
+    "tool-usage-pipeline": {
+      "before": {
+        "n": 3,
+        "success": "3/3",
+        "toolCalls": {
+          "mean": 16.667,
+          "variance": 142.333,
+          "n": 3
+        },
+        "broadReads": {
+          "mean": 2.667,
+          "variance": 9.333,
+          "n": 3
+        },
+        "codebaseMemoryCalls": {
+          "mean": 0,
+          "variance": 0,
+          "n": 3
+        },
+        "errorRate": {
+          "mean": 0,
+          "variance": 0,
+          "n": 3
+        },
+        "inputTokens": {
+          "mean": 26919.333,
+          "variance": 29724696.333,
+          "n": 3
+        },
+        "durationMs": {
+          "mean": 54782.667,
+          "variance": 112435464.333,
+          "n": 3
+        }
+      },
+      "after": {
+        "n": 3,
+        "success": "3/3",
+        "toolCalls": {
+          "mean": 15.333,
+          "variance": 2.333,
+          "n": 3
+        },
+        "broadReads": {
+          "mean": 3.333,
+          "variance": 1.333,
+          "n": 3
+        },
+        "codebaseMemoryCalls": {
+          "mean": 0,
+          "variance": 0,
+          "n": 3
+        },
+        "errorRate": {
+          "mean": 0,
+          "variance": 0,
+          "n": 3
+        },
+        "inputTokens": {
+          "mean": 13799.667,
+          "variance": 5554232.333,
+          "n": 3
+        },
+        "durationMs": {
+          "mean": 57388.667,
+          "variance": 415204652.333,
+          "n": 3
+        }
+      }
+    },
+    "config-and-status": {
+      "before": {
+        "n": 3,
+        "success": "3/3",
+        "toolCalls": {
+          "mean": 29.333,
+          "variance": 616.333,
+          "n": 3
+        },
+        "broadReads": {
+          "mean": 6,
+          "variance": 91,
+          "n": 3
+        },
+        "codebaseMemoryCalls": {
+          "mean": 0,
+          "variance": 0,
+          "n": 3
+        },
+        "errorRate": {
+          "mean": 0,
+          "variance": 0,
+          "n": 3
+        },
+        "inputTokens": {
+          "mean": 38220.667,
+          "variance": 268422702.333,
+          "n": 3
+        },
+        "durationMs": {
+          "mean": 82154.333,
+          "variance": 1370773940.333,
+          "n": 3
+        }
+      },
+      "after": {
+        "n": 3,
+        "success": "3/3",
+        "toolCalls": {
+          "mean": 38,
+          "variance": 112,
+          "n": 3
+        },
+        "broadReads": {
+          "mean": 12,
+          "variance": 31,
+          "n": 3
+        },
+        "codebaseMemoryCalls": {
+          "mean": 0,
+          "variance": 0,
+          "n": 3
+        },
+        "errorRate": {
+          "mean": 0,
+          "variance": 0,
+          "n": 3
+        },
+        "inputTokens": {
+          "mean": 39133.667,
+          "variance": 66025236.333,
+          "n": 3
+        },
+        "durationMs": {
+          "mean": 105378.667,
+          "variance": 128879560.333,
+          "n": 3
+        }
+      }
+    }
+  },
+  "attempts": [
+    {
+      "task": "storage-writer-reader",
+      "arm": "before",
+      "repetition": 1,
+      "activationRetries": 0,
+      "status": "completed",
+      "success": true,
+      "rubric": {
+        "appendObservability": true,
+        "src/telemetry/storage.mjs": true,
+        "loadTelemetry": true,
+        "src/telemetry/report.mjs": true
+      },
+      "metrics": {
+        "toolCalls": 8,
+        "broadReads": 5,
+        "codebaseMemoryCalls": 0,
+        "errorRate": 0,
+        "inputTokens": 13553,
+        "durationMs": 24780,
+        "steps": 7
+      }
+    },
+    {
+      "task": "storage-writer-reader",
+      "arm": "after",
+      "repetition": 1,
+      "activationRetries": 0,
+      "status": "completed",
+      "success": true,
+      "rubric": {
+        "appendObservability": true,
+        "src/telemetry/storage.mjs": true,
+        "loadTelemetry": true,
+        "src/telemetry/report.mjs": true
+      },
+      "metrics": {
+        "toolCalls": 6,
+        "broadReads": 4,
+        "codebaseMemoryCalls": 0,
+        "errorRate": 0,
+        "inputTokens": 14713,
+        "durationMs": 22411,
+        "steps": 4
+      }
+    },
+    {
+      "task": "tool-usage-pipeline",
+      "arm": "after",
+      "repetition": 1,
+      "activationRetries": 0,
+      "status": "completed",
+      "success": true,
+      "rubric": {
+        "recordToolUsage": true,
+        "summarize": true,
+        "formatTools": true
+      },
+      "metrics": {
+        "toolCalls": 17,
+        "broadReads": 2,
+        "codebaseMemoryCalls": 0,
+        "errorRate": 0,
+        "inputTokens": 16111,
+        "durationMs": 80897,
+        "steps": 10
+      }
+    },
+    {
+      "task": "tool-usage-pipeline",
+      "arm": "before",
+      "repetition": 1,
+      "activationRetries": 0,
+      "status": "completed",
+      "success": true,
+      "rubric": {
+        "recordToolUsage": true,
+        "summarize": true,
+        "formatTools": true
+      },
+      "metrics": {
+        "toolCalls": 7,
+        "broadReads": 0,
+        "codebaseMemoryCalls": 0,
+        "errorRate": 0,
+        "inputTokens": 33108,
+        "durationMs": 64742,
+        "steps": 8
+      }
+    },
+    {
+      "task": "config-and-status",
+      "arm": "before",
+      "repetition": 1,
+      "activationRetries": 0,
+      "status": "completed",
+      "success": true,
+      "rubric": {
+        "observabilityDirectory": true,
+        "normalizeStatus": true,
+        "src/telemetry/storage.mjs": true
+      },
+      "metrics": {
+        "toolCalls": 15,
+        "broadReads": 0,
+        "codebaseMemoryCalls": 0,
+        "errorRate": 0,
+        "inputTokens": 21991,
+        "durationMs": 49147,
+        "steps": 16
+      }
+    },
+    {
+      "task": "config-and-status",
+      "arm": "after",
+      "repetition": 1,
+      "activationRetries": 0,
+      "status": "completed",
+      "success": true,
+      "rubric": {
+        "observabilityDirectory": true,
+        "normalizeStatus": true,
+        "src/telemetry/storage.mjs": true
+      },
+      "metrics": {
+        "toolCalls": 50,
+        "broadReads": 18,
+        "codebaseMemoryCalls": 0,
+        "errorRate": 0,
+        "inputTokens": 45965,
+        "durationMs": 116793,
+        "steps": 26
+      }
+    },
+    {
+      "task": "storage-writer-reader",
+      "arm": "after",
+      "repetition": 2,
+      "activationRetries": 0,
+      "status": "completed",
+      "success": true,
+      "rubric": {
+        "appendObservability": true,
+        "src/telemetry/storage.mjs": true,
+        "loadTelemetry": true,
+        "src/telemetry/report.mjs": true
+      },
+      "metrics": {
+        "toolCalls": 6,
+        "broadReads": 4,
+        "codebaseMemoryCalls": 0,
+        "errorRate": 0,
+        "inputTokens": 3921,
+        "durationMs": 20878,
+        "steps": 4
+      }
+    },
+    {
+      "task": "storage-writer-reader",
+      "arm": "before",
+      "repetition": 2,
+      "activationRetries": 0,
+      "status": "completed",
+      "success": true,
+      "rubric": {
+        "appendObservability": true,
+        "src/telemetry/storage.mjs": true,
+        "loadTelemetry": true,
+        "src/telemetry/report.mjs": true
+      },
+      "metrics": {
+        "toolCalls": 12,
+        "broadReads": 6,
+        "codebaseMemoryCalls": 0,
+        "errorRate": 0,
+        "inputTokens": 15257,
+        "durationMs": 29248,
+        "steps": 9
+      }
+    },
+    {
+      "task": "tool-usage-pipeline",
+      "arm": "before",
+      "repetition": 2,
+      "activationRetries": 0,
+      "status": "completed",
+      "success": true,
+      "rubric": {
+        "recordToolUsage": true,
+        "summarize": true,
+        "formatTools": true
+      },
+      "metrics": {
+        "toolCalls": 13,
+        "broadReads": 2,
+        "codebaseMemoryCalls": 0,
+        "errorRate": 0,
+        "inputTokens": 24825,
+        "durationMs": 43635,
+        "steps": 13
+      }
+    },
+    {
+      "task": "tool-usage-pipeline",
+      "arm": "after",
+      "repetition": 2,
+      "activationRetries": 0,
+      "status": "completed",
+      "success": true,
+      "rubric": {
+        "recordToolUsage": true,
+        "summarize": true,
+        "formatTools": true
+      },
+      "metrics": {
+        "toolCalls": 15,
+        "broadReads": 4,
+        "codebaseMemoryCalls": 0,
+        "errorRate": 0,
+        "inputTokens": 13888,
+        "durationMs": 44784,
+        "steps": 15
+      }
+    },
+    {
+      "task": "config-and-status",
+      "arm": "after",
+      "repetition": 2,
+      "activationRetries": 0,
+      "status": "completed",
+      "success": true,
+      "rubric": {
+        "observabilityDirectory": true,
+        "normalizeStatus": true,
+        "src/telemetry/storage.mjs": true
+      },
+      "metrics": {
+        "toolCalls": 34,
+        "broadReads": 11,
+        "codebaseMemoryCalls": 0,
+        "errorRate": 0,
+        "inputTokens": 30148,
+        "durationMs": 94089,
+        "steps": 22
+      }
+    },
+    {
+      "task": "config-and-status",
+      "arm": "before",
+      "repetition": 2,
+      "activationRetries": 0,
+      "status": "completed",
+      "success": true,
+      "rubric": {
+        "observabilityDirectory": true,
+        "normalizeStatus": true,
+        "src/telemetry/storage.mjs": true
+      },
+      "metrics": {
+        "toolCalls": 15,
+        "broadReads": 1,
+        "codebaseMemoryCalls": 0,
+        "errorRate": 0,
+        "inputTokens": 37917,
+        "durationMs": 75128,
+        "steps": 15
+      }
+    },
+    {
+      "task": "storage-writer-reader",
+      "arm": "before",
+      "repetition": 3,
+      "activationRetries": 0,
+      "status": "completed",
+      "success": true,
+      "rubric": {
+        "appendObservability": true,
+        "src/telemetry/storage.mjs": true,
+        "loadTelemetry": true,
+        "src/telemetry/report.mjs": true
+      },
+      "metrics": {
+        "toolCalls": 12,
+        "broadReads": 4,
+        "codebaseMemoryCalls": 0,
+        "errorRate": 0,
+        "inputTokens": 18912,
+        "durationMs": 39311,
+        "steps": 9
+      }
+    },
+    {
+      "task": "storage-writer-reader",
+      "arm": "after",
+      "repetition": 3,
+      "activationRetries": 0,
+      "status": "completed",
+      "success": true,
+      "rubric": {
+        "appendObservability": true,
+        "src/telemetry/storage.mjs": true,
+        "loadTelemetry": true,
+        "src/telemetry/report.mjs": true
+      },
+      "metrics": {
+        "toolCalls": 12,
+        "broadReads": 4,
+        "codebaseMemoryCalls": 0,
+        "errorRate": 0,
+        "inputTokens": 8395,
+        "durationMs": 40430,
+        "steps": 11
+      }
+    },
+    {
+      "task": "tool-usage-pipeline",
+      "arm": "after",
+      "repetition": 3,
+      "activationRetries": 0,
+      "status": "completed",
+      "success": true,
+      "rubric": {
+        "recordToolUsage": true,
+        "summarize": true,
+        "formatTools": true
+      },
+      "metrics": {
+        "toolCalls": 14,
+        "broadReads": 4,
+        "codebaseMemoryCalls": 0,
+        "errorRate": 0,
+        "inputTokens": 11400,
+        "durationMs": 46485,
+        "steps": 12
+      }
+    },
+    {
+      "task": "tool-usage-pipeline",
+      "arm": "before",
+      "repetition": 3,
+      "activationRetries": 0,
+      "status": "completed",
+      "success": true,
+      "rubric": {
+        "recordToolUsage": true,
+        "summarize": true,
+        "formatTools": true
+      },
+      "metrics": {
+        "toolCalls": 30,
+        "broadReads": 6,
+        "codebaseMemoryCalls": 0,
+        "errorRate": 0,
+        "inputTokens": 22825,
+        "durationMs": 55971,
+        "steps": 20
+      }
+    },
+    {
+      "task": "config-and-status",
+      "arm": "before",
+      "repetition": 3,
+      "activationRetries": 0,
+      "status": "completed",
+      "success": true,
+      "rubric": {
+        "observabilityDirectory": true,
+        "normalizeStatus": true,
+        "src/telemetry/storage.mjs": true
+      },
+      "metrics": {
+        "toolCalls": 58,
+        "broadReads": 17,
+        "codebaseMemoryCalls": 0,
+        "errorRate": 0,
+        "inputTokens": 54754,
+        "durationMs": 122188,
+        "steps": 31
+      }
+    },
+    {
+      "task": "config-and-status",
+      "arm": "after",
+      "repetition": 3,
+      "activationRetries": 0,
+      "status": "completed",
+      "success": true,
+      "rubric": {
+        "observabilityDirectory": true,
+        "normalizeStatus": true,
+        "src/telemetry/storage.mjs": true
+      },
+      "metrics": {
+        "toolCalls": 30,
+        "broadReads": 7,
+        "codebaseMemoryCalls": 0,
+        "errorRate": 0,
+        "inputTokens": 41288,
+        "durationMs": 105254,
+        "steps": 22
+      }
+    }
+  ]
+}
