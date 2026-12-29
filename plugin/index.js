@@ -1,9 +1,6 @@
-import { Plugin, Skill } from "@opencode/plugin";
-import contextMode from "context-mode";
 import ponytail from "@dietrichgebert/ponytail";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readCruznessConfig, registerCruznessMcpServers } from "../src/cruzness-config.mjs";
 import { pruneChats } from "../src/chats-prune.mjs";
 import { registerModelRouter } from "../src/model-router.mjs";
 import { routerStatus } from "../src/router-tui.mjs";
@@ -13,8 +10,21 @@ import { createTelemetryCapture } from "../src/telemetry/capture.mjs";
 import { excludeAgents, registerBundledPlugins } from "../src/bundled-plugins.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+// Plugin.define and the Skill schema constructors are runtime identities in
+// @opencode/plugin; importing it eagerly adds ~2.3 s to cold startup.
+const Skill = {
+  ID: { make: (value) => value },
+  Name: { make: (value) => value },
+  Info: { fields: { path: { make: (value) => value } } },
+};
+let contextModePromise;
 const bundledPlugins = [
-  { id: "context-mode", package: "context-mode", setup: (context) => contextMode.setup(context) },
+  {
+    id: "context-mode",
+    package: "context-mode",
+    setup: (context) =>
+      contextModePromise.then(({ default: contextMode }) => contextMode.setup(context)),
+  },
   {
     id: "ponytail",
     package: "@dietrichgebert/ponytail",
@@ -23,19 +33,34 @@ const bundledPlugins = [
   },
 ];
 
-export default Plugin.define({
+export default {
   id: "cruzness",
   async setup(context) {
+    // Start heavy imports now so they overlap with config/skills I/O.
+    contextModePromise = import("context-mode");
+    const configModule = import("../src/cruzness-config.mjs");
     const directory = context.location?.directory;
-    await registerCruznessMcpServers(context);
-    const config = directory ? await readCruznessConfig(directory) : undefined;
-    const skills = await readSkills(path.join(root, "skills"));
-    await registerSkills(context, filterRouterSkills(skills, config?.router.enabled), Skill, {
-      skipExisting: true,
-    });
+    const [, config, skills] = await Promise.all([
+      configModule.then(({ registerCruznessMcpServers }) => registerCruznessMcpServers(context)),
+      directory
+        ? configModule.then(({ readCruznessConfig }) => readCruznessConfig(directory))
+        : undefined,
+      readSkills(path.join(root, "skills")),
+    ]);
+    // Overlap heavy router and bundled-plugin imports with other startup I/O.
+    if (config?.router.enabled) import("opencode-model-router/server.ts").catch(() => {});
+    const modelRouterPromise = directory
+      ? registerModelRouter(context, config.router, config.extensions)
+      : undefined;
+    modelRouterPromise?.catch(() => {});
+    const [, cleanupBundledPlugins] = await Promise.all([
+      registerSkills(context, filterRouterSkills(skills, config?.router.enabled), Skill, {
+        skipExisting: true,
+      }),
+      directory ? registerBundledPlugins(context, bundledPlugins) : undefined,
+    ]);
 
     if (!directory) return;
-    const cleanupBundledPlugins = await registerBundledPlugins(context, bundledPlugins);
     await context.rpc.register(routerStatus, {
       async statusOptions() {
         if (!config.router.enabled) return { enabled: false };
@@ -52,17 +77,19 @@ export default Plugin.define({
     });
     let stopModelUsage;
     if (telemetry) {
-      await context.session.hook("context", (event) =>
-        telemetry.recordToolInventory(event).catch((error) => {
-          console.warn("CruzNess could not record telemetry inventory", error);
-        }),
-      );
-      await context.tool.hook("execute.before", (event) => telemetry.beginToolCall(event));
-      await context.tool.hook("execute.after", (event) =>
-        telemetry.recordToolUsage(event).catch((error) => {
-          console.warn("CruzNess could not record telemetry", error);
-        }),
-      );
+      await Promise.all([
+        context.session.hook("context", (event) =>
+          telemetry.recordToolInventory(event).catch((error) => {
+            console.warn("CruzNess could not record telemetry inventory", error);
+          }),
+        ),
+        context.tool.hook("execute.before", (event) => telemetry.beginToolCall(event)),
+        context.tool.hook("execute.after", (event) =>
+          telemetry.recordToolUsage(event).catch((error) => {
+            console.warn("CruzNess could not record telemetry", error);
+          }),
+        ),
+      ]);
       if (context.event?.subscribe) {
         const abort = new AbortController();
         stopModelUsage = () => abort.abort();
@@ -106,7 +133,7 @@ export default Plugin.define({
       console.warn("CruzNess could not prune old chats", error);
     });
     await registerExtensions(context, config.extensions, Skill);
-    const cleanupModelRouter = await registerModelRouter(context, config.router, config.extensions);
+    const cleanupModelRouter = await modelRouterPromise;
     return async () => {
       stopModelUsage?.();
       await telemetry?.close();
@@ -117,7 +144,7 @@ export default Plugin.define({
         );
       }
       await cleanupModelRouter?.();
-      await cleanupBundledPlugins();
+      await cleanupBundledPlugins?.();
     };
   },
-});
+};
