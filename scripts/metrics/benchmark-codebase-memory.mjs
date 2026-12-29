@@ -100,7 +100,7 @@ function parseRun(stdout) {
   return { sessionID, text, steps: steps.length, tokens };
 }
 
-async function readSessionTools(configDir, since) {
+async function readSessionRecords(configDir, since) {
   const directory = path.join(configDir, "cruzness", "observability");
   let files;
   try {
@@ -116,9 +116,7 @@ async function readSessionTools(configDir, since) {
       try {
         const record = JSON.parse(line);
         // Telemetry hashes session IDs with a local salt, so select by run window.
-        if (record.type === "tool" && (!since || record.at >= since)) {
-          records.push(record);
-        }
+        if (!since || record.at >= since) records.push(record);
       } catch {
         // Ignore truncated lines.
       }
@@ -155,12 +153,20 @@ function summarizeArm(attempts) {
   };
 }
 
-async function prepareWork(directory, arm, pluginPath) {
-  for (const name of ["src", "plugin", "skills", "package.json", "cruzness.yml", "opencode.json"]) {
+async function prepareWork(directory, arm) {
+  for (const name of [
+    "src",
+    "plugin",
+    "skills",
+    "extensions",
+    "package.json",
+    "cruzness.yml",
+    "opencode.json",
+  ]) {
     await rm(path.join(directory, name), { recursive: true, force: true });
   }
   await mkdir(directory, { recursive: true });
-  for (const name of ["src", "plugin", "skills"]) {
+  for (const name of ["src", "plugin", "skills", "extensions"]) {
     await mkdir(path.join(directory, name), { recursive: true });
     const source = path.join(ROOT, name);
     const copy = async (from, to) => {
@@ -187,7 +193,7 @@ async function prepareWork(directory, arm, pluginPath) {
   );
   await writeFile(
     path.join(directory, "opencode.json"),
-    `${JSON.stringify({ plugins: [pluginPath] })}\n`,
+    `${JSON.stringify({ plugins: [directory] })}\n`,
   );
 }
 
@@ -213,23 +219,33 @@ async function main() {
         // Alternate arm order per task/repetition to balance time effects.
         const arms = (repetition + index) % 2 ? ["before", "after"] : ["after", "before"];
         for (const arm of arms) {
-          const configDir = path.join(root, `cfg-${repetition}-${index}-${arm}`);
-          await mkdir(configDir, { recursive: true });
-          const pluginPath = path.join(root, "plugin", "index.js");
-          await writeFile(
-            path.join(configDir, "opencode.json"),
-            `${JSON.stringify({ plugins: [pluginPath] })}\n`,
-          );
-          await prepareWork(root, arm, pluginPath);
-          const startedAt = new Date().toISOString();
-          const result = await runOpenCode({
-            cwd: root,
-            configDir,
-            model: options.model,
-            prompt: task.prompt,
-          });
-          const parsed = parseRun(result.stdout);
-          const tools = await readSessionTools(configDir, startedAt);
+          let result;
+          let parsed;
+          let tools;
+          let records;
+          let activationRetries = 0;
+          // OpenCode's 5 s plugin activation cutoff can miss telemetry on host startup.
+          for (let tryNumber = 1; tryNumber <= 3; tryNumber++) {
+            const configDir = path.join(root, `cfg-${repetition}-${index}-${arm}-${tryNumber}`);
+            await mkdir(configDir, { recursive: true });
+            await writeFile(
+              path.join(configDir, "opencode.json"),
+              `${JSON.stringify({ plugins: [root] })}\n`,
+            );
+            await prepareWork(root, arm);
+            const startedAt = new Date().toISOString();
+            result = await runOpenCode({
+              cwd: root,
+              configDir,
+              model: options.model,
+              prompt: task.prompt,
+            });
+            parsed = parseRun(result.stdout);
+            records = await readSessionRecords(configDir, startedAt);
+            tools = records.filter((entry) => entry.type === "tool");
+            if (records.length) break;
+            activationRetries = tryNumber;
+          }
           const calls = tools.length;
           const errors = tools.filter((entry) => entry.status === "error").length;
           const broadReads = tools.filter((entry) =>
@@ -240,12 +256,14 @@ async function main() {
           ).length;
           const success =
             result.code === 0 &&
+            records.length > 0 &&
             task.rubric.every((needle) => parsed.text.toLowerCase().includes(needle.toLowerCase()));
           attempts.push({
             task: task.id,
             arm,
             repetition,
-            status: result.code === 0 ? "completed" : "runner-error",
+            activationRetries,
+            status: result.code === 0 && records.length ? "completed" : "invalid",
             success,
             rubric: Object.fromEntries(
               task.rubric.map((needle) => [
