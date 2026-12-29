@@ -258,6 +258,14 @@ export function summarize(records, range = {}, options = {}) {
   }
 
   const byTool = new Map();
+  const byToolDay = new Map();
+  function addToolDay(tool, at, calls, errors) {
+    if (typeof at !== "string" || at.length < 10) return;
+    const day = at.slice(0, 10);
+    const cell = add(byToolDay, `${day}\0${tool}`, () => ({ day, tool, calls: 0, errors: 0 }));
+    cell.calls += calls;
+    cell.errors += errors;
+  }
   const byCategory = new Map();
   const byAgent = new Map();
   const byModel = new Map();
@@ -275,7 +283,9 @@ export function summarize(records, range = {}, options = {}) {
     const tool = record.tool ?? "other";
     const entry = add(byTool, tool, () => ({ calls: 0, errors: 0, durations: [] }));
     entry.calls++;
-    if (record.status === "error") {
+    const isError = record.status === "error";
+    addToolDay(tool, record.at, 1, isError ? 1 : 0);
+    if (isError) {
       failures++;
       entry.errors++;
     } else if (record.status === "success") {
@@ -313,6 +323,7 @@ export function summarize(records, range = {}, options = {}) {
       stat.calls += count;
       const errors = Number.isFinite(entry.errors) ? entry.errors : 0;
       stat.errors += errors;
+      addToolDay(tool, record.window?.to ?? record.window?.from, count, errors);
       failures += errors;
       successes += Number.isFinite(entry.successes) ? entry.successes : 0;
       cancellations += Number.isFinite(entry.cancelled) ? entry.cancelled : 0;
@@ -633,6 +644,7 @@ export function summarize(records, range = {}, options = {}) {
         tool,
         calls: value.calls,
         errors: value.errors,
+        errorRate: value.calls ? value.errors / value.calls : null,
         averageDurationMs: (() => {
           const total =
             value.durations.reduce((sum, duration) => sum + duration, 0) +
@@ -643,6 +655,14 @@ export function summarize(records, range = {}, options = {}) {
         p95DurationMs: percentile(value.durations, 0.95),
       }))
       .sort((a, b) => b.calls - a.calls || a.tool.localeCompare(b.tool)),
+    byToolDaily: [...byToolDay.values()]
+      .map((cell) => ({
+        ...cell,
+        errorRate: cell.calls ? cell.errors / cell.calls : null,
+      }))
+      .sort(
+        (a, b) => a.day.localeCompare(b.day) || b.calls - a.calls || a.tool.localeCompare(b.tool),
+      ),
     byCategory: Object.fromEntries([...byCategory.entries()].sort((a, b) => b[1] - a[1])),
     byAgent: Object.fromEntries([...byAgent.entries()].sort()),
     byModel: Object.fromEntries([...byModel.entries()].sort()),

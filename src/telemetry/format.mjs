@@ -247,8 +247,27 @@ export function formatTools(summary) {
     lines.push(
       `  ${entry.tool.padEnd(24)} llamadas ${formatNumber(entry.calls).padStart(6)}  ` +
         `errores ${formatNumber(entry.errors).padStart(4)}  ` +
+        `tasa ${formatPercent(entry.errorRate).padStart(7)}  ` +
         `media ${formatMs(entry.averageDurationMs).padStart(8)}  p95 ${formatMs(entry.p95DurationMs).padStart(8)}`,
     );
+  }
+  const daily = new Map();
+  for (const cell of summary.byToolDaily ?? []) {
+    if (!cell.errors) continue;
+    if (!daily.has(cell.day)) daily.set(cell.day, []);
+    daily.get(cell.day).push(cell);
+  }
+  if (daily.size) {
+    lines.push("", "EVOLUCIÓN DIARIA DE ERRORES POR HERRAMIENTA (errores/n)");
+    for (const day of [...daily.keys()].sort()) {
+      lines.push(`  ${day}`);
+      for (const cell of daily.get(day)) {
+        lines.push(
+          `    ${cell.tool.padEnd(24)} ${formatNumber(cell.errors)}/${formatNumber(cell.calls)}` +
+            `  ${formatPercent(cell.errorRate)}`,
+        );
+      }
+    }
   }
   return lines.join("\n");
 }

@@ -161,6 +161,11 @@ test("summarizes usage, agent x model, tokens and cost without inventing values"
   assert.equal(summary.tools.failures, 1);
   assert.equal(summary.tools.p95DurationMs, 300);
   assert.equal(summary.byTool.find((entry) => entry.tool === "read").calls, 2);
+  assert.equal(summary.byTool.find((entry) => entry.tool === "read").errorRate, 0.5);
+  assert.deepEqual(summary.byToolDaily, [
+    { day: "2026-12-18", tool: "read", calls: 2, errors: 1, errorRate: 0.5 },
+    { day: "2026-12-18", tool: "grep", calls: 1, errors: 0, errorRate: 0 },
+  ]);
 
   const pair = summary.agentModels.find(
     (entry) => entry.agent === "fast" && entry.model === "provider/model",
