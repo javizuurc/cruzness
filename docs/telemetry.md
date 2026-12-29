@@ -7,12 +7,10 @@ network call in the telemetry code.
 
 ## Configuration
 
-Telemetry lives under `chats` in `cruzness.yml`, next to chat preferences but
-with its own retention:
+Telemetry lives under `chats` in `cruzness.yml` with its own retention:
 
 ```yaml
 chats:
-  notifications: true
   delete_days: 30
   telemetry: basic # off (default) | basic | advanced
   telemetry_days: 30 # 1-365, independent from delete_days

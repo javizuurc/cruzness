@@ -41,9 +41,9 @@ function credentialLeaks(contents) {
 }
 
 describe("environment configuration", () => {
-  it("provides an example with the task-completion preference", async () => {
+  it("provides an example using OpenCode's native notification settings", async () => {
     const config = await readFile(new URL("../cruzness.yml.example", import.meta.url), "utf8");
-    assert.match(config, /^chats:\r?\n  notifications: (?:true|false)\r?$/m);
+    assert.doesNotMatch(config, /notifications/);
     assert.match(config, /^extensions:\r?\n  frontend:\r?\n    enabled: (?:true|false)\r?$/m);
     assert.ok(!config.includes("frontend_mcp"), "no legacy frontend_mcp key");
   });
@@ -56,10 +56,11 @@ describe("environment configuration", () => {
     assert.equal(packageJson.private, undefined);
     assert.equal(packageJson.exports["."], "./plugin/index.js");
     assert.equal(packageJson.exports["./tui"], "./plugin/tui.js");
-    assert.equal(packageJson.exports["./gui-experimental"], "./plugin/gui-experimental.cjs");
+    assert.equal(packageJson.exports["./gui-experimental"], undefined);
     assert.equal(packageJson.bin["cruzness-setup-development"], "./scripts/setup-development.mjs");
     assert.ok(packageJson.files.includes("scripts/setup-development.mjs"));
-    assert.equal(packageJson.dependencies["@opencode/plugin"], "2.4.4");
+    assert.equal(packageJson.dependencies["@opencode/plugin"], "2.7.0");
+    assert.equal(packageJson.dependencies["opencode-model-router"], "2.18.0");
     assert.equal(packageJson.repository.url, "https://github.com/javizuurc/cruzness.git");
     const publishWorkflow = await readFile(
       new URL("../.github/workflows/publish-npm.yml", import.meta.url),
@@ -81,26 +82,10 @@ describe("environment configuration", () => {
     assert.match(packageServer, /registerBundledPlugins/);
     const packageTui = await readFile(new URL("../plugin/tui.js", import.meta.url), "utf8");
     assert.match(packageTui, /@opencode\/plugin\/tui/);
-    assert.match(
-      packageTui,
-      /import \{ onTaskCompletion \} from "\.\.\/src\/task-completion\.mjs"/,
-    );
-    assert.doesNotMatch(packageTui, /gui-experimental\.cjs/);
-    assert.match(packageTui, /onTaskCompletion/);
-    assert.match(packageTui, /sound:\s*false/);
-    assert.doesNotMatch(packageTui, /name:\s*"done"/);
-    assert.doesNotMatch(
-      await readFile(new URL("../plugin/index.js", import.meta.url), "utf8"),
-      /gui-experimental\.cjs/,
-    );
-    assert.match(
-      await readFile(new URL("../plugin/gui-experimental.cjs", import.meta.url), "utf8"),
-      /sound:\s*false/,
-    );
-    assert.doesNotMatch(
-      await readFile(new URL("../plugin/gui-experimental.cjs", import.meta.url), "utf8"),
-      /sound:\s*true/,
-    );
+    assert.doesNotMatch(packageTui, /onTaskCompletion|attention\.notify/);
+    await assert.rejects(readFile(new URL("../plugin/gui-experimental.cjs", import.meta.url)), {
+      code: "ENOENT",
+    });
     // The npm package is the only "cruzness" plugin id: the legacy local
     // adapters registered duplicate ids and marked the package as failed.
     for (const file of ["cruzness.js", "cruzness-frontend.js", "cruzness-security.js"]) {

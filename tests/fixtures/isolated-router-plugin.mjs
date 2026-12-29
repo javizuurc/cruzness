@@ -19,6 +19,9 @@ import {
 export default {
   id: "router-fixture",
   async setup(ctx) {
+    const t0 = Date.now();
+    const mark = (m) => console.error("ROUTER-FIXTURE", Date.now() - t0, m);
+    mark("start");
     let tui;
     const dispose = await plugin.setup({
       ...ctx,
@@ -71,6 +74,7 @@ export default {
     const selected = await Promise.all(
       [
         "Find the file named config.js",
+        "Check https://example.test/config for the current settings",
         "Implement a helper in config.js",
         "Design the production architecture",
         "[route class=search risk=high]\nFind config.js",
@@ -99,6 +103,7 @@ export default {
         selected,
       }),
     );
+    mark("done");
     return dispose;
   },
 };

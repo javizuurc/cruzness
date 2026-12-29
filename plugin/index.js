@@ -9,7 +9,6 @@ import { registerModelRouter } from "../src/model-router.mjs";
 import { routerStatus } from "../src/router-tui.mjs";
 import { registerExtensions, registerSkills } from "../src/extension-plugin.mjs";
 import { filterRouterSkills, readSkills } from "../src/skill-files.mjs";
-import { taskCompletionPreferences } from "../src/task-completion.mjs";
 import { createTelemetryCapture } from "../src/telemetry/capture.mjs";
 import { excludeAgents, registerBundledPlugins } from "../src/bundled-plugins.mjs";
 
@@ -37,12 +36,6 @@ export default Plugin.define({
 
     if (!directory) return;
     const cleanupBundledPlugins = await registerBundledPlugins(context, bundledPlugins);
-    await context.rpc.register(taskCompletionPreferences, {
-      async taskComplete() {
-        const config = await readCruznessConfig(directory);
-        return { enabled: config.chats.notifications };
-      },
-    });
     await context.rpc.register(routerStatus, {
       async statusOptions() {
         if (!config.router.enabled) return { enabled: false };

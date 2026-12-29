@@ -73,7 +73,7 @@ A simplified view of the folder structure.
 - `plugin/index.js` and `plugin/tui.js`: npm package entry points; the server
   entry loads the bundled Context Mode and Ponytail plugins;
   registers MCPs, skills, and enabled extensions, while the TUI part handles
-  notifications and optional router status.
+  optional router status and telemetry.
 - `src/model-router.mjs`: splits `router.overrides` into project and trusted
   settings. On load it syncs only the project JSONC file and, when enabled,
   loads `opencode-model-router/server.ts`. Extension agents use `mode: all`,

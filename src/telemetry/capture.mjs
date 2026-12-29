@@ -9,7 +9,7 @@ const PRUNE_MARKER = "telemetry-last-prune";
 const MAX_PENDING_CALLS = 1000;
 const MAX_SEEN_MODEL_EVENTS = 2000;
 const FLUSH_AT = 50;
-export const DEFAULT_STORAGE_BUDGET_BYTES = 1024 * 1024 * 1024;
+const DEFAULT_STORAGE_BUDGET_BYTES = 1024 * 1024 * 1024;
 const MODEL_EVENT_TYPES = new Set([
   "session.step.ended",
   "session.step.failed",
@@ -577,7 +577,7 @@ export async function pruneTelemetry(
   return removed;
 }
 
-export async function telemetryStorageBytes(environment = process.env) {
+async function telemetryStorageBytes(environment = process.env) {
   const directory = observabilityDirectory(environment);
   let entries;
   try {
@@ -639,7 +639,7 @@ export async function enforceStorageBudget(
   return removed;
 }
 
-export async function pruneTelemetryDaily(
+async function pruneTelemetryDaily(
   environment = process.env,
   retentionDays = 30,
   now = new Date(),

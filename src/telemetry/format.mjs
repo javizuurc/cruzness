@@ -1,11 +1,11 @@
-export function formatBytes(bytes) {
+function formatBytes(bytes) {
   if (!Number.isFinite(bytes)) return "N/D";
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
 }
 
-export function formatNumber(value, digits = 0) {
+function formatNumber(value, digits = 0) {
   if (!Number.isFinite(value)) return "N/D";
   return new Intl.NumberFormat("es-ES", {
     minimumFractionDigits: digits,
@@ -13,16 +13,16 @@ export function formatNumber(value, digits = 0) {
   }).format(value);
 }
 
-export function formatPercent(value) {
+function formatPercent(value) {
   return Number.isFinite(value) ? `${formatNumber(value * 100, 1)} %` : "N/D";
 }
 
-export function formatMs(value) {
+function formatMs(value) {
   if (!Number.isFinite(value)) return "N/D";
   return value < 1000 ? `${formatNumber(value)} ms` : `${formatNumber(value / 1000, 2)} s`;
 }
 
-export function formatDuration(ms) {
+function formatDuration(ms) {
   if (!Number.isFinite(ms)) return "N/D";
   if (ms < 60000) return `${formatNumber(ms / 1000, 1)} s`;
   const minutes = Math.floor(ms / 60000);
@@ -30,23 +30,23 @@ export function formatDuration(ms) {
   return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
 }
 
-export function formatTokens(value) {
+function formatTokens(value) {
   if (!Number.isFinite(value)) return "N/D";
   if (value >= 1_000_000) return `${formatNumber(value / 1_000_000, 2)} M`;
   if (value >= 1_000) return `${formatNumber(value / 1_000, 1)} K`;
   return formatNumber(value);
 }
 
-export function formatMoney(value, currency) {
+function formatMoney(value, currency) {
   return Number.isFinite(value) ? `${formatNumber(value, 2)} ${currency}` : "N/D";
 }
 
-export function formatDelta(value) {
+function formatDelta(value) {
   if (!Number.isFinite(value)) return "N/D";
   return `${value >= 0 ? "+" : ""}${formatNumber(value * 100, 1)} %`;
 }
 
-export function formatCompareValue(row) {
+function formatCompareValue(row) {
   if (row.format === "percent") return formatPercent(row.current);
   if (row.format === "ms") return formatMs(row.current);
   if (row.format === "tokens") return formatTokens(row.current);

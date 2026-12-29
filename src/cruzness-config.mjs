@@ -133,6 +133,7 @@ function normalizeChats(chats) {
     }
   }
 
+  // Keep the old field readable so existing project configs still load.
   const notifications = boolean(chats.notifications ?? false, "chats.notifications");
   const deleteDays = chats.delete_days ?? null;
   if (deleteDays !== null && (!Number.isInteger(deleteDays) || deleteDays < 1)) {
@@ -258,7 +259,7 @@ async function normalizeExtensions(config, directory) {
 }
 
 const legacyKeys = Object.entries({
-  notifications: "notifications moved under chats.notifications",
+  notifications: "notifications are now controlled by OpenCode",
   frontend_mcp: "frontend_mcp was replaced by frontendTools (rol -> servidor/definicion)",
   frontendTools: "frontendTools moved to extensions.frontend.tools",
 });
