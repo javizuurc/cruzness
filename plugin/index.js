@@ -70,6 +70,7 @@ export default Plugin.define({
           types: [
             "session.step.ended",
             "session.step.failed",
+            "session.usage.recorded",
             "session.execution.started",
             "session.execution.succeeded",
             "session.execution.failed",

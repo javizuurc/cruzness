@@ -248,6 +248,7 @@ export function createTelemetryCapture({
     if (Number.isFinite(record.cost) && record.currency) {
       entry.cost = (entry.cost ?? 0) + record.cost;
       entry.costSamples++;
+      if (record.cost === 0) entry.costZeroSamples = (entry.costZeroSamples ?? 0) + 1;
     }
     if (hasTokens) entry.tokenSamples++;
     buffered++;
@@ -549,6 +550,8 @@ export function createTelemetryCapture({
       } else if (event.type === "session.step.failed") {
         bufferOutcome(session, "errors", at);
       }
+      if (level === "basic" && buffered < FLUSH_AT) return;
+      await flush();
     },
 
     flush,

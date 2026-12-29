@@ -232,11 +232,13 @@ test("keeps explicit zero cost and cacheWrite distinct from absent values in cap
   assert.equal(usd.responses, 2);
   assert.equal(usd.cost, 0.25);
   assert.equal(usd.costSamples, 2);
+  assert.equal(usd.costZeroSamples, 1);
   assert.equal(usd.cacheWrite, 50);
   assert.equal(usd.cacheWriteSamples, 2);
   const missing = batch.entries.find((entry) => !entry.currency);
   assert.equal(missing.responses, 1);
   assert.equal(missing.costSamples, 0);
+  assert.equal(missing.costZeroSamples, undefined);
   assert.equal("cost" in missing, false);
   assert.equal(missing.cacheWriteSamples, 0);
   assert.equal("cacheWrite" in missing, false);
@@ -292,4 +294,92 @@ test("reports absent cost and cacheWrite as N/D and explicit zero as zero", asyn
   assert.match(formatSummary(noCacheWrite), /T\. caché escritura\s+N\/D/);
   assert.match(formatCost(noCacheWrite), /Coste: N\/D/);
   assert.doesNotMatch(formatCost(noCacheWrite), /0,00 USD/);
+});
+
+async function outcomeBatches(environment) {
+  const [file] = (await readdir(observabilityDirectory(environment))).filter((name) =>
+    name.startsWith("telemetry-usage-"),
+  );
+  if (!file) return [];
+  const text = await readFile(path.join(observabilityDirectory(environment), file), "utf8");
+  return text
+    .trim()
+    .split("\n")
+    .filter(Boolean)
+    .map(JSON.parse)
+    .filter((record) => record.type === "outcome.batch");
+}
+
+test("flushes outcome counters per telemetry level without waiting for close", async (t) => {
+  const advanced = await scratch(t);
+  const advancedCapture = createTelemetryCapture({
+    directory: advanced.directory,
+    level: "advanced",
+    environment: advanced.environment,
+  });
+  for (let index = 0; index < 60; index++) {
+    await advancedCapture.recordOutcome(
+      outcomeEvent("session.execution.succeeded", advanced.directory),
+    );
+  }
+  const advancedBatches = await outcomeBatches(advanced.environment);
+  assert.ok(advancedBatches.length > 0);
+  assert.equal(
+    advancedBatches.reduce((total, batch) => total + batch.entries[0].completed, 0),
+    60,
+  );
+
+  const basic = await scratch(t);
+  const basicCapture = createTelemetryCapture({
+    directory: basic.directory,
+    level: "basic",
+    environment: basic.environment,
+  });
+  for (let index = 0; index < 49; index++) {
+    await basicCapture.recordOutcome(outcomeEvent("session.execution.succeeded", basic.directory));
+  }
+  assert.equal((await outcomeBatches(basic.environment)).length, 0);
+  await basicCapture.recordOutcome(outcomeEvent("session.execution.succeeded", basic.directory));
+  const basicBatches = await outcomeBatches(basic.environment);
+  assert.equal(basicBatches.length, 1);
+  assert.equal(basicBatches[0].entries[0].completed, 50);
+});
+
+test("counts explicit zero costs from basic batches in cost coverage", async (t) => {
+  const { environment } = await scratch(t);
+  await writeRecords(environment, `telemetry-usage-${AT.slice(0, 10)}.jsonl`, [
+    {
+      v: 1,
+      type: "model.batch",
+      at: AT,
+      project: PROJECT,
+      level: "basic",
+      entries: [
+        {
+          session: "s_111111111111",
+          agent: "fast",
+          model: "provider/model",
+          source: "session.step.ended",
+          currency: "USD",
+          responses: 3,
+          input: 30,
+          output: 6,
+          tokenSamples: 3,
+          cost: 0,
+          costSamples: 3,
+          costZeroSamples: 3,
+        },
+      ],
+    },
+  ]);
+
+  const loaded = await loadTelemetry(environment, { project: PROJECT });
+  const summary = summarize(loaded.records);
+  assert.equal(summary.cost.samples, 3);
+  assert.equal(summary.cost.zeroSamples, 3);
+  assert.deepEqual(summary.cost.byCurrency, { USD: 0 });
+  assert.match(
+    formatCost(summary),
+    /3\/3 respuestas con coste disponible · 3 con coste 0 explícito/,
+  );
 });
