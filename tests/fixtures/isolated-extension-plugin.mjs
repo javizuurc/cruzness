@@ -1,11 +1,18 @@
 // Records the isolated extension's registrations without starting MCP processes.
-import { Plugin, Skill } from "@opencode/plugin";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { readCruznessConfig } from "../../src/cruzness-config.mjs";
 import { registerExtensions } from "../../src/extension-plugin.mjs";
 
-export default Plugin.define({
+// @opencode/plugin's Skill constructors are runtime identities; importing the
+// package eagerly costs ~2.3 s and can trip OpenCode 2.7's 5s plugin deadline.
+const Skill = {
+  ID: { make: (value) => value },
+  Name: { make: (value) => value },
+  Info: { fields: { path: { make: (value) => value } } },
+};
+
+export default {
   id: "cruzness.extension-fixture",
   async setup(context) {
     const location = context.location;
@@ -58,4 +65,4 @@ export default Plugin.define({
     };
     await registerExtensions(recording, config.extensions, Skill);
   },
-});
+};
