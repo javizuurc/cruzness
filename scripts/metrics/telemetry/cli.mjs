@@ -18,6 +18,7 @@ import {
   formatCost,
   formatEfficiency,
   formatExtensions,
+  formatOutcomes,
   formatServers,
   formatSessions,
   formatSkills,
@@ -49,7 +50,7 @@ async function main() {
   if (command === "help" || options.help) {
     console.log(`Uso: npm run telemetry -- <comando> [opciones]
 
-Comandos: status, summary, usage, cost, tools, agents, skills, mcp, extensions, sessions, efficiency, compare, export, clear
+Comandos: status, summary, usage, cost, tools, agents, skills, mcp, extensions, sessions, efficiency, outcomes, compare, export, clear
 Opciones: --period 7d|week|30d|today|month|YYYY-MM-DD..YYYY-MM-DD
           --all-projects  --json  --format json|csv  --output <archivo>
           --force  --before <fecha>  --yes  --directory <ruta>`);
@@ -117,6 +118,9 @@ Opciones: --period 7d|week|30d|today|month|YYYY-MM-DD..YYYY-MM-DD
   } else if (command === "efficiency") {
     if (options.json) console.log(JSON.stringify(summary.efficiency, null, 2));
     else console.log(formatEfficiency(summary));
+  } else if (command === "outcomes") {
+    if (options.json) console.log(JSON.stringify(summary.outcomes, null, 2));
+    else console.log(formatOutcomes(summary));
   } else if (command === "cost") {
     if (options.json) console.log(JSON.stringify(summary.cost, null, 2));
     else console.log(formatCost(summary));

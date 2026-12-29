@@ -15,6 +15,14 @@ const MODEL_EVENT_TYPES = new Set([
   "session.step.failed",
   "session.usage.recorded",
 ]);
+const OUTCOME_EVENT_TYPES = new Set([
+  "session.execution.started",
+  "session.execution.succeeded",
+  "session.execution.failed",
+  "session.execution.interrupted",
+  "session.retry.scheduled",
+  "session.step.failed",
+]);
 const TELEMETRY_FILE = /^telemetry-(usage|events)-(\d{4}-\d{2}-\d{2})\.jsonl$/;
 const SAFE_NAME = /^[A-Za-z0-9_.:-]{1,64}$/;
 const MODEL_NAME = /^[^\s/]+\/[^\s]{1,128}$/;
@@ -121,6 +129,8 @@ export function createTelemetryCapture({
   const modelEventOrder = [];
   const toolBuffer = new Map();
   const modelBuffer = new Map();
+  const outcomeBuffer = new Map();
+  const outcomeSessions = new Map();
   let buffered = 0;
   let suspended = false;
   let dropped = 0;
@@ -220,8 +230,8 @@ export function createTelemetryCapture({
         output: 0,
         reasoning: 0,
         cacheRead: 0,
-        cacheWrite: 0,
-        cost: 0,
+        costSamples: 0,
+        cacheWriteSamples: 0,
         tokenSamples: 0,
       });
     }
@@ -230,22 +240,50 @@ export function createTelemetryCapture({
     let hasTokens = false;
     for (const field of ["input", "output", "reasoning", "cacheRead", "cacheWrite"]) {
       if (!Number.isFinite(record[field])) continue;
-      entry[field] += record[field];
+      entry[field] = (entry[field] ?? 0) + record[field];
       hasTokens = true;
     }
+    if (Number.isFinite(record.cacheWrite)) entry.cacheWriteSamples++;
+    // Only sum observed costs: defaulting to 0 would hide missing cost data.
+    if (Number.isFinite(record.cost) && record.currency) {
+      entry.cost = (entry.cost ?? 0) + record.cost;
+      entry.costSamples++;
+    }
     if (hasTokens) entry.tokenSamples++;
-    if (Number.isFinite(record.cost) && record.currency) entry.cost += record.cost;
+    buffered++;
+  }
+
+  function bufferOutcome(session, kind, at) {
+    if (!outcomeBuffer.has(session)) {
+      outcomeBuffer.set(session, {
+        session,
+        from: at,
+        to: at,
+        completed: 0,
+        retries: 0,
+        corrections: 0,
+        errors: 0,
+        executionFailures: 0,
+        interrupted: 0,
+      });
+    }
+    const entry = outcomeBuffer.get(session);
+    entry[kind]++;
+    if (at < entry.from) entry.from = at;
+    if (at > entry.to) entry.to = at;
     buffered++;
   }
 
   async function flush() {
-    if (!toolBuffer.size && !modelBuffer.size) return;
+    if (!toolBuffer.size && !modelBuffer.size && !outcomeBuffer.size) return;
     const at = new Date().toISOString();
     const projectId = await project;
     const toolEntries = [...toolBuffer.values()];
     const modelEntries = [...modelBuffer.values()];
+    const outcomeEntries = [...outcomeBuffer.values()];
     toolBuffer.clear();
     modelBuffer.clear();
+    outcomeBuffer.clear();
     buffered = 0;
     if (toolEntries.length) {
       const from = toolEntries.map((entry) => entry.from).sort()[0];
@@ -271,6 +309,16 @@ export function createTelemetryCapture({
         project: projectId,
         level,
         entries: modelEntries,
+      });
+    }
+    if (outcomeEntries.length) {
+      await append("usage", {
+        v: 1,
+        type: "outcome.batch",
+        at,
+        project: projectId,
+        level,
+        entries: outcomeEntries,
       });
     }
     if ((await telemetryStorageBytes(environment)) > storageBudgetBytes) suspended = true;
@@ -461,6 +509,46 @@ export function createTelemetryCapture({
         return;
       }
       await append("usage", record);
+    },
+
+    async recordOutcome(event) {
+      if (!event || !OUTCOME_EVENT_TYPES.has(event.type)) return;
+      const data = event.data;
+      if (!data || typeof data.sessionID !== "string") return;
+      const location = event.location?.directory;
+      if (
+        typeof location === "string" &&
+        canonicalProject(location) !== canonicalProject(directory)
+      ) {
+        return;
+      }
+      const known = sessions.has(data.sessionID);
+      if (!location && !known) return;
+
+      // Only opaque session hashes, event type and numeric counters are kept;
+      // error messages, reasons, attempts and any prompt text are ignored.
+      const session = await sessionIdFor(data.sessionID, environment);
+      const at = Number.isFinite(event.created)
+        ? new Date(event.created).toISOString()
+        : new Date().toISOString();
+      const previous = outcomeSessions.get(session);
+      if (event.type === "session.execution.started") {
+        if (previous?.settled) bufferOutcome(session, "corrections", at);
+        outcomeSessions.set(session, { ...previous, settled: false });
+      } else if (event.type === "session.execution.succeeded") {
+        bufferOutcome(session, "completed", at);
+        outcomeSessions.set(session, { ...previous, settled: true });
+      } else if (event.type === "session.execution.failed") {
+        bufferOutcome(session, "executionFailures", at);
+        outcomeSessions.set(session, { ...previous, settled: true });
+      } else if (event.type === "session.execution.interrupted") {
+        bufferOutcome(session, "interrupted", at);
+        outcomeSessions.set(session, { ...previous, settled: true });
+      } else if (event.type === "session.retry.scheduled") {
+        bufferOutcome(session, "retries", at);
+      } else if (event.type === "session.step.failed") {
+        bufferOutcome(session, "errors", at);
+      }
     },
 
     flush,

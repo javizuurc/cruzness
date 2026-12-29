@@ -24,11 +24,11 @@ chats:
 
 ## Levels
 
-| Level      | Captured                                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------------------------- |
-| `off`      | Nothing. No hooks, counters, directories or files.                                                            |
-| `basic`    | Tool calls, categories, status, durations, per-session agent/model, token counts and USD cost when available. |
-| `advanced` | Basic plus per-call events with sequence, session-scoped target hashes, and tool inventory snapshots.         |
+| Level      | Captured                                                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `off`      | Nothing. No hooks, counters, directories or files.                                                                                          |
+| `basic`    | Tool calls, categories, status, durations, per-session agent/model, token counts, USD cost when available, and aggregated outcome counters. |
+| `advanced` | Basic plus per-call events with sequence, session-scoped target hashes, and tool inventory snapshots.                                       |
 
 `basic` buffers counters in memory and flushes one aggregate record every 50
 events, on a session-context update and when the plugin unloads; it keeps no
@@ -120,9 +120,26 @@ Token counts and cost come from OpenCode's local usage events
 - `cost` in USD (`MoneyUSD`)
 
 Cumulative events such as `session.usage.updated` are ignored so totals are
-never summed twice. A missing value is reported as `N/D`, never as zero. The
-reported cost is what OpenCode calculates; it need not match a provider invoice,
-especially for subscriptions.
+never summed twice. `capture.mjs` maps `data.cost` to `cost` (USD) and
+`data.tokens.cache.write` to `cacheWrite` without altering their value: an
+explicit `0` stays `0`, and an absent field is never turned into `0`. A missing
+value is reported as `N/D`, never as zero. The reported cost is what OpenCode
+calculates; it need not match a provider invoice, especially for subscriptions.
+
+**Why `cost = 0` and `cacheWrite = 0` appear together.** OpenCode's event schema
+defines `cost` and `tokens.cache.write` as required numbers, so a free or
+unpriced model (or a provider that does not bill cache writes) emits explicit
+zeros rather than omissions. That is an explicit real zero as reported by
+OpenCode, not a mapping loss. Older `basic` batches that predate the fix always
+wrote `cost: 0` and `cacheWrite: 0` defaults, so their zeros are ambiguous and
+are not counted as explicit-zero samples.
+
+**Comparing monetary savings.** Only compare `cost` between periods whose
+`Cobertura: <con coste>/<respuestas>` is complete (or similar) and uses the same
+currency; `npm run telemetry -- cost` also prints how many samples have an
+explicit `0` and how many are `N/D`. Never treat `N/D` as `$0` when computing
+savings. If coverage is incomplete or cost is always `0`, compare token totals
+(`input`, `output`, `reasoning`, `cache.read`, `cache.write`) instead.
 
 ## Reports
 
@@ -140,6 +157,7 @@ npm run telemetry -- mcp
 npm run telemetry -- extensions
 npm run telemetry -- sessions
 npm run telemetry -- efficiency
+npm run telemetry -- outcomes
 npm run telemetry -- compare --period 7d
 npm run telemetry -- export --format csv --output report.csv
 npm run telemetry -- clear --before 2026-12-01
@@ -148,7 +166,7 @@ npm run telemetry -- clear --before 2026-12-01
 `export --output` refuses to overwrite an existing file unless `--force` is
 passed. `clear` shows what it would remove unless `--yes` is passed.
 
-Inside OpenCode, `/telemetry [status|summary|usage|agents|tools|skills|mcp|extensions|sessions|cost|efficiency|compare] [periodo]`
+Inside OpenCode, `/telemetry [status|summary|usage|agents|tools|skills|mcp|extensions|sessions|cost|efficiency|outcomes|compare] [periodo]`
 shows the same local report in a dialog without calling a model. Defaults:
 `summary`, `7d`. `export` and `clear` stay in the CLI only: they write files or
 delete data, which should not happen from a report dialog.
@@ -168,6 +186,19 @@ Metric definitions:
 - **Active time**: merged tool durations, splitting after five minutes without
   activity.
 - **Overlap / max concurrency**: simultaneous tool intervals.
+- **Outcome / result signals (redacted)**: aggregated per opaque session hash
+  from `session.execution.*`, `session.retry.scheduled` and
+  `session.step.failed`. **Completion** = sessions with at least one
+  `session.execution.succeeded`; **retries** = `session.retry.scheduled`
+  events; **post-hoc corrections** = a new `session.execution.started` after a
+  previous execution in the same session settled (a follow-up turn), used as a
+  proxy for corrections without inspecting prompts; **step errors** =
+  `session.step.failed`; **execution failures** = `session.execution.failed`;
+  **interruptions** = `session.execution.interrupted`. Reports always show the
+  sample size `n` (hashed sessions with any outcome signal) alongside
+  completions, retries and corrections. No prompt, message, error text, reason
+  or tool payload is stored — only counters, timestamps and salted session
+  hashes.
 
 ## Known limits
 
@@ -176,7 +207,15 @@ Metric definitions:
 - `basic` reports do not include percentiles or concurrency: its aggregates keep
   sums and counts, not each duration.
 - Sessions without a model inventory may show `N/D` for the model.
-- Cost is only available when OpenCode's usage events provide it.
+- Cost is only available when OpenCode's usage events provide it. An explicit
+  `cost: 0` is reported as `0,00 USD` with a count of explicit-zero samples;
+  absent cost is `N/D` and is never counted as `$0`. Likewise `T. caché
+  escritura` is `N/D` when no event reported `cache.write`, even when other
+  token fields are present.
+- Outcome metrics are proxies over OpenCode's execution events, not a judgment
+  of answer quality; a follow-up turn may be a new request rather than a
+  correction, and retries/errors from a crashed process before flush are lost.
+  Sessions with no outcome events are excluded from `n`.
 - Deduplication across simultaneous processes is best-effort: the last writer
   of a project's seen file wins.
 - Legacy files are not migrated because they carry no project attribution.
