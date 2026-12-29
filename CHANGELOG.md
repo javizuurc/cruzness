@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add redacted, aggregated outcome signals (completion, retries and post-hoc corrections with sample size `n`) to telemetry reports and `/telemetry`, without storing prompts or payloads (#37).
+- Distinguish explicit zero cost and `cacheWrite` from missing data with coverage counts and `N/D`, and document `cacheWrite = 0` and monetary-savings comparisons (#38).
 - Target OpenCode 2.7 and Model Router 2.18, remove the stale `webfetch` allowlist entry and legacy Desktop GUI adapter, rely on OpenCode's built-in session-completion notifications, and adopt the router's Anthropic cost data and one-level delegation enforcement (legacy `chats.notifications` remains accepted but is ignored).
 
 ## 2.2.0 — 2026-12-20

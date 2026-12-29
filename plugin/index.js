@@ -67,13 +67,23 @@ export default Plugin.define({
         const abort = new AbortController();
         stopModelUsage = () => abort.abort();
         const stream = context.event.subscribe({
-          types: ["session.step.ended", "session.step.failed", "session.usage.recorded"],
+          types: [
+            "session.step.ended",
+            "session.step.failed",
+            "session.usage.recorded",
+            "session.execution.started",
+            "session.execution.succeeded",
+            "session.execution.failed",
+            "session.execution.interrupted",
+            "session.retry.scheduled",
+          ],
           signal: abort.signal,
         });
         (async () => {
           for await (const event of stream) {
             try {
               await telemetry.recordModelUsage(event);
+              await telemetry.recordOutcome(event);
             } catch (error) {
               if (!abort.signal.aborted) {
                 console.warn("CruzNess could not record telemetry usage", error);

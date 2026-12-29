@@ -113,9 +113,27 @@ export function formatSummary(summary, { project } = {}) {
     line("T. entrada", formatTokens(tokens.samples ? tokens.input : null)),
     line("T. salida", formatTokens(tokens.samples ? tokens.output : null)),
     line("T. caché lectura", formatTokens(tokens.samples ? tokens.cacheRead : null)),
+    line(
+      "T. caché escritura",
+      formatTokens(tokens.cacheWriteSamples || tokens.cacheWrite ? tokens.cacheWrite : null),
+    ),
     line("Ratio caché/entrada", formatPercent(tokens.cacheReadRatio)),
     line("Coste", costs(cost)),
     line("Cobertura consumo", `${tokens.samples}/${tokens.records} respuestas`),
+    line(
+      "Cobertura caché escr.",
+      tokens.cacheWriteCoverageUnknown
+        ? "N/D"
+        : `${tokens.cacheWriteSamples}/${tokens.records} respuestas`,
+    ),
+    "",
+    "RESULTADO",
+    line(
+      "Finalización",
+      `${formatNumber(summary.outcomes.completedSessions)}/${formatNumber(summary.outcomes.sessions)} sesiones (n=${formatNumber(summary.outcomes.sessions)})`,
+    ),
+    line("Reintentos", formatNumber(summary.outcomes.retries)),
+    line("Correcciones posteriores", formatNumber(summary.outcomes.corrections)),
     "",
     "EFICIENCIA",
     line("Llamadas por sesión", formatNumber(efficiency.callsPerSession, 1)),
@@ -261,17 +279,41 @@ export function formatEfficiency(summary) {
 }
 
 export function formatCost(summary) {
-  const entries = Object.entries(summary.cost.byCurrency);
+  const { cost } = summary;
+  const entries = Object.entries(cost.byCurrency);
   const lines = entries.length
     ? entries.map(([currency, amount]) => `Coste (${currency}): ${formatMoney(amount, currency)}`)
     : ["Coste: N/D (no hay registros con coste y moneda)."];
+  const missing = Math.max(0, cost.records - cost.samples - cost.withoutCurrency);
   lines.push(
-    `Cobertura: ${summary.cost.samples}/${summary.cost.records} respuestas` +
-      (summary.cost.withoutCurrency
-        ? ` · ${summary.cost.withoutCurrency} con coste sin moneda (no sumadas)`
-        : ""),
+    cost.records
+      ? `Cobertura: ${cost.samples}/${cost.records} respuestas con coste disponible` +
+          (cost.zeroSamples ? ` · ${cost.zeroSamples} con coste 0 explícito` : "") +
+          (missing ? ` · ${missing} N/D` : "") +
+          (cost.withoutCurrency
+            ? ` · ${cost.withoutCurrency} con coste sin moneda (no sumadas)`
+            : "")
+      : "Cobertura: N/D (sin respuestas de modelo)",
   );
   return lines.join("\n");
+}
+
+export function formatOutcomes(summary) {
+  const { outcomes } = summary;
+  return [
+    "RESULTADO (AGREGADO Y REDACTADO)",
+    "────────────────────────────────────────────────────────────",
+    line("Muestra", `n=${formatNumber(outcomes.sessions)} sesiones`),
+    line(
+      "Finalización",
+      `${formatNumber(outcomes.completedSessions)}/${formatNumber(outcomes.sessions)} sesiones (${formatPercent(outcomes.completionRate)})`,
+    ),
+    line("Reintentos", formatNumber(outcomes.retries)),
+    line("Correcciones posteriores", formatNumber(outcomes.corrections)),
+    line("Errores de paso", formatNumber(outcomes.errors)),
+    line("Ejecuciones fallidas", formatNumber(outcomes.executionFailures)),
+    line("Interrupciones", formatNumber(outcomes.interrupted)),
+  ].join("\n");
 }
 
 export function formatStatus({ config, storage, loaded, summary, project }) {

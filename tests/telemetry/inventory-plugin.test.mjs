@@ -19,6 +19,7 @@ const { default: plugin } = await import("../../plugin/index.js");
 
 async function setupPlugin(directory, events = []) {
   let contextHook;
+  const delivered = Promise.withResolvers();
   const cleanup = await plugin.setup({
     location: { directory },
     plugin: { list: async () => ({ data: [] }) },
@@ -36,9 +37,10 @@ async function setupPlugin(directory, events = []) {
     ...(events.length
       ? {
           event: {
-            subscribe: ({ signal } = {}) => ({
+            subscribe: ({ signal, types } = {}) => ({
               async *[Symbol.asyncIterator]() {
-                for (const event of events) yield event;
+                for (const event of events) if (types.includes(event.type)) yield event;
+                delivered.resolve();
                 await new Promise((resolve) => {
                   if (signal?.aborted) return resolve();
                   signal?.addEventListener("abort", resolve, { once: true });
@@ -50,6 +52,7 @@ async function setupPlugin(directory, events = []) {
       : {}),
     tool: { hook: async () => {} },
   });
+  if (events.length) await delivered.promise;
   return { hook: contextHook, cleanup };
 }
 
@@ -119,8 +122,18 @@ test("captures model usage from the local event stream and stops on cleanup", as
         tokens: { input: 10, output: 2, reasoning: 0, cache: { read: 1, write: 0 } },
       },
     },
+    {
+      type: "session.usage.recorded",
+      created: Date.parse("2026-12-18T10:00:01.000Z"),
+      location: { directory },
+      data: {
+        sessionID: "ses_context_fixture",
+        source: "generate",
+        cost: 0.2,
+        tokens: { input: 20, output: 4, reasoning: 0, cache: { read: 2, write: 0 } },
+      },
+    },
   ]);
-  await new Promise((resolve) => setTimeout(resolve, 50));
   await cleanup();
 
   const observability = path.join(directory, "cruzness/observability");
@@ -132,12 +145,15 @@ test("captures model usage from the local event stream and stops on cleanup", as
     .split("\n")
     .map(JSON.parse)
     .filter((record) => record.type === "model.batch");
-  assert.equal(batch.entries.length, 1);
-  const [entry] = batch.entries;
-  assert.equal(entry.cost, 0.1);
-  assert.equal(entry.currency, "USD");
-  assert.equal(entry.input, 10);
-  assert.equal(entry.finish, "stop");
-  assert.match(entry.session, /^s_[0-9a-f]{12}$/);
+  assert.equal(batch.entries.length, 2);
+  const [step] = batch.entries;
+  assert.equal(step.cost, 0.1);
+  assert.equal(step.currency, "USD");
+  assert.equal(step.input, 10);
+  assert.equal(step.finish, "stop");
+  const usage = batch.entries.find((entry) => entry.origin === "generate");
+  assert.equal(usage.cost, 0.2);
+  assert.equal(usage.input, 20);
+  assert.match(step.session, /^s_[0-9a-f]{12}$/);
   assert.doesNotMatch(JSON.stringify(batch), /ses_context_fixture|msg_fixture/);
 });

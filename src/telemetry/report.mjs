@@ -203,6 +203,7 @@ function emptyAgentModel(agent, model) {
     cacheWrite: 0,
     cost: {},
     costSamples: 0,
+    cacheWriteSamples: 0,
     tokenSamples: 0,
   };
 }
@@ -225,6 +226,7 @@ export function summarize(records, range = {}, options = {}) {
   const modelRecords = usage.filter((record) => record.type === "model");
   const toolBatches = usage.filter((record) => record.type === "tool.batch");
   const modelBatches = usage.filter((record) => record.type === "model.batch");
+  const outcomeBatches = usage.filter((record) => record.type === "outcome.batch");
   const inventories = events.filter((record) => record.type === "inventory");
   const detailedTools = events.filter((record) => record.type === "tool");
 
@@ -336,8 +338,16 @@ export function summarize(records, range = {}, options = {}) {
     }
   }
 
-  const tokens = { input: 0, output: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0, samples: 0 };
-  const cost = { byCurrency: {}, samples: 0, withoutCurrency: 0 };
+  const tokens = {
+    input: 0,
+    output: 0,
+    reasoning: 0,
+    cacheRead: 0,
+    cacheWrite: 0,
+    samples: 0,
+    cacheWriteSamples: 0,
+  };
+  const cost = { byCurrency: {}, samples: 0, zeroSamples: 0, withoutCurrency: 0 };
   for (const record of modelRecords) {
     if (record.model) addCount(byModel, record.model);
     const key = `${record.agent ?? "unknown"}\0${record.model ?? ""}`;
@@ -351,6 +361,10 @@ export function summarize(records, range = {}, options = {}) {
       tokens[field] += record[field];
       pair[field] += record[field];
       hasTokens = true;
+      if (field === "cacheWrite") {
+        tokens.cacheWriteSamples++;
+        pair.cacheWriteSamples++;
+      }
     }
     if (hasTokens) tokens.samples++;
     if (hasTokens) pair.tokenSamples++;
@@ -360,17 +374,21 @@ export function summarize(records, range = {}, options = {}) {
         pair.cost[record.currency] = (pair.cost[record.currency] ?? 0) + record.cost;
         pair.costSamples++;
         cost.samples++;
+        if (record.cost === 0) cost.zeroSamples++;
       } else {
         cost.withoutCurrency++;
       }
     }
   }
 
+  let batchResponses = 0;
+  let unknownCacheCoverage = false;
   for (const record of modelBatches) {
     for (const entry of record.entries ?? []) {
       const responses =
         Number.isInteger(entry.responses) && entry.responses > 0 ? entry.responses : 0;
       if (!responses) continue;
+      batchResponses += responses;
       const agent =
         entry.agent && entry.agent !== "unknown"
           ? entry.agent
@@ -388,6 +406,12 @@ export function summarize(records, range = {}, options = {}) {
         hasTokens = true;
       }
       if (hasTokens) tokens.samples += responses;
+      if (entry.cacheWriteSamples === undefined && Number.isFinite(entry.cacheWrite)) {
+        unknownCacheCoverage = true;
+      } else if (Number.isInteger(entry.cacheWriteSamples) && entry.cacheWriteSamples > 0) {
+        tokens.cacheWriteSamples += entry.cacheWriteSamples;
+        pair.cacheWriteSamples += entry.cacheWriteSamples;
+      }
       if (hasTokens) {
         pair.tokenSamples +=
           Number.isInteger(entry.tokenSamples) && entry.tokenSamples > 0
@@ -402,8 +426,15 @@ export function summarize(records, range = {}, options = {}) {
       ) {
         cost.byCurrency[entry.currency] = (cost.byCurrency[entry.currency] ?? 0) + entry.cost;
         pair.cost[entry.currency] = (pair.cost[entry.currency] ?? 0) + entry.cost;
-        pair.costSamples += responses;
-        cost.samples += responses;
+        const samples =
+          Number.isInteger(entry.costSamples) && entry.costSamples > 0
+            ? entry.costSamples
+            : responses;
+        pair.costSamples += samples;
+        cost.samples += samples;
+        if (Number.isInteger(entry.costZeroSamples) && entry.costZeroSamples > 0) {
+          cost.zeroSamples += entry.costZeroSamples;
+        }
       }
     }
   }
@@ -540,6 +571,41 @@ export function summarize(records, range = {}, options = {}) {
   }
   const unusedTools = [...declaredTools].filter((tool) => !byTool.has(tool)).sort();
 
+  const outcomeCounters = [
+    "completed",
+    "retries",
+    "corrections",
+    "errors",
+    "executionFailures",
+    "interrupted",
+  ];
+  const outcomeBySession = new Map();
+  for (const record of outcomeBatches) {
+    for (const entry of record.entries ?? []) {
+      if (!entry?.session) continue;
+      const stat = add(outcomeBySession, entry.session, () =>
+        Object.fromEntries(outcomeCounters.map((field) => [field, 0])),
+      );
+      for (const field of outcomeCounters) {
+        if (Number.isFinite(entry[field]) && entry[field] > 0) stat[field] += entry[field];
+      }
+    }
+  }
+  const outcomeList = [...outcomeBySession.values()];
+  const outcomeTotal = (field) => outcomeList.reduce((total, entry) => total + entry[field], 0);
+  const outcomes = {
+    sessions: outcomeList.length,
+    completedSessions: outcomeList.filter((entry) => entry.completed > 0).length,
+    retries: outcomeTotal("retries"),
+    corrections: outcomeTotal("corrections"),
+    errors: outcomeTotal("errors"),
+    executionFailures: outcomeTotal("executionFailures"),
+    interrupted: outcomeTotal("interrupted"),
+  };
+  outcomes.completionRate = outcomes.sessions
+    ? outcomes.completedSessions / outcomes.sessions
+    : null;
+
   return {
     range,
     records: records.length,
@@ -594,10 +660,12 @@ export function summarize(records, range = {}, options = {}) {
     ),
     tokens: {
       ...tokens,
-      records: modelRecords.length,
+      cacheWriteCoverageUnknown: unknownCacheCoverage,
+      records: modelRecords.length + batchResponses,
       cacheReadRatio: tokens.input > 0 ? tokens.cacheRead / tokens.input : null,
     },
-    cost: { ...cost, records: modelRecords.length },
+    cost: { ...cost, records: modelRecords.length + batchResponses },
+    outcomes,
     efficiency: {
       callsPerSession: sessions.size ? calls / sessions.size : null,
       callsPerDay: activeDays.size ? calls / activeDays.size : null,

@@ -7,6 +7,7 @@ import {
   formatCost,
   formatEfficiency,
   formatExtensions,
+  formatOutcomes,
   formatServers,
   formatSessions,
   formatSkills,
@@ -27,6 +28,7 @@ const COMMANDS = new Set([
   "sessions",
   "cost",
   "efficiency",
+  "outcomes",
   "compare",
 ]);
 
@@ -78,6 +80,7 @@ export async function runTelemetryCommand({ directory, input = "", environment =
   if (command === "sessions") return formatSessions(summary);
   if (command === "usage" || command === "agents") return formatAgentModels(summary);
   if (command === "efficiency") return formatEfficiency(summary);
+  if (command === "outcomes") return formatOutcomes(summary);
   if (command === "cost") return formatCost(summary);
   return formatSummary(summary, { project: project ?? "N/D" });
 }
