@@ -113,11 +113,19 @@ export function formatSummary(summary, { project } = {}) {
     line("T. entrada", formatTokens(tokens.samples ? tokens.input : null)),
     line("T. salida", formatTokens(tokens.samples ? tokens.output : null)),
     line("T. caché lectura", formatTokens(tokens.samples ? tokens.cacheRead : null)),
-    line("T. caché escritura", formatTokens(tokens.cacheWriteSamples ? tokens.cacheWrite : null)),
+    line(
+      "T. caché escritura",
+      formatTokens(tokens.cacheWriteSamples || tokens.cacheWrite ? tokens.cacheWrite : null),
+    ),
     line("Ratio caché/entrada", formatPercent(tokens.cacheReadRatio)),
     line("Coste", costs(cost)),
     line("Cobertura consumo", `${tokens.samples}/${tokens.records} respuestas`),
-    line("Cobertura caché escr.", `${tokens.cacheWriteSamples}/${tokens.records} respuestas`),
+    line(
+      "Cobertura caché escr.",
+      tokens.cacheWriteCoverageUnknown
+        ? "N/D"
+        : `${tokens.cacheWriteSamples}/${tokens.records} respuestas`,
+    ),
     "",
     "RESULTADO",
     line(

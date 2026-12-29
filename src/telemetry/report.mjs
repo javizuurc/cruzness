@@ -382,6 +382,7 @@ export function summarize(records, range = {}, options = {}) {
   }
 
   let batchResponses = 0;
+  let unknownCacheCoverage = false;
   for (const record of modelBatches) {
     for (const entry of record.entries ?? []) {
       const responses =
@@ -405,7 +406,9 @@ export function summarize(records, range = {}, options = {}) {
         hasTokens = true;
       }
       if (hasTokens) tokens.samples += responses;
-      if (Number.isInteger(entry.cacheWriteSamples) && entry.cacheWriteSamples > 0) {
+      if (entry.cacheWriteSamples === undefined && Number.isFinite(entry.cacheWrite)) {
+        unknownCacheCoverage = true;
+      } else if (Number.isInteger(entry.cacheWriteSamples) && entry.cacheWriteSamples > 0) {
         tokens.cacheWriteSamples += entry.cacheWriteSamples;
         pair.cacheWriteSamples += entry.cacheWriteSamples;
       }
@@ -657,6 +660,7 @@ export function summarize(records, range = {}, options = {}) {
     ),
     tokens: {
       ...tokens,
+      cacheWriteCoverageUnknown: unknownCacheCoverage,
       records: modelRecords.length + batchResponses,
       cacheReadRatio: tokens.input > 0 ? tokens.cacheRead / tokens.input : null,
     },

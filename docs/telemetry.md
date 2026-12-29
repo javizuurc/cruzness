@@ -126,13 +126,13 @@ explicit `0` stays `0`, and an absent field is never turned into `0`. A missing
 value is reported as `N/D`, never as zero. The reported cost is what OpenCode
 calculates; it need not match a provider invoice, especially for subscriptions.
 
-**Why `cost = 0` and `cacheWrite = 0` appear together.** OpenCode's event schema
-defines `cost` and `tokens.cache.write` as required numbers, so a free or
-unpriced model (or a provider that does not bill cache writes) emits explicit
-zeros rather than omissions. That is an explicit real zero as reported by
-OpenCode, not a mapping loss. Older `basic` batches that predate the fix always
-wrote `cost: 0` and `cacheWrite: 0` defaults, so their zeros are ambiguous and
-are not counted as explicit-zero samples.
+**Interpreting zeros.** OpenCode's event schema requires numeric `cost` and
+`tokens.cache.write`. A zero in a new record means OpenCode reported zero.
+The event alone cannot establish whether the provider supplied that value,
+whether pricing was available or how much the provider billed. Older `basic`
+batches initialized both fields to zero. Currency identifies batches with a
+reported cost, but individual zero counts are unavailable. Positive historical
+cache-write totals remain visible; ambiguous zeros and coverage are `N/D`.
 
 **Comparing monetary savings.** Only compare `cost` between periods whose
 `Cobertura: <con coste>/<respuestas>` is complete (or similar) and uses the same
@@ -216,7 +216,10 @@ Metric definitions:
   of answer quality; a follow-up turn may be a new request rather than a
   correction, and retries/errors from a crashed process before flush are lost.
   Sessions with no outcome events are excluded from `n`.
-- Deduplication across simultaneous processes is best-effort: the last writer
+- Usage and outcomes share a window of 2,000 fingerprints. Without event IDs,
+  usage falls back to message and consumption data; identical usage can then
+  be undercounted, and repeated outcomes are counted separately.
+  Deduplication across simultaneous processes is best-effort: the last writer
   of a project's seen file wins.
 - Legacy files are not migrated because they carry no project attribution.
 

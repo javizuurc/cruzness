@@ -7,7 +7,7 @@ import { getCategory, getCommandSegments } from "./tool-usage.mjs";
 const SALT_FILE = "telemetry-salt";
 const PRUNE_MARKER = "telemetry-last-prune";
 const MAX_PENDING_CALLS = 1000;
-const MAX_SEEN_MODEL_EVENTS = 2000;
+const MAX_SEEN_EVENTS = 2000;
 const FLUSH_AT = 50;
 const DEFAULT_STORAGE_BUDGET_BYTES = 1024 * 1024 * 1024;
 const MODEL_EVENT_TYPES = new Set([
@@ -125,12 +125,11 @@ export function createTelemetryCapture({
   const pending = new Map();
   const seenInventory = new Map();
   const sessions = new Map();
-  const seenModelEvents = new Set();
-  const modelEventOrder = [];
+  const seenEvents = new Set();
   const toolBuffer = new Map();
   const modelBuffer = new Map();
   const outcomeBuffer = new Map();
-  const outcomeSessions = new Map();
+  const settledSessions = new Set();
   let buffered = 0;
   let suspended = false;
   let dropped = 0;
@@ -335,24 +334,31 @@ export function createTelemetryCapture({
     try {
       const values = JSON.parse(await readFile(file, "utf8"));
       if (!Array.isArray(values)) return;
-      for (const value of values.slice(-MAX_SEEN_MODEL_EVENTS)) {
-        if (typeof value !== "string" || seenModelEvents.has(value)) continue;
-        seenModelEvents.add(value);
-        modelEventOrder.push(value);
+      for (const value of values.slice(-MAX_SEEN_EVENTS)) {
+        if (typeof value === "string") seenEvents.add(value);
       }
     } catch (error) {
       if (error.code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
     }
   }
+  async function duplicate(event, scope, fallback) {
+    const key =
+      typeof event.id === "string" && event.id
+        ? `${scope}:${digest(await loadSalt(environment), scope, event.id)}`
+        : fallback;
+    if (!key) return false;
+    await (seenLoaded ??= loadSeen());
+    if (seenEvents.has(key)) return true;
+    seenEvents.add(key);
+    if (seenEvents.size > MAX_SEEN_EVENTS) seenEvents.delete(seenEvents.values().next().value);
+    return false;
+  }
+
   async function persistSeen() {
-    if (!modelEventOrder.length) return;
+    if (!seenEvents.size) return;
     const file = await seenFile();
     const temporary = `${file}.tmp-${process.pid}`;
-    await writeFile(
-      temporary,
-      `${JSON.stringify(modelEventOrder.slice(-MAX_SEEN_MODEL_EVENTS))}\n`,
-      { mode: 0o600 },
-    );
+    await writeFile(temporary, `${JSON.stringify([...seenEvents])}\n`, { mode: 0o600 });
     await rename(temporary, file);
   }
 
@@ -468,19 +474,13 @@ export function createTelemetryCapture({
       // Bounded memory of delivered events: consecutive and non-consecutive
       // redeliveries are skipped without dropping legitimate later steps.
       // Persisted fingerprints contain only salted hashes and numbers.
-      await (seenLoaded ??= loadSeen());
       const session = await sessionIdFor(data.sessionID, environment);
       const message =
-        typeof data.assistantMessageID === "string"
+        !event.id && typeof data.assistantMessageID === "string"
           ? digest(await loadSalt(environment), "message", data.assistantMessageID)
           : "";
-      const fingerprint = `${event.type}|${session ?? ""}|${message}|${cost ?? ""}|${tokenFields.input ?? ""}|${tokenFields.output ?? ""}`;
-      if (seenModelEvents.has(fingerprint)) return;
-      seenModelEvents.add(fingerprint);
-      modelEventOrder.push(fingerprint);
-      if (modelEventOrder.length > MAX_SEEN_MODEL_EVENTS) {
-        seenModelEvents.delete(modelEventOrder.shift());
-      }
+      const fingerprint = `${event.type}|${session ?? ""}|${message}|${cost ?? ""}|${JSON.stringify(tokenFields)}`;
+      if (await duplicate(event, "model", fingerprint)) return;
 
       const record = {
         v: 1,
@@ -525,6 +525,8 @@ export function createTelemetryCapture({
       }
       const known = sessions.has(data.sessionID);
       if (!location && !known) return;
+      // A failed step contributes both usage and an outcome.
+      if (await duplicate(event, "outcome")) return;
 
       // Only opaque session hashes, event type and numeric counters are kept;
       // error messages, reasons, attempts and any prompt text are ignored.
@@ -532,19 +534,17 @@ export function createTelemetryCapture({
       const at = Number.isFinite(event.created)
         ? new Date(event.created).toISOString()
         : new Date().toISOString();
-      const previous = outcomeSessions.get(session);
       if (event.type === "session.execution.started") {
-        if (previous?.settled) bufferOutcome(session, "corrections", at);
-        outcomeSessions.set(session, { ...previous, settled: false });
+        if (settledSessions.delete(session)) bufferOutcome(session, "corrections", at);
       } else if (event.type === "session.execution.succeeded") {
         bufferOutcome(session, "completed", at);
-        outcomeSessions.set(session, { ...previous, settled: true });
+        settledSessions.add(session);
       } else if (event.type === "session.execution.failed") {
         bufferOutcome(session, "executionFailures", at);
-        outcomeSessions.set(session, { ...previous, settled: true });
+        settledSessions.add(session);
       } else if (event.type === "session.execution.interrupted") {
         bufferOutcome(session, "interrupted", at);
-        outcomeSessions.set(session, { ...previous, settled: true });
+        settledSessions.add(session);
       } else if (event.type === "session.retry.scheduled") {
         bufferOutcome(session, "retries", at);
       } else if (event.type === "session.step.failed") {

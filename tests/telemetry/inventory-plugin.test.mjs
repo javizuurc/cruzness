@@ -19,6 +19,7 @@ const { default: plugin } = await import("../../plugin/index.js");
 
 async function setupPlugin(directory, events = []) {
   let contextHook;
+  const delivered = Promise.withResolvers();
   const cleanup = await plugin.setup({
     location: { directory },
     plugin: { list: async () => ({ data: [] }) },
@@ -36,9 +37,10 @@ async function setupPlugin(directory, events = []) {
     ...(events.length
       ? {
           event: {
-            subscribe: ({ signal } = {}) => ({
+            subscribe: ({ signal, types } = {}) => ({
               async *[Symbol.asyncIterator]() {
-                for (const event of events) yield event;
+                for (const event of events) if (types.includes(event.type)) yield event;
+                delivered.resolve();
                 await new Promise((resolve) => {
                   if (signal?.aborted) return resolve();
                   signal?.addEventListener("abort", resolve, { once: true });
@@ -50,6 +52,7 @@ async function setupPlugin(directory, events = []) {
       : {}),
     tool: { hook: async () => {} },
   });
+  if (events.length) await delivered.promise;
   return { hook: contextHook, cleanup };
 }
 
@@ -131,7 +134,6 @@ test("captures model usage from the local event stream and stops on cleanup", as
       },
     },
   ]);
-  await new Promise((resolve) => setTimeout(resolve, 50));
   await cleanup();
 
   const observability = path.join(directory, "cruzness/observability");

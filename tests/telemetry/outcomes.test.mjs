@@ -86,8 +86,9 @@ test("captures redacted outcome counters and never persists prompt text", async 
 });
 
 test("aggregates outcomes with sample size and exposes them via reports and /telemetry", async (t) => {
-  const { environment } = await scratch(t);
-  const base = { v: 1, at: AT, project: PROJECT, level: "basic" };
+  const { directory: repo, environment } = await scratch(t);
+  const project = await projectIdFor(repo, environment);
+  const base = { v: 1, at: AT, project, level: "basic" };
   await writeRecords(environment, `telemetry-usage-${AT.slice(0, 10)}.jsonl`, [
     {
       ...base,
@@ -115,7 +116,7 @@ test("aggregates outcomes with sample size and exposes them via reports and /tel
     },
   ]);
 
-  const loaded = await loadTelemetry(environment, { project: PROJECT });
+  const loaded = await loadTelemetry(environment, { project });
   const summary = summarize(loaded.records);
   assert.deepEqual(summary.outcomes, {
     sessions: 2,
@@ -133,36 +134,7 @@ test("aggregates outcomes with sample size and exposes them via reports and /tel
   assert.match(formatOutcomes(summary), /Correcciones posteriores\s+1/);
   assert.match(formatSummary(summary), /Finalización\s+1\/2 sesiones \(n=2\)/);
 
-  const repo = scratchDir(environment);
   await writeFile(path.join(repo, "cruzness.yml"), "chats:\n  telemetry: basic\n");
-  await writeRecords(environment, `telemetry-usage-${AT.slice(0, 10)}.jsonl`, [
-    {
-      v: 1,
-      at: AT,
-      project: await projectIdFor(repo, environment),
-      type: "outcome.batch",
-      entries: [
-        {
-          session: "s_111111111111",
-          completed: 2,
-          retries: 1,
-          corrections: 1,
-          errors: 0,
-          executionFailures: 0,
-          interrupted: 0,
-        },
-        {
-          session: "s_222222222222",
-          completed: 0,
-          retries: 3,
-          corrections: 0,
-          errors: 2,
-          executionFailures: 1,
-          interrupted: 1,
-        },
-      ],
-    },
-  ]);
   const report = await runTelemetryCommand({
     directory: repo,
     input: "outcomes 30d",
@@ -173,9 +145,51 @@ test("aggregates outcomes with sample size and exposes them via reports and /tel
   assert.doesNotMatch(report, /CONFIDENCIAL/);
 });
 
-function scratchDir(environment) {
-  return path.dirname(observabilityDirectory(environment));
-}
+test("deduplicates delivery by event ID independently for usage and outcomes", async (t) => {
+  const { directory, environment } = await scratch(t);
+  const capture = createTelemetryCapture({ directory, environment, level: "advanced" });
+  for (const [id, type, write] of [
+    ["a", "session.usage.recorded", 0],
+    ["b", "session.usage.recorded", 80],
+    ["c", "session.usage.recorded", 80],
+    ["d", "session.step.failed", 0],
+    ["e", "session.retry.scheduled", 0],
+  ]) {
+    const event = {
+      ...outcomeEvent(type, directory, { cost: 0, tokens: { input: 20, cache: { write } } }),
+      id: `private_event_${id}`,
+    };
+    for (let delivery = 0; delivery < 2; delivery++) {
+      await capture.recordModelUsage(event);
+      await capture.recordOutcome(event);
+    }
+  }
+  await capture.close();
+  const summary = summarize((await loadTelemetry(environment)).records);
+  assert.equal(summary.cost.records, 4);
+  assert.equal(summary.tokens.cacheWrite, 160);
+  assert.equal(summary.outcomes.retries, 1);
+  assert.equal(summary.outcomes.errors, 1);
+  const store = observabilityDirectory(environment);
+  const seen = (await readdir(store)).find((name) => name.startsWith("telemetry-seen-"));
+  assert.doesNotMatch(await readFile(path.join(store, seen), "utf8"), /private_event_/);
+});
+
+test("keeps historical cache writes without inventing coverage", () => {
+  for (const cacheWrite of [0, 80]) {
+    const summary = summarize([
+      {
+        stream: "usage",
+        type: "model.batch",
+        at: AT,
+        entries: [{ session: "s_111111111111", responses: 2, cacheWrite }],
+      },
+    ]);
+    const report = formatSummary(summary);
+    assert.match(report, cacheWrite ? /T\. caché escritura\s+80/ : /T\. caché escritura\s+N\/D/);
+    assert.match(report, /Cobertura caché escr\.\s+N\/D/);
+  }
+});
 
 test("keeps explicit zero cost and cacheWrite distinct from absent values in capture", async (t) => {
   const { directory, environment } = await scratch(t);
