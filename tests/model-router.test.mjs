@@ -176,6 +176,7 @@ test("delegates by task, refreshes presets and restricts fast specialist tools",
     lookup,
     uncertain: { ...lookup, confidence: 0.5 },
     edit: { ...lookup, needs: ["edit"] },
+    web: { ...lookup, needs: ["web"] },
     risky: { ...lookup, risk: "high" },
     debug: { ...lookup, class: "debug", scope: "multi" },
   };
@@ -199,6 +200,7 @@ test("delegates by task, refreshes presets and restricts fast specialist tools",
   assert.equal(await delegate("lookup"), "test/fast");
   assert.equal(await delegate("uncertain"), "test/medium");
   assert.equal(await delegate("edit", "child"), "test/medium");
+  assert.equal(await delegate("web"), "test/medium");
   assert.equal(await delegate("risky"), "test/heavy#high");
   assert.equal(await delegate("debug"), "test/heavy#high");
   const parent = {
@@ -217,14 +219,17 @@ test("delegates by task, refreshes presets and restricts fast specialist tools",
     system: [],
     tools: {
       read: {},
-      edit: {},
+      webfetch: {},
+      websearch: {},
+      skill: {},
       execute: {},
+      edit: {},
       custom_mutation: {},
       ...Object.fromEntries([...graphQueries, ...graphMutations].map((name) => [name, {}])),
     },
   };
   await hooks.context(request);
-  assert.deepEqual(Object.keys(request.tools), ["read", ...graphQueries]);
+  assert.deepEqual(Object.keys(request.tools), ["read", "websearch", "skill", ...graphQueries]);
   await assert.rejects(before({ agent, tool: "edit", sessionID: "child" }), /Read-only/);
   child.model.id = "medium";
   await before({ agent, tool: "edit", sessionID: "child" });

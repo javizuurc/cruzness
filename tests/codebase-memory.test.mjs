@@ -180,7 +180,7 @@ test("creates the index automatically and reuses it for subsequent sessions", as
   const first = { sessionID: "s1", session: { directory: root }, system: [] };
   await hooks.context(first);
   await hooks.context(first);
-  assert.equal(first.system.length, 1);
+  assert.equal(first.system.length, 2);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].repo_path, root);
   assert.equal(calls[0].name, codebaseMemoryProjectName(root));
@@ -210,10 +210,40 @@ test("reuses a matching canonical root_path instead of re-indexing", async (t) =
   };
   const { hooks, context } = mockContext(root, tools);
   const { stats } = registerCodebaseMemoryLifecycle(context, { directory: root });
-  await hooks.context({ sessionID: "s1", session: { directory: root }, system: [] });
+  const event = { sessionID: "s1", session: { directory: root }, system: [] };
+  await hooks.context(event);
   assert.deepEqual(calls, []);
   assert.equal(stats.indexReused, 1);
   assert.equal(stats.indexStarted, 0);
+  assert.match(event.system[0].text, /project name another-name/);
+  const later = { sessionID: "s2", session: { directory: root }, system: [] };
+  await hooks.context(later);
+  assert.match(later.system[0].text, /project name another-name/);
+});
+
+test("does not treat running, queued, cancelled or invalid status as a ready index", async (t) => {
+  for (const status of [{ status: "running" }, { status: "queued" }, { status: "cancelled" }, {}]) {
+    const root = await scratch(t);
+    await initRepo(root);
+    let indexed = 0;
+    const tools = {
+      "codebase-memory_list_projects": ok({
+        projects: [{ name: "existing", root_path: root }],
+      }),
+      "codebase-memory_index_status": ok(status),
+      "codebase-memory_index_repository": async () => {
+        indexed++;
+        return { content: [{ type: "text", text: '{"state":"failed"}' }] };
+      },
+    };
+    const { hooks, context } = mockContext(root, tools);
+    const { stats } = registerCodebaseMemoryLifecycle(context, { directory: root });
+    const event = { sessionID: "s1", session: { directory: root }, system: [] };
+    await hooks.context(event);
+    assert.ok(indexed >= 1, JSON.stringify(status));
+    assert.equal(stats.indexReused, 0);
+    assert.match(event.system[0].text, /do not retry indexing/);
+  }
 });
 
 test("degrades without retry loops when indexing fails", async (t) => {
@@ -237,12 +267,14 @@ test("degrades without retry loops when indexing fails", async (t) => {
   assert.equal(stats.indexFailed, 1);
   assert.equal(stats.connectionErrors, 1);
   assert.equal(stats.fallbacks, 1);
+  assert.equal(event.system.length, 1);
+  assert.match(event.system[0].text, /do not retry indexing/);
+  assert.equal(lifecyclePrompt(root, "fixture", true), event.system[0].text);
   const retry = { sessionID: "s1", session: { directory: root }, system: [] };
   await hooks.context(retry);
   assert.equal(attempts, 1);
   assert.equal(retry.system.length, 1);
   assert.match(retry.system[0].text, /do not retry indexing/);
-  assert.equal(lifecyclePrompt(root, "fixture", true), retry.system[0].text);
   assert.equal(JSON.stringify(stats).includes(root), false);
 });
 

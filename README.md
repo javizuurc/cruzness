@@ -14,7 +14,7 @@ Start from the same setup across repositories instead of configuring each one fr
 - Context Mode and Ponytail are included and loaded by default.
 - MCP servers configured and distributed by the CruzNess plugin.
 - Base skills (`find-skills`, `security-review`, `skill-*`, doc design, work-unit commits) registered by the plugin, so the baseline reads them without copying files.
-- Local OpenCode plugin for project notification preferences.
+- Native OpenCode notifications for completed sessions.
 - Optional frontend package (one agent for UI, SEO and analytics, MCPs and skills), off unless enabled.
 - Optional security package (appsec + pentest agents, MCPs, skills), off unless enabled.
 - Optional deploy package (CI + release agents, GitHub Actions reads, Dokploy, skills), off unless enabled.
@@ -102,17 +102,16 @@ Structure and data flow: [ARCHITECTURE](ARCHITECTURE.md).
 
 ## Configuration
 
-`cruzness.yml` holds project-level CruzNess preferences. It is ignored by Git; start by copying `cruzness.yml.example`. Use JSON-compatible YAML up to 1 MiB. `chats.notifications` enables or disables CruzNess task-completion alerts in both OpenCode Desktop and the TUI:
+`cruzness.yml` holds project-level CruzNess preferences. It is ignored by Git; start by copying `cruzness.yml.example`. Use JSON-compatible YAML up to 1 MiB.
 
 ```yaml
 chats:
-  notifications: true
   delete_days: 30
   # telemetry: basic      # off (default) | basic | advanced
   # telemetry_days: 30
 ```
 
-With `notifications: true`, CruzNess shows a system notification when the client is in the background after a successful task and never plays a sound. `false` turns off CruzNess notifications in both clients; OpenCode's built-in alerts have their own settings.
+OpenCode 2.7 provides session-completion notifications. Configure them in OpenCode; CruzNess no longer emits duplicate alerts. Existing `chats.notifications` values are accepted for compatibility but ignored.
 
 `chats.delete_days` keeps chat hygiene: on startup the plugin deletes sessions of the current project older than that many days, always preserving pinned sessions. It is retention, not a full wipe, and it never touches the context-mode store. Omit it or set it to `null` to disable pruning.
 
@@ -147,6 +146,9 @@ Use `/direct Review the migration` to skip tier routing for one message, includi
 tool continuations. Only `explore` may be delegated during that turn. With the
 router enabled, normal exploration uses `fast` instead. `/bypass on` lasts until
 you turn it off with `/bypass off`.
+
+With Model Router 2.18 on OpenCode 2, subagents are limited to one delegation
+level by default; the router now enforces this limit instead of only warning.
 
 The router replaces the bundled `efficient-exploration` skill. `fast` skips
 Ponytail and can use native reads, Context7 when available, `ctx_search` and

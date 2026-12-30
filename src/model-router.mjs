@@ -285,15 +285,7 @@ export function routerGenerate(context) {
   };
 }
 
-const readTools = new Set([
-  "read",
-  "grep",
-  "glob",
-  "skill",
-  "webfetch",
-  "websearch",
-  ...graphQueries,
-]);
+const readTools = new Set(["read", "grep", "glob", "skill", "websearch", ...graphQueries]);
 
 function modelRef(model) {
   if (!model) return;
@@ -372,7 +364,7 @@ export function specialistRouting(ids, classify) {
         facts.confidence >= 0.7 &&
         !/\bmcp\b/i.test(`${input.description ?? ""} ${input.prompt}`) &&
         ["search", "recon"].includes(facts.class) &&
-        facts.needs.every((need) => need === "web")
+        facts.needs.length === 0
       ) {
         tier = "fast";
       }

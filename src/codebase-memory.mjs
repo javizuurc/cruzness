@@ -196,6 +196,8 @@ export function lifecyclePrompt(root, name, degraded = false) {
   ].join("\n");
 }
 
+const readyStates = new Set(["ready", "succeeded", "idle"]);
+
 // Orchestrates the CBM lifecycle from plugin hooks: invokes MCP tools through
 // the host tool catalog, validates responses, serializes indexing per checkout,
 // and keeps aggregated counters without paths or code.
@@ -226,10 +228,7 @@ export function registerCodebaseMemoryLifecycle(context, { directory } = {}) {
       fresh = true;
     }
     const state = sessions.get(id);
-    if (state) {
-      state.failed = true;
-      state.injected = false;
-    }
+    if (state) state.failed = true;
     if (isConnectionError(event)) stats.connectionErrors++;
     if (event?.tool === "codebase-memory_index_repository") stats.indexFailed++;
     return fresh;
@@ -250,17 +249,36 @@ export function registerCodebaseMemoryLifecycle(context, { directory } = {}) {
     return sessions.get(id)?.cwd ?? directory;
   }
 
+  function publishProject(root, name) {
+    const key = normalized(root, process.platform);
+    for (const session of sessions.values()) {
+      if (session.root && normalized(session.root, process.platform) === key) {
+        session.name = name;
+      }
+    }
+  }
+
+  function markFailed(root) {
+    const key = normalized(root, process.platform);
+    for (const [id, session] of sessions) {
+      if (session.root && normalized(session.root, process.platform) === key) {
+        session.failed = true;
+        failedSessions.add(id);
+      }
+    }
+  }
+
   async function stateFor(event) {
     const id = sessionId(event);
     const cwd = await directoryFor(event);
     let state = sessions.get(id);
     if (state && (!cwd || state.cwd === cwd)) return state;
     const root = cwd ? await resolveProjectRoot(cwd) : null;
+    const checkout = root ? checkouts.get(normalized(root, process.platform)) : null;
     state = {
       cwd,
       root,
-      name: root ? codebaseMemoryProjectName(root) : null,
-      injected: false,
+      name: checkout?.project ?? (root ? codebaseMemoryProjectName(root) : null),
       failed: failedSessions.has(id),
     };
     sessions.set(id, state);
@@ -310,10 +328,10 @@ export function registerCodebaseMemoryLifecycle(context, { directory } = {}) {
           const status = parseJson(
             await invoke("codebase-memory_index_status", { project: match.name, format: "json" }),
           );
-          const statusText = JSON.stringify(status ?? {});
-          if (!/stale|missing|unindexed|out.of.date|error|failed/i.test(statusText)) {
+          if (readyStates.has(indexState(status))) {
             checkout.ready = true;
             checkout.project = match.name;
+            publishProject(state.root, match.name);
             stats.indexReused++;
             return;
           }
@@ -333,9 +351,10 @@ export function registerCodebaseMemoryLifecycle(context, { directory } = {}) {
           );
           lastResponse = response;
           phase = indexState(response);
-          if (phase === "succeeded" || phase === "idle") {
+          if (readyStates.has(phase)) {
             checkout.ready = true;
             checkout.project = state.name;
+            publishProject(state.root, state.name);
             stats.indexSucceeded++;
             return;
           }
@@ -348,9 +367,10 @@ export function registerCodebaseMemoryLifecycle(context, { directory } = {}) {
             }),
           );
           phase = indexState(progress);
-          if (phase === "succeeded" || phase === "idle") {
+          if (readyStates.has(phase)) {
             checkout.ready = true;
             checkout.project = state.name;
+            publishProject(state.root, state.name);
             stats.indexSucceeded++;
             return;
           }
@@ -361,24 +381,12 @@ export function registerCodebaseMemoryLifecycle(context, { directory } = {}) {
         stats.indexFailed++;
         if (connectionPattern.test(parseContent(lastResponse))) stats.connectionErrors++;
         stats.fallbacks++;
-        for (const [id, session] of sessions) {
-          if (session.root === state.root) {
-            session.failed = true;
-            session.injected = false;
-            failedSessions.add(id);
-          }
-        }
+        markFailed(state.root);
       } catch {
         checkout.ready = false;
         stats.indexFailed++;
         stats.fallbacks++;
-        for (const [id, session] of sessions) {
-          if (session.root === state.root) {
-            session.failed = true;
-            session.injected = false;
-            failedSessions.add(id);
-          }
-        }
+        markFailed(state.root);
       } finally {
         checkout.promise = null;
       }
@@ -389,23 +397,7 @@ export function registerCodebaseMemoryLifecycle(context, { directory } = {}) {
   async function onContext(event) {
     const state = await stateFor(event);
     if (!state.root) return;
-    if (state.failed) {
-      if (!state.injected) {
-        state.injected = true;
-        event.system.push({
-          type: "text",
-          text: lifecyclePrompt(state.root, state.name, true),
-        });
-      }
-      return;
-    }
-    await ensureIndex(state);
-    if (state.failed) {
-      state.injected = false;
-      return;
-    }
-    if (state.injected) return;
-    state.injected = true;
+    if (!state.failed) await ensureIndex(state);
     event.system.push({
       type: "text",
       text: lifecyclePrompt(state.root, state.name, state.failed),
