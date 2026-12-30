@@ -227,7 +227,7 @@ A package without external skills needs no `REGISTRY.md` or `skills-lock.json`.
 CruzNess has no standalone runtime. Execution behaviour belongs to OpenCode; its installed npm plugin reads the current project's `cruzness.yml` and applies supported preferences.
 
 1. Developer installs the npm plugin globally or adds it to one project's OpenCode config, then creates that project's `cruzness.yml` from `cruzness.yml.example`.
-2. OpenCode loads the CruzNess package; the plugin registers its MCP servers and base skills from the package, then reads the local YAML.
+2. OpenCode loads the CruzNess package; the plugin registers its MCP servers and base skills from the package, then reads the local YAML. `src/codebase-memory.mjs` pins the `codebase-memory-mcp` version, resolves the active checkout root per session (git toplevel, monorepo subdirectories and distinct linked worktrees; broad roots refused), and drives the `list_projects` → match by canonical `root_path` → `index_status`/`index_repository` (async/status/full, serialized per checkout) → reuse protocol by calling the MCP tools through the host tool catalog, degrading to `grep`/`glob`/`read` on failure without retries and exposing aggregated counters. `src/model-router.mjs` shares the read-only query and mutating tool lists so read-only agents never receive mutating CBM tools.
 3. When `extensions.frontend.enabled` is true, CruzNess registers one frontend
    agent, cached skills from `skills-lock.json`, and MCPs through the OpenCode plugin SDK. When false,
    it registers none of the optional package. External frontend skills download

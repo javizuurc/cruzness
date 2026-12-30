@@ -39,13 +39,17 @@ export default {
     // Start heavy imports now so they overlap with config/skills I/O.
     contextModePromise = import("context-mode");
     const configModule = import("../src/cruzness-config.mjs");
+    const codebaseMemoryModule = import("../src/codebase-memory.mjs");
     const directory = context.location?.directory;
-    const [, config, skills] = await Promise.all([
+    const [, config, skills, codebaseMemory] = await Promise.all([
       configModule.then(({ registerCruznessMcpServers }) => registerCruznessMcpServers(context)),
       directory
         ? configModule.then(({ readCruznessConfig }) => readCruznessConfig(directory))
         : undefined,
       readSkills(path.join(root, "skills")),
+      codebaseMemoryModule.then(({ registerCodebaseMemoryLifecycle }) =>
+        registerCodebaseMemoryLifecycle(context, { directory }),
+      ),
     ]);
     // Overlap heavy router and bundled-plugin imports with other startup I/O.
     if (config?.router.enabled) import("opencode-model-router/server.ts").catch(() => {});
@@ -145,6 +149,13 @@ export default {
       }
       await cleanupModelRouter?.();
       await cleanupBundledPlugins?.();
+      const stats = codebaseMemory.stats;
+      if (stats.connectionErrors || stats.indexFailed || stats.coverageGaps) {
+        console.warn(
+          `CruzNess Codebase Memory: ${stats.indexSucceeded} indexed, ${stats.indexFailed} failed, ` +
+            `${stats.connectionErrors} connection errors, ${stats.coverageGaps} coverage gaps`,
+        );
+      }
     };
   },
 };

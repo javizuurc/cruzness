@@ -2,13 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadExtensionPackages } from "./extensions.mjs";
-
-const graphQueries = [
-  "codebase-memory_search_graph",
-  "codebase-memory_get_file_outline",
-  "codebase-memory_get_code_snippet",
-  "codebase-memory_trace_path",
-];
+import { graphMutations, graphQueries } from "./codebase-memory.mjs";
 
 function generated(body, key) {
   const hash = createHash("sha256").update(body).digest("hex");
@@ -473,11 +467,12 @@ export async function registerModelRouter(context, { enabled, overrides }, exten
       }
       agent.permissions = [
         ...(rules ?? []),
+        ...graphMutations.map((action) => ({ action, resource: "*", effect: "deny" })),
         { action: "skill", resource: "ponytail*", effect: "deny" },
       ];
       agent.system = [
         agent.system,
-        "Use grep for literals, glob for paths and read for known files. For structure, use graph search, outline, snippets and trace_path when available. Fall back to native reads.",
+        "Use grep for literals, glob for paths and read for known files. For structure, use graph search, outline, snippets and trace_path when available. Do not call codebase-memory_list_projects, index_status, index_repository or check_index_coverage; CruzNess manages indexing. Fall back to native reads.",
       ]
         .filter(Boolean)
         .join("\n");

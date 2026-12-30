@@ -41,7 +41,7 @@
   },
   "scripts": {
     "test": "node --test \"tests/*.test.mjs\" \"tests/telemetry/*.test.mjs\"",
-    "test:unit": "node --test \"tests/cruzness-config.test.mjs\" \"tests/model-router.test.mjs\" \"tests/chats-prune.test.mjs\" \"tests/extensions.test.mjs\" \"tests/metrics.test.mjs\" \"tests/benchmark.test.mjs\" \"tests/benchmark-report.test.mjs\" \"tests/benchmark-docs.test.mjs\" \"tests/setup-development.test.mjs\" \"tests/bundled-plugins.test.mjs\" \"tests/skill-files.test.mjs\" \"tests/skills-registry.test.mjs\" \"tests/harness-benchmark.test.mjs\" \"tests/sonar-local.test.mjs\" \"tests/telemetry/*.test.mjs\"",
+    "test:unit": "node --test \"tests/codebase-memory.test.mjs\" \"tests/cruzness-config.test.mjs\" \"tests/model-router.test.mjs\" \"tests/chats-prune.test.mjs\" \"tests/extensions.test.mjs\" \"tests/metrics.test.mjs\" \"tests/benchmark.test.mjs\" \"tests/benchmark-report.test.mjs\" \"tests/benchmark-docs.test.mjs\" \"tests/setup-development.test.mjs\" \"tests/bundled-plugins.test.mjs\" \"tests/skill-files.test.mjs\" \"tests/skills-registry.test.mjs\" \"tests/harness-benchmark.test.mjs\" \"tests/sonar-local.test.mjs\" \"tests/telemetry/*.test.mjs\"",
     "test:integration": "node --test \"tests/opencode-isolated.test.mjs\" \"tests/security-opencode.test.mjs\" \"tests/harness.test.mjs\" \"tests/plugin-activation.test.mjs\"",
     "test:smoke": "node --test \"tests/smoke.test.mjs\"",
     "test:telemetry": "node --test \"tests/telemetry/*.test.mjs\"",

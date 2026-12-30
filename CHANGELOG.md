@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## Unreleased
+
+- Pin `codebase-memory-mcp` to a controlled version and orchestrate its lifecycle per session: resolve the real checkout root (monorepos and worktrees), create or verify the index through the host tool catalog, degrade to native tools without retry loops, keep aggregated counters, and restrict read-only agents to graph queries (#47).
+
 ## 2.3.0 — 2026-12-29
 
 - Add redacted, aggregated outcome signals (completion, retries and post-hoc corrections with sample size `n`) to telemetry reports and `/telemetry`, without storing prompts or payloads (#37).

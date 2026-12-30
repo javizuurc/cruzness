@@ -5,6 +5,7 @@ import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/pr
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
+import { graphMutations, graphQueries } from "../src/codebase-memory.mjs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { it } from "node:test";
@@ -261,11 +262,8 @@ it(
               "glob",
               "context7_query-docs",
               "context7_resolve-library-id",
-              "codebase-memory_search_graph",
-              "codebase-memory_get_code_snippet",
-              "codebase-memory_get_file_outline",
-              "codebase-memory_trace_path",
               "ctx_search",
+              ...graphQueries,
             ]) {
               assert.equal(effect(action), "allow", action);
             }
@@ -274,10 +272,9 @@ it(
               "execute",
               "edit",
               "subagent",
-              "codebase-memory_index_repository",
-              "codebase-memory_delete_project",
               "ctx_execute",
               "context7_other",
+              ...graphMutations,
             ]) {
               assert.equal(effect(action), "deny", action);
             }

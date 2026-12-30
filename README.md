@@ -124,6 +124,18 @@ To load the Desktop integration, install the plugin globally. The preference sti
 The plugin also registers CruzNess's MCP servers, so projects only need to load the plugin; server definitions stay with the harness.
 The GitHub MCP reads `GITHUB_PERSONAL_ACCESS_TOKEN` from the OpenCode process environment. It stays disabled when that variable is unset. CruzNess does not read tokens from project files.
 
+### Codebase Memory integration
+
+CruzNess registers `codebase-memory-mcp` at a pinned version (`codebaseMemoryVersion` in `src/codebase-memory.mjs`, currently `0.13.0`) so installs are reproducible without a global CBM install. Update policy: bump that constant only after checking the upstream changelog and running the test suite; never switch back to an unpinned `npx -y codebase-memory-mcp`. CruzNess never writes the user's global CBM configuration.
+
+For each session, `src/codebase-memory.mjs` resolves the real project root from the session directory using Git toplevel (subdirectories of monorepos and linked worktrees each resolve to their own checkout) with a local-project fallback for non-Git trees. It refuses broad roots (`/`, `$HOME`, parent directories such as `/home`) and injects a deterministic, root-derived CBM project name so worktrees never share or confuse graphs.
+
+The plugin drives the lifecycle itself through the host tool catalog on the first context hook of each session: `list_projects` → match by canonical `root_path` → reuse a fresh index or run `index_repository` with the resolved `repo_path`, `name`, `index_worktree: true`, `async: true`, `mode: "full"` and poll with `status: true` → inject the ready project name so agents use the graph directly. Indexing is serialized per checkout root, so concurrent sessions on the same worktree never start duplicate jobs, while distinct worktrees keep separate projects. On a connection or indexing failure CruzNess stops trying for that session, injects a `grep`/`glob`/`read` fallback instruction and blocks retry loops. The agent is instructed not to call `index_repository` or `check_index_coverage`; `check_index_coverage` still detects gaps on demand and the exploration policy says when to read the source.
+
+Tool hooks keep aggregated counters only (tool usage, index starts/successes/reuses/failures, connection errors, coverage gaps), with no paths or code; error counts are reported once on plugin cleanup. MCP registration never overwrites a server entry the user already configured.
+
+All 13 read-only CBM graph queries are available to read-only agents; the 4 mutating tools (`index_repository`, `delete_project`, `ingest_traces`, `manage_adr`) stay denied by default and require explicit user authorization. `skills/efficient-exploration/SKILL.md` maps exploration intent to the right tool and defines when to trust the graph versus the source.
+
 ### Model router (optional)
 
 CruzNess includes the [opencode-model-router](https://github.com/marco-jardim/opencode-model-router)

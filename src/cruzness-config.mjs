@@ -2,6 +2,7 @@ import { open } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
 import { loadExtensionPackages } from "./extensions.mjs";
+import { codebaseMemoryVersion } from "./codebase-memory.mjs";
 
 const mcpServers = {
   context7: {
@@ -15,7 +16,7 @@ const mcpServers = {
   },
   "codebase-memory": {
     type: "local",
-    command: ["npx", "-y", "codebase-memory-mcp"],
+    command: ["npx", "-y", `codebase-memory-mcp@${codebaseMemoryVersion}`],
   },
   mermaid: {
     type: "local",
@@ -36,6 +37,7 @@ export function registerCruznessMcpServers(context, environment = process.env) {
 
   return context.mcp.transform((editor) => {
     for (const [name, config] of Object.entries(servers)) {
+      if (editor.get?.(name)) continue;
       editor.set(name, config);
     }
   });

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { readCruznessConfig, registerCruznessMcpServers } from "../src/cruzness-config.mjs";
+import { codebaseMemoryVersion } from "../src/codebase-memory.mjs";
 
 async function scratchDirectory() {
   const parent = path.join(tmpdir(), "opencode");
@@ -38,6 +39,27 @@ describe("CruzNess project configuration", () => {
       oauth: false,
       headers: { Authorization: "Bearer test-token" },
     });
+    assert.deepEqual(servers.get("codebase-memory"), {
+      type: "local",
+      command: ["npx", "-y", `codebase-memory-mcp@${codebaseMemoryVersion}`],
+    });
+    assert.match(codebaseMemoryVersion, /^\d+\.\d+\.\d+$/);
+  });
+
+  it("preserves an existing user-defined MCP server configuration", async () => {
+    const existing = { type: "local", command: ["node", "custom-mcp.js"] };
+    const servers = new Map([["codebase-memory", existing]]);
+    await registerCruznessMcpServers({
+      mcp: {
+        transform: async (callback) =>
+          callback({
+            get: (name) => servers.get(name),
+            set: (name, config) => servers.set(name, config),
+          }),
+      },
+    });
+    assert.equal(servers.get("codebase-memory"), existing);
+    assert.equal(servers.has("context7"), true);
   });
 
   it("disables GitHub MCP when its token is unavailable", async () => {
