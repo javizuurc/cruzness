@@ -5,10 +5,10 @@ import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/pr
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
+import { graphMutations, graphQueries } from "../src/codebase-memory.mjs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { it } from "node:test";
-import { inspectIsolatedOpenCode } from "./fixtures/isolated-opencode.mjs";
 
 const require = createRequire(import.meta.url);
 const executable = process.platform === "win32" ? "opencode.exe" : "opencode";
@@ -123,8 +123,13 @@ it(
         OPENCODE_DISABLE_DEFAULT_PLUGINS: "1",
         OPENCODE_DISABLE_MODELS_FETCH: "1",
       });
-      const inspect = (pluginId) =>
-        inspectIsolatedOpenCode({ cwd: root, env, executable, pluginId });
+      const run = (...args) =>
+        execFileSync(executable, [...args, "--standalone"], {
+          cwd: root,
+          env,
+          encoding: "utf8",
+          timeout: 20_000,
+        });
       const log = () =>
         readFile(path.join(root, "data", "opencode", "log", "opencode.log"), "utf8").catch(
           () => "",
@@ -133,7 +138,8 @@ it(
       await t.test("registers the optional package through the plugin SDK", async () => {
         await writeConfig(true);
 
-        const { agents } = await inspect("cruzness.extension-fixture");
+        const agents = JSON.parse(run("debug", "agents"));
+        run("mcp", "list");
         const mcps = await probe("fixture-mcp.json", {});
         const permissions = agents.find(({ id }) => id === "frontend/frontend").permissions;
         const allows = (rules, action) =>
@@ -185,7 +191,7 @@ it(
         await rm(path.join(root, "fixture-agents.json"), { force: true });
         await writeConfig(false);
 
-        const { agents } = await inspect("cruzness.extension-fixture");
+        const agents = JSON.parse(run("debug", "agents"));
         assert.deepEqual(await probe("fixture-skills.json", []), []);
         assert.ok(!agents.some(({ id }) => id.startsWith("frontend/")));
         await assert.rejects(readdir(path.join(root, ".cruzness/cache/extensions/frontend")), {
@@ -244,7 +250,7 @@ it(
               ],
               { cwd: root, env },
             );
-            const { agents } = await inspect("router-fixture");
+            const agents = JSON.parse(run("debug", "agents"));
             for (const tier of tiers) {
               const agent = agents.find(({ id }) => id === tier);
               assert.equal(agent?.model?.providerID, "fixture");
@@ -261,11 +267,8 @@ it(
               "glob",
               "context7_query-docs",
               "context7_resolve-library-id",
-              "codebase-memory_search_graph",
-              "codebase-memory_get_code_snippet",
-              "codebase-memory_get_file_outline",
-              "codebase-memory_trace_path",
               "ctx_search",
+              ...graphQueries,
             ]) {
               assert.equal(effect(action), "allow", action);
             }
@@ -274,10 +277,9 @@ it(
               "execute",
               "edit",
               "subagent",
-              "codebase-memory_index_repository",
-              "codebase-memory_delete_project",
               "ctx_execute",
               "context7_other",
+              ...graphMutations,
             ]) {
               assert.equal(effect(action), "deny", action);
             }
@@ -292,13 +294,7 @@ it(
               single: "review",
               batch: ["review", "implement"],
               invalid: "invalid",
-              selected: [
-                "fixture/fast",
-                "fixture/medium",
-                "fixture/medium",
-                "fixture/heavy",
-                "fixture/heavy",
-              ],
+              selected: ["fixture/fast", "fixture/medium", "fixture/heavy", "fixture/heavy"],
             });
           } finally {
             await rm(fixture);
@@ -319,7 +315,8 @@ it(
             },
           }),
         );
-        const { agents } = await inspect("cruzness.extension-fixture");
+        run("mcp", "list");
+        const agents = JSON.parse(run("debug", "agents"));
         assert.ok(!agents.some(({ id }) => id.startsWith("frontend/")));
         assert.equal(await probe("fixture-mcp.json", null), null);
       });

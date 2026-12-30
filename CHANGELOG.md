@@ -2,14 +2,7 @@
 
 ## Unreleased
 
-## 2.3.0 — 2026-12-29
-
-- Add redacted, aggregated outcome signals (completion, retries and post-hoc corrections with sample size `n`) to telemetry reports and `/telemetry`, without storing prompts or payloads (#37).
-- Distinguish explicit zero cost and `cacheWrite` from missing data with coverage counts and `N/D`, and document `cacheWrite = 0` and monetary-savings comparisons (#38).
-- Show per-tool error rate and daily error evolution with `n` per cell in the telemetry tools report, and document the redacted error-cause analysis and tool-catalog review (#39, #41).
-- Publish the controlled codebase-memory before/after benchmark harness and results (`n=9` per arm), and update decision #2 to ADJUST/keep TRIAL without claiming token savings (#40).
-- Target OpenCode 2.7 and Model Router 2.18, remove the stale `webfetch` allowlist entry and legacy Desktop GUI adapter, rely on OpenCode's built-in session-completion notifications, and adopt the router's Anthropic cost data and one-level delegation enforcement (legacy `chats.notifications` remains accepted but is ignored).
-- Avoid eager `@opencode/plugin`, Context Mode and config imports during module evaluation, and parallelize independent startup registrations to cut plugin cold activation time on OpenCode 2.7 (#35, #43).
+- Pin `codebase-memory-mcp` to a controlled version and orchestrate its lifecycle per session: resolve the real checkout root (monorepos and worktrees), inject the index/coverage/reuse protocol, degrade to native tools without retry loops, keep aggregated counters, and restrict read-only agents to graph queries (issue #47).
 
 ## 2.2.0 — 2026-12-20
 

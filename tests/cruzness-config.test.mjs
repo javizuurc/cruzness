@@ -3,7 +3,13 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { onTaskCompletion, taskCompletionPreferences } from "../plugin/gui-experimental.cjs";
+import {
+  onTaskCompletion as onTaskCompletionEsm,
+  taskCompletionPreferences as taskCompletionPreferencesEsm,
+} from "../src/task-completion.mjs";
 import { readCruznessConfig, registerCruznessMcpServers } from "../src/cruzness-config.mjs";
+import { codebaseMemoryVersion } from "../src/codebase-memory.mjs";
 
 async function scratchDirectory() {
   const parent = path.join(tmpdir(), "opencode");
@@ -38,6 +44,27 @@ describe("CruzNess project configuration", () => {
       oauth: false,
       headers: { Authorization: "Bearer test-token" },
     });
+    assert.deepEqual(servers.get("codebase-memory"), {
+      type: "local",
+      command: ["npx", "-y", `codebase-memory-mcp@${codebaseMemoryVersion}`],
+    });
+    assert.match(codebaseMemoryVersion, /^\d+\.\d+\.\d+$/);
+  });
+
+  it("preserves an existing user-defined MCP server configuration", async () => {
+    const existing = { type: "local", command: ["node", "custom-mcp.js"] };
+    const servers = new Map([["codebase-memory", existing]]);
+    await registerCruznessMcpServers({
+      mcp: {
+        transform: async (callback) =>
+          callback({
+            get: (name) => servers.get(name),
+            set: (name, config) => servers.set(name, config),
+          }),
+      },
+    });
+    assert.equal(servers.get("codebase-memory"), existing);
+    assert.equal(servers.has("context7"), true);
   });
 
   it("disables GitHub MCP when its token is unavailable", async () => {
@@ -77,7 +104,7 @@ describe("CruzNess project configuration", () => {
     }
   });
 
-  it("defaults the legacy notification field to false when the local file is absent", async () => {
+  it("defaults task-completion notifications to disabled when the local file is absent", async () => {
     const directory = await scratchDirectory();
     try {
       const { chats, router, extensions, development } = await readCruznessConfig(directory);
@@ -95,7 +122,7 @@ describe("CruzNess project configuration", () => {
     }
   });
 
-  it("reads project preferences from the local YAML file", async () => {
+  it("reads task completion preferences from the local YAML file", async () => {
     const directory = await scratchDirectory();
     try {
       const example = await readFile(new URL("../cruzness.yml.example", import.meta.url), "utf8");
@@ -103,7 +130,7 @@ describe("CruzNess project configuration", () => {
 
       const { chats, development } = await readCruznessConfig(directory);
       assert.deepEqual(chats, {
-        notifications: false,
+        notifications: true,
         delete_days: 30,
         telemetry: "off",
         telemetry_days: 30,
@@ -347,7 +374,7 @@ describe("CruzNess project configuration", () => {
     }
   });
 
-  it("validates the deprecated chat notification preference for compatibility", async () => {
+  it("rejects a non-boolean chat notification preference", async () => {
     const directory = await scratchDirectory();
     try {
       await writeFile(path.join(directory, "cruzness.yml"), "chats:\n  notifications: yes\n");
@@ -357,7 +384,7 @@ describe("CruzNess project configuration", () => {
     }
   });
 
-  it("rejects unsupported chat keys and legacy root keys", async () => {
+  it("rejects unsupported chat keys and the legacy notifications mapping", async () => {
     const directory = await scratchDirectory();
     try {
       await writeFile(
@@ -368,14 +395,14 @@ describe("CruzNess project configuration", () => {
         readCruznessConfig(directory),
         /chats\.sound is not supported \(only notifications, delete_days, telemetry, telemetry_days\)/,
       );
-      for (const [key, message] of [
-        ["notifications", /notifications are now controlled by OpenCode/],
-        ["frontend_mcp", /replaced by frontendTools/],
-        ["frontendTools", /moved to extensions\.frontend\.tools/],
-      ]) {
-        await writeFile(path.join(directory, "cruzness.yml"), `${key}:\n  task_complete: true\n`);
-        await assert.rejects(readCruznessConfig(directory), message);
-      }
+      await writeFile(
+        path.join(directory, "cruzness.yml"),
+        "notifications:\n  task_complete: true\n",
+      );
+      await assert.rejects(
+        readCruznessConfig(directory),
+        /notifications moved under chats\.notifications/,
+      );
       await writeFile(path.join(directory, "cruzness.yml"), "chats: true\n");
       await assert.rejects(readCruznessConfig(directory), /chats must be a YAML mapping/);
     } finally {
@@ -485,5 +512,91 @@ describe("CruzNess project configuration", () => {
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+
+  it("uses the completed task's project preference and stops notifying on unload", async () => {
+    const enabled = { directory: path.resolve("enabled") };
+    const disabled = { directory: path.resolve("disabled") };
+    const events = new Map();
+    const notifications = [];
+    const lookedUpLocations = [];
+    const data = {
+      on(event, callback) {
+        events.set(event, callback);
+        return () => events.delete(event);
+      },
+    };
+    let finishLookup;
+    const client = {
+      rpc(definition) {
+        assert.equal(definition, taskCompletionPreferences);
+        return {
+          taskComplete: (_, { location }) => {
+            lookedUpLocations.push(location);
+            return new Promise((resolve) => {
+              finishLookup = (enabled) => resolve({ enabled });
+            });
+          },
+        };
+      },
+    };
+
+    const stop = onTaskCompletion(
+      data,
+      () => client,
+      (notification) => notifications.push(notification),
+    );
+    const completed = events.get("session.execution.succeeded");
+    const quietTask = completed({ location: disabled });
+    finishLookup(false);
+    await quietTask;
+    assert.deepEqual(notifications, []);
+
+    const loudTask = completed({ location: enabled });
+    finishLookup(true);
+    await loudTask;
+    assert.deepEqual(notifications, [{ title: "CruzNess", message: "Task completed" }]);
+
+    const pendingTask = completed({ location: enabled });
+    stop();
+    finishLookup(true);
+    await pendingTask;
+    assert.equal(notifications.length, 1);
+    assert.equal(events.size, 0);
+    assert.deepEqual(lookedUpLocations, [disabled, enabled, enabled]);
+  });
+
+  it("runs the ESM task-completion handler without the GUI CommonJS adapter", async () => {
+    let completed;
+    let stopped = false;
+    const notifications = [];
+    const data = {
+      on(event, callback) {
+        assert.equal(event, "session.execution.succeeded");
+        completed = callback;
+        return () => {
+          stopped = true;
+        };
+      },
+    };
+    const client = {
+      rpc(definition) {
+        assert.equal(definition, taskCompletionPreferencesEsm);
+        return { taskComplete: async () => ({ enabled: true }) };
+      },
+    };
+
+    const stop = onTaskCompletionEsm(
+      data,
+      () => client,
+      (notification) => {
+        notifications.push(notification);
+      },
+    );
+    await completed({ location: { directory: path.resolve("project") } });
+
+    assert.deepEqual(notifications, [{ title: "CruzNess", message: "Task completed" }]);
+    stop();
+    assert.equal(stopped, true);
   });
 });

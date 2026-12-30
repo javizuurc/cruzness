@@ -2,6 +2,7 @@ import { open } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
 import { loadExtensionPackages } from "./extensions.mjs";
+import { codebaseMemoryVersion } from "./codebase-memory.mjs";
 
 const mcpServers = {
   context7: {
@@ -15,7 +16,7 @@ const mcpServers = {
   },
   "codebase-memory": {
     type: "local",
-    command: ["npx", "-y", "codebase-memory-mcp"],
+    command: ["npx", "-y", `codebase-memory-mcp@${codebaseMemoryVersion}`],
   },
   mermaid: {
     type: "local",
@@ -36,6 +37,7 @@ export function registerCruznessMcpServers(context, environment = process.env) {
 
   return context.mcp.transform((editor) => {
     for (const [name, config] of Object.entries(servers)) {
+      if (editor.get?.(name)) continue;
       editor.set(name, config);
     }
   });
@@ -133,7 +135,6 @@ function normalizeChats(chats) {
     }
   }
 
-  // Keep the old field readable so existing project configs still load.
   const notifications = boolean(chats.notifications ?? false, "chats.notifications");
   const deleteDays = chats.delete_days ?? null;
   if (deleteDays !== null && (!Number.isInteger(deleteDays) || deleteDays < 1)) {
@@ -259,7 +260,7 @@ async function normalizeExtensions(config, directory) {
 }
 
 const legacyKeys = Object.entries({
-  notifications: "notifications are now controlled by OpenCode",
+  notifications: "notifications moved under chats.notifications",
   frontend_mcp: "frontend_mcp was replaced by frontendTools (rol -> servidor/definicion)",
   frontendTools: "frontendTools moved to extensions.frontend.tools",
 });

@@ -73,7 +73,7 @@ A simplified view of the folder structure.
 - `plugin/index.js` and `plugin/tui.js`: npm package entry points; the server
   entry loads the bundled Context Mode and Ponytail plugins;
   registers MCPs, skills, and enabled extensions, while the TUI part handles
-  optional router status and telemetry.
+  notifications and optional router status.
 - `src/model-router.mjs`: splits `router.overrides` into project and trusted
   settings. On load it syncs only the project JSONC file and, when enabled,
   loads `opencode-model-router/server.ts`. Extension agents use `mode: all`,
@@ -227,7 +227,7 @@ A package without external skills needs no `REGISTRY.md` or `skills-lock.json`.
 CruzNess has no standalone runtime. Execution behaviour belongs to OpenCode; its installed npm plugin reads the current project's `cruzness.yml` and applies supported preferences.
 
 1. Developer installs the npm plugin globally or adds it to one project's OpenCode config, then creates that project's `cruzness.yml` from `cruzness.yml.example`.
-2. OpenCode loads the CruzNess package; the plugin registers its MCP servers and base skills from the package, then reads the local YAML.
+2. OpenCode loads the CruzNess package; the plugin registers its MCP servers and base skills from the package, then reads the local YAML. `src/codebase-memory.mjs` pins the `codebase-memory-mcp` version, resolves the active checkout root per session (git toplevel, monorepo subdirectories and distinct linked worktrees; broad roots refused), and drives the `list_projects` → match by canonical `root_path` → `index_status`/`index_repository` (async/status/full, serialized per checkout) → reuse protocol by calling the MCP tools through the host tool catalog, degrading to `grep`/`glob`/`read` on failure without retries and exposing aggregated counters. `src/model-router.mjs` shares the read-only query and mutating tool lists so read-only agents never receive mutating CBM tools.
 3. When `extensions.frontend.enabled` is true, CruzNess registers one frontend
    agent, cached skills from `skills-lock.json`, and MCPs through the OpenCode plugin SDK. When false,
    it registers none of the optional package. External frontend skills download

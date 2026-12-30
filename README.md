@@ -14,7 +14,7 @@ Start from the same setup across repositories instead of configuring each one fr
 - Context Mode and Ponytail are included and loaded by default.
 - MCP servers configured and distributed by the CruzNess plugin.
 - Base skills (`find-skills`, `security-review`, `skill-*`, doc design, work-unit commits) registered by the plugin, so the baseline reads them without copying files.
-- Native OpenCode notifications for completed sessions.
+- Local OpenCode plugin for project notification preferences.
 - Optional frontend package (one agent for UI, SEO and analytics, MCPs and skills), off unless enabled.
 - Optional security package (appsec + pentest agents, MCPs, skills), off unless enabled.
 - Optional deploy package (CI + release agents, GitHub Actions reads, Dokploy, skills), off unless enabled.
@@ -102,16 +102,17 @@ Structure and data flow: [ARCHITECTURE](ARCHITECTURE.md).
 
 ## Configuration
 
-`cruzness.yml` holds project-level CruzNess preferences. It is ignored by Git; start by copying `cruzness.yml.example`. Use JSON-compatible YAML up to 1 MiB.
+`cruzness.yml` holds project-level CruzNess preferences. It is ignored by Git; start by copying `cruzness.yml.example`. Use JSON-compatible YAML up to 1 MiB. `chats.notifications` enables or disables CruzNess task-completion alerts in both OpenCode Desktop and the TUI:
 
 ```yaml
 chats:
+  notifications: true
   delete_days: 30
   # telemetry: basic      # off (default) | basic | advanced
   # telemetry_days: 30
 ```
 
-OpenCode 2.7 provides session-completion notifications. Configure them in OpenCode; CruzNess no longer emits duplicate alerts. Existing `chats.notifications` values are accepted for compatibility but ignored.
+With `notifications: true`, CruzNess shows a system notification when the client is in the background after a successful task and never plays a sound. `false` turns off CruzNess notifications in both clients; OpenCode's built-in alerts have their own settings.
 
 `chats.delete_days` keeps chat hygiene: on startup the plugin deletes sessions of the current project older than that many days, always preserving pinned sessions. It is retention, not a full wipe, and it never touches the context-mode store. Omit it or set it to `null` to disable pruning.
 
@@ -124,6 +125,18 @@ To load the Desktop integration, install the plugin globally. The preference sti
 The plugin also registers CruzNess's MCP servers, so projects only need to load the plugin; server definitions stay with the harness.
 The GitHub MCP reads `GITHUB_PERSONAL_ACCESS_TOKEN` from the OpenCode process environment. It stays disabled when that variable is unset. CruzNess does not read tokens from project files.
 
+### Codebase Memory integration
+
+CruzNess registers `codebase-memory-mcp` at a pinned version (`codebaseMemoryVersion` in `src/codebase-memory.mjs`, currently `0.13.0`) so installs are reproducible without a global CBM install. Update policy: bump that constant only after checking the upstream changelog and running the test suite; never switch back to an unpinned `npx -y codebase-memory-mcp`. CruzNess never writes the user's global CBM configuration.
+
+For each session, `src/codebase-memory.mjs` resolves the real project root from the session directory using Git toplevel (subdirectories of monorepos and linked worktrees each resolve to their own checkout) with a local-project fallback for non-Git trees. It refuses broad roots (`/`, `$HOME`, parent directories such as `/home`) and injects a deterministic, root-derived CBM project name so worktrees never share or confuse graphs.
+
+The plugin drives the lifecycle itself through the host tool catalog on the first context hook of each session: `list_projects` → match by canonical `root_path` → reuse a fresh index or run `index_repository` with the resolved `repo_path`, `name`, `index_worktree: true`, `async: true`, `mode: "full"` and poll with `status: true` → inject the ready project name so agents use the graph directly. Indexing is serialized per checkout root, so concurrent sessions on the same worktree never start duplicate jobs, while distinct worktrees keep separate projects. On a connection or indexing failure CruzNess stops trying for that session, injects a `grep`/`glob`/`read` fallback instruction and blocks retry loops. The agent is instructed not to call `index_repository` or `check_index_coverage`; `check_index_coverage` still detects gaps on demand and the exploration policy says when to read the source.
+
+Tool hooks keep aggregated counters only (tool usage, index starts/successes/reuses/failures, connection errors, coverage gaps), with no paths or code; error counts are reported once on plugin cleanup. MCP registration never overwrites a server entry the user already configured.
+
+All 13 read-only CBM graph queries are available to read-only agents; the 4 mutating tools (`index_repository`, `delete_project`, `ingest_traces`, `manage_adr`) stay denied by default and require explicit user authorization. `skills/efficient-exploration/SKILL.md` maps exploration intent to the right tool and defines when to trust the graph versus the source.
+
 ### Model router (optional)
 
 CruzNess includes the [opencode-model-router](https://github.com/marco-jardim/opencode-model-router)
@@ -134,9 +147,6 @@ Use `/direct Review the migration` to skip tier routing for one message, includi
 tool continuations. Only `explore` may be delegated during that turn. With the
 router enabled, normal exploration uses `fast` instead. `/bypass on` lasts until
 you turn it off with `/bypass off`.
-
-With Model Router 2.18 on OpenCode 2, subagents are limited to one delegation
-level by default; the router now enforces this limit instead of only warning.
 
 The router replaces the bundled `efficient-exploration` skill. `fast` skips
 Ponytail and can use native reads, Context7 when available, `ctx_search` and

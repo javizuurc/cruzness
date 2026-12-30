@@ -23,6 +23,7 @@ import {
   specialistRouting,
   syncRouterOverrides,
 } from "../src/model-router.mjs";
+import { graphMutations, graphQueries } from "../src/codebase-memory.mjs";
 
 async function project(t) {
   const directory = await mkdtemp(path.join(tmpdir(), "cruzness-router-"));
@@ -121,6 +122,23 @@ test("keeps extension models dynamic and preserves unrelated user tiers", async 
     permissions.findLast(({ action }) => action === "codebase-memory_trace_path").effect,
     "deny",
   );
+  // Query-only allow rules are inserted after the default deny; explicit user
+  // restrictions later in the list still win.
+  const allowIndex = permissions.findIndex(
+    ({ action, effect }) => action === graphQueries[0] && effect === "allow",
+  );
+  assert.ok(allowIndex > 0);
+  for (const [index, action] of graphQueries.entries()) {
+    assert.equal(permissions[allowIndex + index].action, action);
+    assert.equal(permissions[allowIndex + index].effect, "allow");
+  }
+  assert.equal(
+    permissions.findLast(({ action }) => action === "codebase-memory_trace_path").effect,
+    "deny",
+  );
+  for (const action of graphMutations) {
+    assert.equal(permissions.findLast((rule) => rule.action === action).effect, "deny", action);
+  }
   const overrides = {
     subagentTiers: {
       "security/appsec": "fast",
@@ -158,7 +176,6 @@ test("delegates by task, refreshes presets and restricts fast specialist tools",
     lookup,
     uncertain: { ...lookup, confidence: 0.5 },
     edit: { ...lookup, needs: ["edit"] },
-    web: { ...lookup, needs: ["web"] },
     risky: { ...lookup, risk: "high" },
     debug: { ...lookup, class: "debug", scope: "multi" },
   };
@@ -182,7 +199,6 @@ test("delegates by task, refreshes presets and restricts fast specialist tools",
   assert.equal(await delegate("lookup"), "test/fast");
   assert.equal(await delegate("uncertain"), "test/medium");
   assert.equal(await delegate("edit", "child"), "test/medium");
-  assert.equal(await delegate("web"), "test/medium");
   assert.equal(await delegate("risky"), "test/heavy#high");
   assert.equal(await delegate("debug"), "test/heavy#high");
   const parent = {
@@ -201,16 +217,14 @@ test("delegates by task, refreshes presets and restricts fast specialist tools",
     system: [],
     tools: {
       read: {},
-      webfetch: {},
-      websearch: {},
-      skill: {},
-      execute: {},
       edit: {},
+      execute: {},
       custom_mutation: {},
+      ...Object.fromEntries([...graphQueries, ...graphMutations].map((name) => [name, {}])),
     },
   };
   await hooks.context(request);
-  assert.deepEqual(Object.keys(request.tools), ["read", "websearch", "skill"]);
+  assert.deepEqual(Object.keys(request.tools), ["read", ...graphQueries]);
   await assert.rejects(before({ agent, tool: "edit", sessionID: "child" }), /Read-only/);
   child.model.id = "medium";
   await before({ agent, tool: "edit", sessionID: "child" });
