@@ -100,6 +100,14 @@ The timer records which setup was measured and requires the same project root an
 
 Structure and data flow: [ARCHITECTURE](ARCHITECTURE.md).
 
+### Startup time (OpenCode 2.7)
+
+OpenCode 2.7 aborts `opencode debug agents --standalone` and `opencode models --standalone` if no plugin is active after 5 s (`PluginsNotLoadedError` / `No plugins were active`). `node --test tests/plugin-activation.test.mjs` measures the time from `msg="loading plugin"` in the server log to `state: active` for `cruzness` in `/api/plugin`, calibrating against a no-op plugin to separate host cost from Cruzness overhead. In this environment: host baseline ~3.4 s, Cruzness ~4.5 s (overhead ~1.0 s); `setup()` itself takes ~0.4 s with default settings and ~1.7 s with `router.enabled: true`.
+
+Cruzness avoids eager `@opencode/plugin`, `context-mode`, and YAML/config imports at module evaluation (~2.8 s saved on cold start), parallelizes independent registrations, and overlaps router startup with skills and hooks; `opencode-model-router/server.ts` is imported only when `router.enabled: true`.
+
+The remaining budget is largely host-side: database migrations, file watchers, and location services run before `setup()` and can consume 4–5 s on their own, in which case even a no-op plugin exceeds the 5 s limit. Upstream fix: start the 5 s countdown after plugin activation begins, or make it configurable.
+
 ## Configuration
 
 `cruzness.yml` holds project-level CruzNess preferences. It is ignored by Git; start by copying `cruzness.yml.example`. Use JSON-compatible YAML up to 1 MiB.
@@ -113,11 +121,17 @@ chats:
 
 OpenCode 2.7 provides session-completion notifications. Configure them in OpenCode; CruzNess no longer emits duplicate alerts. Existing `chats.notifications` values are accepted for compatibility but ignored.
 
-`chats.delete_days` keeps chat hygiene: on startup the plugin deletes sessions of the current project older than that many days, always preserving pinned sessions. It is retention, not a full wipe, and it never touches the context-mode store. Omit it or set it to `null` to disable pruning.
+`chats.delete_days` keeps chat hygiene: the maintenance job deletes sessions of the current project older than that many days on startup and its periodic schedule, always preserving pinned sessions. It is retention, not a full wipe, and it never touches the context-mode store. Omit it or set it to `null` to disable pruning.
 
 `chats.telemetry` enables local telemetry: `off` by default, `basic` for aggregated usage, or `advanced` for per-call detail, session-scoped target hashes, and inventory snapshots. `chats.telemetry_days` (1–365, default 30) is its retention and is independent from `chats.delete_days`: pruning chats never deletes telemetry, and pruning telemetry never deletes chats. Project and session identifiers are salted hashes; the salt stays in the same local directory. When OpenCode emits its local usage events, Cruzness also records per-step token counts and USD cost; reports show `N/D`, never zero, when a source is unavailable. Inspect it with `npm run telemetry -- summary --period 7d` (also `status`, `tools`, `agents`, `efficiency`, `compare`, `export`, `clear`) or, inside OpenCode, `/telemetry [status|summary|usage|agents|tools|skills|mcp|extensions|sessions|cost|efficiency|compare] [period]`. `export` and `clear` remain CLI-only because they write or delete files. Full reference: [docs/telemetry.md](docs/telemetry.md).
 
 With telemetry enabled, Cruzness records tool usage and, at the context hook, the tool names visible at that point, with session, agent, model, and timestamp metadata. Records append to daily `telemetry-usage-*.jsonl` files (and `telemetry-events-*.jsonl` in `advanced`) under `cruzness/observability/` in OpenCode's global config directory (`~/.config/opencode`, or the directory set by `OPENCODE_CONFIG_DIR`/`XDG_CONFIG_HOME`), so no project repository tracks them. They contain no prompts, schemas, arguments, command text, file paths, or tool results. The hook snapshot is the registered tool catalog at CruzNess's place in hook order, before OpenCode applies permission rules and other later transforms; it can include tools the model never received. Legacy `tool-usage.jsonl` and `tool-inventory.jsonl` files are kept as history and are still read by `npm run report:tool-usage`.
+
+### Maintenance
+
+`maintenance` runs chat pruning, heartbeat reporting, and closed-task Git cleanup on startup and every `interval_minutes` (default 60). Task checks stay idle until `tasks_file` is configured; start with `dry_run: true` to report planned actions without modifying tasks, chats, or Git resources, then disable dry-run once the rules are validated. Heartbeat reporting flags tasks past `heartbeat_timeout_minutes` (measuring from `lastHeartbeat`, or `startedAt` when absent) but never terminates them. Closed-task Git cleanup respects `closed_retention_days`, rechecks status and ownership immediately before cleanup, and requires a clean worktree and a branch fully merged into its base; protected or checked-out branches are never removed. It uses no force operations and never modifies remote branches.
+
+Set `tasks_file` to a JSON task inventory (an array or `{ "tasks": [...] }`) whose entries contain `id`, `status`, `startedAt`, `lastHeartbeat`, `closedAt`, `worktrees`, and `branches`. Each run reports flagged tasks, removed or proposed resources, skips, and errors.
 
 To load the Desktop integration, install the plugin globally. The preference still comes from each project's `cruzness.yml`.
 

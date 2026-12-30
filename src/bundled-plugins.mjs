@@ -33,10 +33,22 @@ export async function registerBundledPlugins(context, plugins) {
     }
   }
 
-  const cleanups = [];
-  for (const plugin of plugins) {
-    const cleanup = await plugin.setup(context);
-    if (typeof cleanup === "function") cleanups.push(cleanup);
+  const setups = await Promise.allSettled(
+    plugins.map(async (plugin) => plugin.setup(context)),
+  );
+  const cleanups = setups.flatMap((setup) =>
+    setup.status === "fulfilled" && typeof setup.value === "function" ? [setup.value] : [],
+  );
+  const failedSetup = setups.find((setup) => setup.status === "rejected");
+  if (failedSetup) {
+    for (const cleanup of cleanups.reverse()) {
+      try {
+        await cleanup();
+      } catch {
+        // Continue rollback and preserve the original setup error.
+      }
+    }
+    throw failedSetup.reason;
   }
   return async () => {
     for (const cleanup of cleanups.reverse()) await cleanup();

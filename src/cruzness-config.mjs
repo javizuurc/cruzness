@@ -117,6 +117,86 @@ function boolean(value, key) {
   return value;
 }
 
+function safeBranch(value, key) {
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    /\s|\.{2}|^-|@\{|\.lock$|^[/]|[/]$|[/]{2}/u.test(value)
+  ) {
+    throw new TypeError(`${key} must be a non-empty safe branch name`);
+  }
+  return value;
+}
+
+function normalizeMaintenance(maintenance) {
+  mapping(maintenance, "maintenance");
+  const allowed = [
+    "enabled",
+    "interval_minutes",
+    "run_on_startup",
+    "dry_run",
+    "heartbeat_timeout_minutes",
+    "closed_retention_days",
+    "default_base",
+    "protected_branches",
+    "tasks_file",
+    "closed_states",
+  ];
+  for (const key of Object.keys(maintenance)) {
+    if (!allowed.includes(key)) throw new TypeError(`maintenance.${key} is not supported`);
+  }
+  const integer = (key, fallback, min, max) => {
+    const value = maintenance[key] ?? fallback;
+    if (!Number.isInteger(value) || value < min || value > max) {
+      throw new TypeError(`maintenance.${key} must be an integer between ${min} and ${max}`);
+    }
+    return value;
+  };
+  const protectedBranches = maintenance.protected_branches ?? ["main", "master", "develop"];
+  if (!Array.isArray(protectedBranches)) {
+    throw new TypeError("maintenance.protected_branches must be an array of safe branch names");
+  }
+  const closedStates = maintenance.closed_states ?? [
+    "closed",
+    "completed",
+    "done",
+    "failed",
+    "cancelled",
+    "canceled",
+  ];
+  if (
+    !Array.isArray(closedStates) ||
+    closedStates.some(
+      (state) =>
+        typeof state !== "string" ||
+        state.trim() === "" ||
+        [...state].some(
+          (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
+        ),
+    )
+  ) {
+    throw new TypeError("maintenance.closed_states must be an array of non-empty safe strings");
+  }
+  const tasksFile = maintenance.tasks_file ?? null;
+  if (tasksFile !== null && (typeof tasksFile !== "string" || tasksFile.trim() === "")) {
+    throw new TypeError("maintenance.tasks_file must be a non-empty string or null");
+  }
+  return {
+    enabled: boolean(maintenance.enabled ?? true, "maintenance.enabled"),
+    interval_minutes: integer("interval_minutes", 60, 1, 1440),
+    run_on_startup: boolean(maintenance.run_on_startup ?? true, "maintenance.run_on_startup"),
+    dry_run: boolean(maintenance.dry_run ?? false, "maintenance.dry_run"),
+    heartbeat_timeout_minutes: integer("heartbeat_timeout_minutes", 30, 1, 1440),
+    closed_retention_days: integer("closed_retention_days", 7, 1, 365),
+    default_base: safeBranch(maintenance.default_base ?? "main", "maintenance.default_base"),
+    protected_branches: protectedBranches.map((branch, index) =>
+      safeBranch(branch, `maintenance.protected_branches[${index}]`),
+    ),
+    tasks_file: tasksFile,
+    closed_states: closedStates,
+  };
+}
+
 function model(value, key) {
   if (typeof value !== "string" || !/^[^\s/]+\/[^\s]+$/.test(value)) {
     throw new TypeError(`${key} must be a 'provider/model' string`);
@@ -278,6 +358,7 @@ export async function readCruznessConfig(directory) {
   const chats = normalizeChats(config.chats ?? {});
   const router = normalizeRouter(config.router ?? {});
   const extensions = await normalizeExtensions(config, directory);
+  const maintenance = normalizeMaintenance(config.maintenance ?? {});
   const development = config.development ?? null;
   if (development !== null) {
     mapping(development, "development");
@@ -286,5 +367,5 @@ export async function readCruznessConfig(directory) {
     }
   }
 
-  return { chats, router, extensions, development };
+  return { chats, router, extensions, development, maintenance };
 }

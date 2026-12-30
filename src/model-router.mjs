@@ -408,8 +408,10 @@ export async function registerModelRouter(context, { enabled, overrides }, exten
       await specialistClassifier(context.location.directory),
     );
   }
-  const { default: router } = await import("opencode-model-router/server.ts");
-  await syncRouterOverrides(context.location.directory, overrides);
+  const [{ default: router }] = await Promise.all([
+    import("opencode-model-router/server.ts"),
+    syncRouterOverrides(context.location.directory, overrides),
+  ]);
   await context.command.transform((editor) => {
     editor.add({
       name: "direct",

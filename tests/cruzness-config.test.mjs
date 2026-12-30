@@ -112,10 +112,71 @@ describe("CruzNess project configuration", () => {
       assert.equal(router.enabled, false);
       assert.ok(Object.values(extensions).every(({ enabled }) => !enabled));
       assert.equal(development, null);
+      assert.deepEqual((await readCruznessConfig(directory)).maintenance, {
+        enabled: true,
+        interval_minutes: 60,
+        run_on_startup: true,
+        dry_run: false,
+        heartbeat_timeout_minutes: 30,
+        closed_retention_days: 7,
+        default_base: "main",
+        protected_branches: ["main", "master", "develop"],
+        tasks_file: null,
+        closed_states: ["closed", "completed", "done", "failed", "cancelled", "canceled"],
+      });
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
   });
+
+  it("reads maintenance settings and rejects invalid values and unknown keys", async (t) => {
+    const directory = await scratchDirectory();
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const file = path.join(directory, "cruzness.yml");
+    await writeFile(
+      file,
+      `maintenance:
+  enabled: false
+  interval_minutes: 15
+  run_on_startup: false
+  dry_run: true
+  heartbeat_timeout_minutes: 10
+  closed_retention_days: 14
+  default_base: release/next
+  protected_branches: [main, release/stable]
+  tasks_file: ./tasks.json
+  closed_states: [closed, archived]
+`,
+    );
+    assert.deepEqual((await readCruznessConfig(directory)).maintenance, {
+      enabled: false,
+      interval_minutes: 15,
+      run_on_startup: false,
+      dry_run: true,
+      heartbeat_timeout_minutes: 10,
+      closed_retention_days: 14,
+      default_base: "release/next",
+      protected_branches: ["main", "release/stable"],
+      tasks_file: "./tasks.json",
+      closed_states: ["closed", "archived"],
+    });
+    for (const maintenance of [
+      { interval_minutes: 0 },
+      { interval_minutes: 1441 },
+      { closed_retention_days: 0 },
+      { closed_retention_days: 366 },
+      { dry_run: "yes" },
+      { protected_branches: "main" },
+      { protected_branches: ["bad branch"] },
+      { tasks_file: "" },
+      { closed_states: [""] },
+      { unexpected: true },
+    ]) {
+      await writeFile(file, JSON.stringify({ maintenance }));
+      await assert.rejects(readCruznessConfig(directory), /maintenance\./);
+    }
+  });
+
 
   it("reads project preferences from the local YAML file", async () => {
     const directory = await scratchDirectory();

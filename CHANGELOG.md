@@ -21,7 +21,6 @@
 - Record token usage and USD cost from OpenCode usage events, report missing values as `N/D`, and prune telemetry per project with a global size budget.
 - Prefer enabled specialists when delegating, apply the router's local rules on each delegation including follow-ups, and ignore stale `subagentTiers` overrides for enabled specialists.
 - Add the chrome-devtools MCP to the frontend extension.
-- Add the AutoFA security evaluation workflow and the prompt-injection eval corpus.
 
 ## 2.1.0 — 2026-12-17
 
