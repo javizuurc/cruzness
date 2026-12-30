@@ -33,9 +33,7 @@ export async function registerBundledPlugins(context, plugins) {
     }
   }
 
-  const setups = await Promise.allSettled(
-    plugins.map(async (plugin) => plugin.setup(context)),
-  );
+  const setups = await Promise.allSettled(plugins.map(async (plugin) => plugin.setup(context)));
   const cleanups = setups.flatMap((setup) =>
     setup.status === "fulfilled" && typeof setup.value === "function" ? [setup.value] : [],
   );

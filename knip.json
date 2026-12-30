@@ -1,5 +1,5 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["extensions/*/extension.mjs!"],
+  "entry": ["extensions/*/extension.mjs!", "extensions/frontend/google-trends/public/app.js"],
   "ignoreBinaries": ["opencode"]
 }
