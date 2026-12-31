@@ -1,0 +1,81 @@
+:root {
+  color-scheme: light dark;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+body {
+  margin: 0;
+  background: Canvas;
+  color: CanvasText;
+}
+main {
+  max-width: 900px;
+  margin: auto;
+  padding: 1.5rem;
+}
+form {
+  display: grid;
+  gap: 0.8rem;
+}
+input,
+select,
+button {
+  font: inherit;
+  padding: 0.55rem;
+}
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.options label {
+  display: grid;
+  gap: 0.25rem;
+}
+button {
+  width: fit-content;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid #3578d4;
+  outline-offset: 3px;
+}
+#chart-wrap {
+  overflow-x: auto;
+}
+svg {
+  display: block;
+  width: 100%;
+  min-width: 480px;
+  height: auto;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 1rem;
+}
+th,
+td {
+  padding: 0.45rem;
+  border-bottom: 1px solid #8888;
+  text-align: left;
+}
+@media (max-width: 520px) {
+  main {
+    padding: 1rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}

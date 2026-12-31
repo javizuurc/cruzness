@@ -141,3 +141,9 @@ pareados) vive en su entorno y no se commitea:
 
 `.agents/skills/` estÃ¡ ignorado por Git porque es salida generada. Una skill
 propia del proyecto va en `skills/` (raÃ­z) o se aÃ±ade al baseline.
+
+## Vista de Google Trends
+
+Inicia la vista local con `node extensions/frontend/google-trends/server.mjs` o, tras instalar CruzNess, `npx cruzness-google-trends`. Abre `http://127.0.0.1:4310`; puedes cambiar el puerto con `PORT` o `--port`.
+
+La consulta usa endpoints de widgets no oficiales y no documentados de Google Trends. No requiere clave API ni ofrece SLA; puede sufrir límites de peticiones, respuestas 403 o cambios incompatibles. Requiere internet saliente. Los valores 0–100 son relativos al pico del periodo y zona elegidos, no volumen absoluto de búsquedas. Se admiten hasta cinco términos y la integración puede dejar de funcionar si Google modifica esos endpoints.
