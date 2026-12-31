@@ -237,6 +237,67 @@ test("legacy frontend tool groups remain aliases for the frontend agent", () => 
   );
 });
 
+test("frontend defaults to managed blood-browser and keeps Chromium servers opt-in", () => {
+  const servers = frontend.normalize();
+  const server = (name) => servers.find(({ name: serverName }) => serverName === name).config;
+  const browser = server("blood-browser");
+  assert.equal(browser.type, "local");
+  assert.equal(browser.disabled, false);
+  assert.equal(browser.command[0], "node");
+  assert.match(browser.command[1], /blood-browser\.mjs$/);
+  assert.deepEqual(JSON.parse(browser.command[2]), {
+    backend: "npx",
+    command: ["npx"],
+    version: "0.1.14",
+  });
+  assert.equal(server("playwright").disabled, true);
+  assert.equal(server("chrome-devtools").disabled, true);
+  const alternatives = frontend.normalize({
+    "blood-browser": { disabled: true },
+    playwright: { enabled: true },
+    "chrome-devtools": { disabled: false },
+  });
+  const actions = frontend.agentPermissions(alternatives).frontend.map(({ action }) => action);
+  assert.ok(actions.includes("playwright_*") && actions.includes("chrome-devtools_*"));
+  assert.ok(!actions.includes("blood-browser_*"));
+  assert.ok(
+    frontend.agentPermissions(servers).frontend.some(({ action }) => action === "blood-browser_*"),
+  );
+
+  const override = frontend
+    .normalize({
+      "blood-browser": { enabled: false, backend: "local", command: ["bb"], port: 4321 },
+    })
+    .find(({ name }) => name === "blood-browser").config;
+  assert.equal(override.disabled, true);
+  assert.ok(
+    !frontend
+      .agentPermissions(frontend.normalize({ "blood-browser": { enabled: false } }))
+      .frontend.some(({ action }) => action === "blood-browser_*"),
+  );
+  assert.deepEqual(JSON.parse(override.command[2]), {
+    backend: "local",
+    command: ["bb"],
+    version: "0.1.14",
+    port: 4321,
+  });
+  for (const invalid of [
+    { enabled: "yes" },
+    { enabled: true, disabled: true },
+    { backend: "remote" },
+    { version: "latest" },
+    { port: 0 },
+    { port: 65536 },
+    { command: [] },
+    { extra: true },
+  ]) {
+    assert.throws(
+      () => frontend.normalize({ "blood-browser": invalid }),
+      /extensions\.frontend\.blood-browser/,
+    );
+  }
+});
+
 test("grants exact MCP actions and keeps custom servers isolated by role", () => {
   const permissions = extension.agentPermissions(
     extension.normalize({ tools: { [secondRole]: custom } }),
