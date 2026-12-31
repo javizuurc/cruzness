@@ -1,7 +1,6 @@
 import ponytail from "@dietrichgebert/ponytail";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { pruneChats } from "../src/chats-prune.mjs";
 import { createTaskSource } from "../src/maintenance/tasks.mjs";
 import { startMaintenance } from "../src/maintenance.mjs";
 import { registerModelRouter } from "../src/model-router.mjs";
@@ -133,11 +132,6 @@ export default {
         console.warn("CruzNess could not prune telemetry", error);
       });
     }
-    // Retention only: old sessions of this project, never pinned, never the
-    // context-mode store. Best effort so a prune failure never breaks load.
-    pruneChats({ directory, deleteDays: config.chats.delete_days }).catch((error) => {
-      console.warn("CruzNess could not prune old chats", error);
-    });
     const maintenance = startMaintenance({
       directory,
       maintenance: config.maintenance,
