@@ -108,10 +108,16 @@ test("failed inventory save rolls back both Git resources and allows retry", asy
   const { directory, git } = await scratchRepo();
   t.after(() => rm(directory, { recursive: true, force: true }));
   const options = { directory, tasksFile: "inventory/tasks.json", id: "retry" };
-  await assert.rejects(startTask(options), { code: "ENOENT" });
+  const file = path.join(directory, options.tasksFile);
+  const runGit = async (cwd, args) => {
+    const result = await execFileAsync("git", args, { cwd });
+    if (args.includes("add")) await mkdir(file);
+    return result;
+  };
+  await assert.rejects(startTask({ ...options, runGit }), /rename/);
   assert.doesNotMatch((await git(["worktree", "list"])).stdout, /retry/);
   assert.equal((await git(["branch", "--list", "task/retry"])).stdout, "");
-  await mkdir(path.join(directory, "inventory"));
+  await rm(file, { recursive: true });
   assert.equal((await startTask(options)).status, "active");
 });
 
@@ -123,10 +129,23 @@ test("overlapping updates replace the inventory without modifying the old file",
   const original = JSON.stringify([{ id: "one", status: "active" }]);
   await writeFile(file, original);
   await link(file, path.join(directory, "snapshot"));
-  const versions = await Promise.all([heartbeatTask(options), closeTask(options)]);
+  const [heartbeat, closed] = await Promise.all([heartbeatTask(options), closeTask(options)]);
   assert.equal(await readFile(path.join(directory, "snapshot"), "utf8"), original);
   const [published] = JSON.parse(await readFile(file, "utf8"));
-  assert.ok(versions.some((task) => JSON.stringify(task) === JSON.stringify(published)));
+  assert.equal(published.lastHeartbeat, heartbeat.lastHeartbeat);
+  assert.equal(published.closedAt, closed.closedAt);
+  assert.equal(published.status, "closed");
+});
+
+test("parallel CLI starts preserve both task records", async (t) => {
+  const { directory } = await scratchRepo();
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const ids = ["first", "second"];
+  await Promise.all(
+    ids.map((id) => execFileAsync(process.execPath, [cli, "start", id], { cwd: directory })),
+  );
+  const tasks = await readTaskInventory(directory, tasksFile);
+  assert.deepEqual(tasks.map((task) => task.id).sort(), ids);
 });
 
 test("task producer validates ids and rejects duplicate or missing tasks", async () => {

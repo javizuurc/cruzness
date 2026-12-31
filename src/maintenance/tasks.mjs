@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import path, { resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { safeBranch } from "./git-cleanup.mjs";
 
@@ -34,7 +35,26 @@ export async function readTaskInventory(directory, tasksFile) {
   return (await loadInventory(directory, tasksFile)).tasks;
 }
 
-// shortcut: last-writer-wins updates; add file locking if concurrent starters share a tasks_file.
+async function withInventoryLock(file, operation) {
+  const lock = `${file}.lock`;
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    try {
+      await mkdir(lock);
+      break;
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${lock}`);
+      await delay(50);
+    }
+  }
+  try {
+    return await operation();
+  } finally {
+    await rmdir(lock);
+  }
+}
+
 async function loadInventory(directory, tasksFile, allowMissing = false) {
   const file = resolve(directory, tasksFile);
   let raw = '{"tasks":[]}';
@@ -59,13 +79,15 @@ async function saveInventory(file, doc) {
 
 async function updateTask(directory, tasksFile, id, update) {
   if (!safeId(id)) throw new TypeError("task id must be a safe single path segment");
-  const { file, doc, tasks } = await loadInventory(directory, tasksFile);
-  const index = tasks.findIndex((task) => task.id === id);
-  if (index < 0) throw new Error(`task ${id} not found`);
-  const updated = update({ ...tasks[index] });
-  tasks[index] = updated;
-  await saveInventory(file, doc);
-  return updated;
+  return withInventoryLock(resolve(directory, tasksFile), async () => {
+    const { file, doc, tasks } = await loadInventory(directory, tasksFile);
+    const index = tasks.findIndex((task) => task.id === id);
+    if (index < 0) throw new Error(`task ${id} not found`);
+    const updated = update({ ...tasks[index] });
+    tasks[index] = updated;
+    await saveInventory(file, doc);
+    return updated;
+  });
 }
 
 export async function startTask({
@@ -81,40 +103,47 @@ export async function startTask({
   if (!safeBranch(base)) throw new TypeError("base branch is not safe");
   const branch = `task/${id}`;
   const repo = (await runGit(directory, ["rev-parse", "--show-toplevel"])).stdout.trim();
-  const { file, doc, tasks } = await loadInventory(directory, tasksFile, true);
-  const index = tasks.findIndex((task) => task.id === id);
-  const existing = index < 0 ? null : tasks[index];
-  const status = String(existing?.status ?? "").toLowerCase();
-  if (existing && !closedStates.some((state) => state.toLowerCase() === status)) {
-    throw new Error(`task ${id} is already active`);
-  }
-  const worktreePath = path.join(repo, ".cruzness", "worktrees", id);
-  await runGit(repo, ["-C", repo, "worktree", "add", "-b", branch, "--", worktreePath, base]);
-  const startedAt = new Date(now).toISOString();
-  const task = {
-    ...existing,
-    id,
-    status: "active",
-    startedAt,
-    lastHeartbeat: startedAt,
-    closedAt: null,
-    worktrees: [{ path: worktreePath, repository: repo }],
-    branches: [{ name: branch, base, repository: repo }],
-  };
-  if (existing) tasks[index] = task;
-  else tasks.push(task);
-  try {
-    await saveInventory(file, doc);
-  } catch (error) {
-    try {
-      await runGit(repo, ["worktree", "remove", "--", worktreePath]);
-      await runGit(repo, ["branch", "-d", "--", branch]);
-    } catch (rollback) {
-      throw new AggregateError([error, rollback], `Failed to save ${file} and roll back ${branch}`);
+  const inventory = resolve(directory, tasksFile);
+  await mkdir(path.dirname(inventory), { recursive: true });
+  return withInventoryLock(inventory, async () => {
+    const { file, doc, tasks } = await loadInventory(directory, tasksFile, true);
+    const index = tasks.findIndex((task) => task.id === id);
+    const existing = index < 0 ? null : tasks[index];
+    const status = String(existing?.status ?? "").toLowerCase();
+    if (existing && !closedStates.some((state) => state.toLowerCase() === status)) {
+      throw new Error(`task ${id} is already active`);
     }
-    throw error;
-  }
-  return task;
+    const worktreePath = path.join(repo, ".cruzness", "worktrees", id);
+    await runGit(repo, ["-C", repo, "worktree", "add", "-b", branch, "--", worktreePath, base]);
+    const startedAt = new Date(now).toISOString();
+    const task = {
+      ...existing,
+      id,
+      status: "active",
+      startedAt,
+      lastHeartbeat: startedAt,
+      closedAt: null,
+      worktrees: [{ path: worktreePath, repository: repo }],
+      branches: [{ name: branch, base, repository: repo }],
+    };
+    if (existing) tasks[index] = task;
+    else tasks.push(task);
+    try {
+      await saveInventory(file, doc);
+    } catch (error) {
+      try {
+        await runGit(repo, ["worktree", "remove", "--", worktreePath]);
+        await runGit(repo, ["branch", "-d", "--", branch]);
+      } catch (rollback) {
+        throw new AggregateError(
+          [error, rollback],
+          `Failed to save ${file} and roll back ${branch}`,
+        );
+      }
+      throw error;
+    }
+    return task;
+  });
 }
 
 export function heartbeatTask({ directory, tasksFile, id, now = Date.now() }) {

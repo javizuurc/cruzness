@@ -133,6 +133,8 @@ With telemetry enabled, Cruzness records tool usage and, at the context hook, th
 
 Set `tasks_file` to a JSON task inventory (an array or `{ "tasks": [...] }`) whose entries contain `id`, `status`, `startedAt`, `lastHeartbeat`, `closedAt`, `worktrees`, and `branches`. `cruzness-tasks` (or `npm run tasks --`) is the built-in producer: `start <id>` creates `.cruzness/worktrees/<id>` and branch `task/<id>` from `maintenance.default_base` (overridable with `--base`) and writes the task entry; `heartbeat <id>` refreshes `lastHeartbeat`; `close <id>` sets `status` and `closedAt` so the cleanup check can reclaim the worktree and merged branch after `closed_retention_days`. Use `--directory <path>` to target another checkout. Ignore `.cruzness/worktrees/` and the inventory file in Git. Each run reports flagged tasks, removed or proposed resources, skips, and errors.
 
+Concurrent `cruzness-tasks` commands take turns updating the same inventory. Each waits up to 10 seconds for the `<tasks_file>.lock` directory to disappear. If a process crashes and leaves the directory behind, verify that no writer is running before removing the empty directory with `rmdir`.
+
 To load the Desktop integration, install the plugin globally. The preference still comes from each project's `cruzness.yml`.
 
 The plugin also registers CruzNess's MCP servers, so projects only need to load the plugin; server definitions stay with the harness.

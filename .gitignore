@@ -17,6 +17,7 @@ node_modules/
 /.cruzness/observability/
 /.cruzness/tasks.json
 /.cruzness/tasks.json.*.tmp
+/.cruzness/tasks.json.lock/
 /.cruzness/worktrees/
 # User-installed skills.
 /.agents/skills/
