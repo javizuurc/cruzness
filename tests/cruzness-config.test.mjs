@@ -177,7 +177,6 @@ describe("CruzNess project configuration", () => {
     }
   });
 
-
   it("reads project preferences from the local YAML file", async () => {
     const directory = await scratchDirectory();
     try {
