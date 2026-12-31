@@ -1,12 +1,21 @@
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { execFile } from "node:child_process";
+import { readFile, writeFile } from "node:fs/promises";
+import path, { resolve } from "node:path";
+import { promisify } from "node:util";
+import { safeBranch } from "./git-cleanup.mjs";
 
-export async function readTaskInventory(directory, tasksFile) {
-  if (typeof tasksFile !== "string" || tasksFile.trim() === "") {
-    throw new TypeError("tasksFile must be a non-empty path");
-  }
-  const file = await readFile(resolve(directory, tasksFile), "utf8");
-  const value = JSON.parse(file);
+const execFileAsync = promisify(execFile);
+const defaultRunGit = (cwd, args) => execFileAsync("git", args, { cwd });
+const defaultClosedStates = ["closed", "completed", "done", "failed", "cancelled", "canceled"];
+const safeId = (id) =>
+  typeof id === "string" &&
+  /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(id) &&
+  !id.includes("..") &&
+  !id.endsWith(".") &&
+  !id.endsWith(".lock");
+
+export function parseTaskInventory(text) {
+  const value = JSON.parse(text);
   const tasks = Array.isArray(value) ? value : value?.tasks;
   if (
     !Array.isArray(tasks) ||
@@ -15,6 +24,100 @@ export async function readTaskInventory(directory, tasksFile) {
     throw new TypeError("task inventory must be an array of tasks with string ids");
   }
   return tasks;
+}
+
+export async function readTaskInventory(directory, tasksFile) {
+  if (typeof tasksFile !== "string" || tasksFile.trim() === "") {
+    throw new TypeError("tasksFile must be a non-empty path");
+  }
+  return parseTaskInventory(await readFile(resolve(directory, tasksFile), "utf8"));
+}
+
+// shortcut: last-writer-wins updates; add file locking if concurrent starters share a tasks_file.
+async function loadInventory(directory, tasksFile, allowMissing = false) {
+  const file = resolve(directory, tasksFile);
+  let raw = '{"tasks":[]}';
+  try {
+    raw = await readFile(file, "utf8");
+  } catch (error) {
+    if (!(allowMissing && error.code === "ENOENT")) throw error;
+  }
+  return { file, doc: JSON.parse(raw), tasks: parseTaskInventory(raw) };
+}
+
+async function saveInventory(file, doc, tasks) {
+  const next = Array.isArray(doc) ? tasks : { ...doc, tasks };
+  await writeFile(file, `${JSON.stringify(next, null, 2)}\n`);
+}
+
+async function updateTask(directory, tasksFile, id, update) {
+  if (!safeId(id)) throw new TypeError("task id must be a safe single path segment");
+  const { file, doc, tasks } = await loadInventory(directory, tasksFile);
+  const index = tasks.findIndex((task) => task.id === id);
+  if (index < 0) throw new Error(`task ${id} not found`);
+  const updated = update({ ...tasks[index] });
+  tasks[index] = updated;
+  await saveInventory(file, doc, tasks);
+  return updated;
+}
+
+export async function startTask({
+  directory,
+  tasksFile,
+  id,
+  base = "main",
+  closedStates = defaultClosedStates,
+  runGit = defaultRunGit,
+  now = Date.now(),
+}) {
+  if (!safeId(id)) throw new TypeError("task id must be a safe single path segment");
+  if (!safeBranch(base)) throw new TypeError("base branch is not safe");
+  const branch = `task/${id}`;
+  const repo = (await runGit(directory, ["rev-parse", "--show-toplevel"])).stdout.trim();
+  const { file, doc, tasks } = await loadInventory(directory, tasksFile, true);
+  const index = tasks.findIndex((task) => task.id === id);
+  const existing = index < 0 ? null : tasks[index];
+  if (existing && !closedStates.includes(String(existing.status ?? "").toLowerCase())) {
+    throw new Error(`task ${id} is already active`);
+  }
+  const worktreePath = path.join(repo, ".cruzness", "worktrees", id);
+  await runGit(repo, ["-C", repo, "worktree", "add", "-b", branch, "--", worktreePath, base]);
+  const startedAt = new Date(now).toISOString();
+  const task = {
+    ...existing,
+    id,
+    status: "active",
+    startedAt,
+    lastHeartbeat: startedAt,
+    closedAt: null,
+    worktrees: [{ path: worktreePath, repository: repo }],
+    branches: [{ name: branch, base, repository: repo }],
+  };
+  if (existing) tasks[index] = task;
+  else tasks.push(task);
+  try {
+    await saveInventory(file, doc, tasks);
+  } catch (error) {
+    // Never leave an untracked worktree behind if the inventory write failed.
+    await runGit(repo, ["-C", repo, "worktree", "remove", "--", worktreePath]).catch(() => {});
+    throw error;
+  }
+  return task;
+}
+
+export function heartbeatTask({ directory, tasksFile, id, now = Date.now() }) {
+  return updateTask(directory, tasksFile, id, (task) => ({
+    ...task,
+    lastHeartbeat: new Date(now).toISOString(),
+  }));
+}
+
+export function closeTask({ directory, tasksFile, id, status = "closed", now = Date.now() }) {
+  return updateTask(directory, tasksFile, id, (task) => ({
+    ...task,
+    status,
+    closedAt: new Date(now).toISOString(),
+  }));
 }
 
 export function createTaskSource({ directory, tasksFile, listTasks, getTask }) {

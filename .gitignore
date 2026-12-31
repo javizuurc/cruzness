@@ -15,6 +15,8 @@ node_modules/
 # Runtime skill cache managed by CruzNess; removed when its extension is disabled.
 /.cruzness/cache/
 /.cruzness/observability/
+/.cruzness/tasks.json
+/.cruzness/worktrees/
 # User-installed skills.
 /.agents/skills/
 # local ODD task documents
