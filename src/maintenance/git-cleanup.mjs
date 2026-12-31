@@ -33,7 +33,7 @@ const resources = (task, key, field) =>
 const closedSince = (task) =>
   timestamp(task.closedAt) ?? timestamp(task.updatedAt) ?? timestamp(task.lastHeartbeat);
 const active = (task, states) => !states.includes(String(task?.status ?? "").toLowerCase());
-const safeBranch = (name) =>
+export const safeBranch = (name) =>
   typeof name === "string" &&
   !!name &&
   !name.startsWith("-") &&

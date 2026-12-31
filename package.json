@@ -10,6 +10,7 @@
     "cruzness-google-trends": "./extensions/frontend/google-trends/server.mjs",
     "cruzness-setup-development": "./scripts/setup-development.mjs",
     "cruzness-setup-router": "./scripts/setup-router.mjs",
+    "cruzness-tasks": "./scripts/tasks.mjs",
     "cruzness-telemetry": "./scripts/metrics/telemetry/cli.mjs"
   },
   "files": [
@@ -18,6 +19,7 @@
     "skills/",
     "scripts/setup-development.mjs",
     "scripts/setup-router.mjs",
+    "scripts/tasks.mjs",
     "scripts/skills-registry.mjs",
     "scripts/metrics/telemetry/",
     "scripts/sonar/",
@@ -43,7 +45,7 @@
   },
   "scripts": {
     "test": "node --test \"tests/*.test.mjs\" \"tests/telemetry/*.test.mjs\"",
-    "test:unit": "node --test \"tests/codebase-memory.test.mjs\" \"tests/maintenance.test.mjs\" \"tests/cruzness-config.test.mjs\" \"tests/model-router.test.mjs\" \"tests/chats-prune.test.mjs\" \"tests/extensions.test.mjs\" \"tests/metrics.test.mjs\" \"tests/benchmark.test.mjs\" \"tests/benchmark-report.test.mjs\" \"tests/benchmark-docs.test.mjs\" \"tests/setup-development.test.mjs\" \"tests/bundled-plugins.test.mjs\" \"tests/skill-files.test.mjs\" \"tests/skills-registry.test.mjs\" \"tests/harness-benchmark.test.mjs\" \"tests/sonar-local.test.mjs\" \"tests/telemetry/*.test.mjs\" \"tests/google-trends.test.mjs\"",
+    "test:unit": "node --test \"tests/codebase-memory.test.mjs\" \"tests/maintenance.test.mjs\" \"tests/maintenance-tasks.test.mjs\" \"tests/cruzness-config.test.mjs\" \"tests/model-router.test.mjs\" \"tests/chats-prune.test.mjs\" \"tests/extensions.test.mjs\" \"tests/metrics.test.mjs\" \"tests/benchmark.test.mjs\" \"tests/benchmark-report.test.mjs\" \"tests/benchmark-docs.test.mjs\" \"tests/setup-development.test.mjs\" \"tests/bundled-plugins.test.mjs\" \"tests/skill-files.test.mjs\" \"tests/skills-registry.test.mjs\" \"tests/harness-benchmark.test.mjs\" \"tests/sonar-local.test.mjs\" \"tests/telemetry/*.test.mjs\" \"tests/google-trends.test.mjs\"",
     "test:integration": "node --test \"tests/opencode-isolated.test.mjs\" \"tests/security-opencode.test.mjs\" \"tests/harness.test.mjs\" \"tests/plugin-activation.test.mjs\"",
     "test:smoke": "node --test \"tests/smoke.test.mjs\"",
     "test:telemetry": "node --test \"tests/telemetry/*.test.mjs\"",
@@ -60,7 +62,8 @@
     "format:check": "oxfmt --check .",
     "prepare": "husky",
     "setup:development": "node scripts/setup-development.mjs",
-    "setup:router": "node scripts/setup-router.mjs"
+    "setup:router": "node scripts/setup-router.mjs",
+    "tasks": "node scripts/tasks.mjs"
   },
   "dependencies": {
     "@dietrichgebert/ponytail": "5.3.3",

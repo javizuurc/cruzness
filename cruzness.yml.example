@@ -48,7 +48,8 @@ development:
 #   heartbeat_timeout_minutes: 30
 #   closed_retention_days: 7
 #   # JSON file of tasks with id/status/startedAt/lastHeartbeat/closedAt/worktrees/branches.
-#   tasks_file: ./cruzness-tasks.json
+#   # Written by `cruzness-tasks start|heartbeat|close <id>` (creates .cruzness/worktrees/<id>).
+#   tasks_file: ./.cruzness/tasks.json
 #   default_base: main
 #   protected_branches: [main, master, develop]
 #   closed_states: [closed, completed, done, failed, cancelled, canceled]
