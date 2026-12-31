@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import path, { resolve } from "node:path";
 import { promisify } from "node:util";
 import { safeBranch } from "./git-cleanup.mjs";
@@ -14,7 +15,7 @@ const safeId = (id) =>
   !id.endsWith(".") &&
   !id.endsWith(".lock");
 
-export function parseTaskInventory(text) {
+function parseTaskInventory(text) {
   const value = JSON.parse(text);
   const tasks = Array.isArray(value) ? value : value?.tasks;
   if (
@@ -23,14 +24,14 @@ export function parseTaskInventory(text) {
   ) {
     throw new TypeError("task inventory must be an array of tasks with string ids");
   }
-  return tasks;
+  return { doc: value, tasks };
 }
 
 export async function readTaskInventory(directory, tasksFile) {
   if (typeof tasksFile !== "string" || tasksFile.trim() === "") {
     throw new TypeError("tasksFile must be a non-empty path");
   }
-  return parseTaskInventory(await readFile(resolve(directory, tasksFile), "utf8"));
+  return (await loadInventory(directory, tasksFile)).tasks;
 }
 
 // shortcut: last-writer-wins updates; add file locking if concurrent starters share a tasks_file.
@@ -42,12 +43,18 @@ async function loadInventory(directory, tasksFile, allowMissing = false) {
   } catch (error) {
     if (!(allowMissing && error.code === "ENOENT")) throw error;
   }
-  return { file, doc: JSON.parse(raw), tasks: parseTaskInventory(raw) };
+  return { file, ...parseTaskInventory(raw) };
 }
 
-async function saveInventory(file, doc, tasks) {
-  const next = Array.isArray(doc) ? tasks : { ...doc, tasks };
-  await writeFile(file, `${JSON.stringify(next, null, 2)}\n`);
+async function saveInventory(file, doc) {
+  const temporary = `${file}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temporary, `${JSON.stringify(doc, null, 2)}\n`, { flag: "wx", mode: 0o600 });
+    await rename(temporary, file);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
+  }
 }
 
 async function updateTask(directory, tasksFile, id, update) {
@@ -57,7 +64,7 @@ async function updateTask(directory, tasksFile, id, update) {
   if (index < 0) throw new Error(`task ${id} not found`);
   const updated = update({ ...tasks[index] });
   tasks[index] = updated;
-  await saveInventory(file, doc, tasks);
+  await saveInventory(file, doc);
   return updated;
 }
 
@@ -77,7 +84,8 @@ export async function startTask({
   const { file, doc, tasks } = await loadInventory(directory, tasksFile, true);
   const index = tasks.findIndex((task) => task.id === id);
   const existing = index < 0 ? null : tasks[index];
-  if (existing && !closedStates.includes(String(existing.status ?? "").toLowerCase())) {
+  const status = String(existing?.status ?? "").toLowerCase();
+  if (existing && !closedStates.some((state) => state.toLowerCase() === status)) {
     throw new Error(`task ${id} is already active`);
   }
   const worktreePath = path.join(repo, ".cruzness", "worktrees", id);
@@ -96,10 +104,14 @@ export async function startTask({
   if (existing) tasks[index] = task;
   else tasks.push(task);
   try {
-    await saveInventory(file, doc, tasks);
+    await saveInventory(file, doc);
   } catch (error) {
-    // Never leave an untracked worktree behind if the inventory write failed.
-    await runGit(repo, ["-C", repo, "worktree", "remove", "--", worktreePath]).catch(() => {});
+    try {
+      await runGit(repo, ["worktree", "remove", "--", worktreePath]);
+      await runGit(repo, ["branch", "-d", "--", branch]);
+    } catch (rollback) {
+      throw new AggregateError([error, rollback], `Failed to save ${file} and roll back ${branch}`);
+    }
     throw error;
   }
   return task;
