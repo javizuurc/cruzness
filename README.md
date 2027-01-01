@@ -308,8 +308,15 @@ CruzNess never runs the setup automatically.
 
 `extensions.frontend.enabled: true` enables one frontend agent for UI, SEO and
 analytics work, its 15 skills from `skills-lock.json` through the OpenCode plugin
-SDK, and starts the bundled `playwright`, `imagetooling` and Storybook MCPs. It is
-off by default. Reload OpenCode after changing the flag. Configure additional
+SDK, and starts the bundled Blood Browser, imagetooling and Storybook MCPs.
+Playwright controls Blood Browser over authenticated CDP without installing Chromium.
+The direct Blood Browser MCP has its own tabs. Chrome DevTools is opt-in.
+Windows users should use a Unix environment such as
+WSL. CruzNess starts Blood Browser on demand, checks its authenticated loopback
+endpoint, restarts it after a crash and stops it when the MCP connection closes.
+See [browser settings](extensions/frontend/README.md#blood-browser) for backend,
+version and port overrides. The package is off by default. Reload OpenCode after changing the flag.
+Configure additional
 frontend MCPs under `extensions.frontend.tools`:
 
 ```yaml
