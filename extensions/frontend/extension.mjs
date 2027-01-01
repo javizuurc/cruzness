@@ -77,10 +77,10 @@ function bloodBrowser(settings = {}, playwrightSettings) {
     backend = "npx",
     version = "0.1.14",
     port,
-    command = backend === "npx" ? ["npx"] : ["blood-browser"],
+    command = backend === "npx" ? ["npx"] : backend === "docker" ? ["docker"] : ["blood-browser"],
   } = settings;
-  if (!["npx", "local"].includes(backend))
-    throw new TypeError(`${label}.backend must be npx or local`);
+  if (!["npx", "local", "docker"].includes(backend))
+    throw new TypeError(`${label}.backend must be npx, local or docker`);
   if (typeof version !== "string" || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) {
     throw new TypeError(`${label}.version must be an exact semver version`);
   }

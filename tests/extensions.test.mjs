@@ -293,6 +293,14 @@ test("frontend defaults to managed blood-browser and Playwright, with Chromium o
     version: "0.1.14",
     port: 4321,
   });
+  const docker = frontend
+    .normalize({ "blood-browser": { backend: "docker" } })
+    .find(({ name }) => name === "blood-browser").config;
+  assert.deepEqual(JSON.parse(docker.command[2]), {
+    backend: "docker",
+    command: ["docker"],
+    version: "0.1.14",
+  });
   const inherited = frontend.normalize({
     "blood-browser": { backend: "local", version: "0.2.0", command: ["bb"], port: 4321 },
   });

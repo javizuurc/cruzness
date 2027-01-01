@@ -95,11 +95,15 @@ extensions:
       # port: 4321 # opcional; debe estar libre, si se omite se asigna automáticamente
 ```
 
-Usa `enabled: false` o `disabled: true` para desactivarlo. `backend` admite `npx` (predeterminado)
-o `local`; `command` es un array de prefijo y por defecto es `["npx"]` para
-`npx` o `["blood-browser"]` para `local`. `version` debe ser exacta y por
-defecto es `0.1.14`. `port` es un entero opcional que debe estar libre; si se
-omite, se elige automáticamente. Este puerto corresponde al MCP directo.
+Usa `enabled: false` o `disabled: true` para desactivarlo. `backend` admite
+`npx` (predeterminado), `local` o `docker`. `command` es un array de prefijo y
+por defecto es `["npx"]`, `["blood-browser"]` o `["docker"]`, respectivamente.
+`version` debe ser exacta y por defecto es `0.1.14`. `port` es un entero
+opcional que debe estar libre; si se omite, se elige automáticamente. Este
+puerto corresponde al MCP directo.
+Usa `backend: docker` en Alpine/musl: ejecuta la imagen oficial versionada,
+requiere Docker CLI y daemon accesibles, publica el MCP solo en `127.0.0.1` y
+elimina el contenedor al cerrar.
 
 Playwright MCP se ejecuta con `npx` y controla otra instancia de Blood Browser
 por CDP autenticado en un puerto automático. Hereda `backend`, `command` y
@@ -112,7 +116,8 @@ reinicios tras un fallo (se pierden las pestañas abiertas) y limpia el proceso
 al cerrar. Las herramientas disponibles son `goto`, `tabs`, `tree` y
 `screenshot`. No reproduce audio ni vídeo y los sitios que bloquean bots pueden
 rechazarlo. Abre solo sitios de confianza en máquinas con secretos. En Windows,
-ejecuta CruzNess dentro de un entorno Unix como WSL.
+ejecuta CruzNess dentro de un entorno Unix como WSL. El backend `npx` necesita
+glibc en Linux; Alpine/musl requiere `backend: docker`.
 
 ### Imagetooling
 

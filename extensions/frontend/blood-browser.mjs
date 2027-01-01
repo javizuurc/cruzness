@@ -24,10 +24,17 @@ async function availablePort() {
 
 function stop() {
   if (!browser) return;
-  const { child, controller, client } = browser;
+  const { child, controller, client, containerName } = browser;
   browser = undefined;
   controller.abort();
   if (client) terminate(client);
+  if (containerName) {
+    const [executable, ...args] = command;
+    const cleanup = spawn(executable, [...args, "rm", "--force", containerName], {
+      stdio: "ignore",
+    });
+    cleanup.once("error", () => {});
+  }
   terminate(child);
 }
 
@@ -85,7 +92,12 @@ async function send(service, message) {
     }
   }
   const response = await post(service, message);
-  if (!response.ok) throw new Error("Blood Browser request failed");
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 1000).replaceAll(service.token, "[redacted]");
+    throw new Error(
+      `Blood Browser request failed with HTTP ${response.status}${detail ? `: ${detail}` : ""}`,
+    );
+  }
   if (response.status === 202) return;
   const reply = await response.json();
   if (message.method === "initialize") {
@@ -102,78 +114,120 @@ async function start() {
   const [executable, ...args] = command;
   if (backend === "npx") args.push("-y", `@context-dot-dev/blood-browser@${version}`);
   const token = randomBytes(32).toString("hex");
-  const child = spawn(
-    executable,
-    [
-      ...args,
-      "serve",
-      playwright ? "--cdp" : "--mcp",
-      "--host",
-      host,
-      "--port",
-      String(selected),
-      ...(playwright ? [] : ["--tools", "goto,tabs,tree,screenshot"]),
-    ],
-    {
-      env: { ...process.env, BLOOD_BROWSER_TOKEN: token },
-      detached: process.platform !== "win32",
-      stdio: "ignore",
-    },
-  );
+  const containerName =
+    backend === "docker" ? `cruzness-blood-browser-${randomBytes(8).toString("hex")}` : undefined;
+  const launchArgs =
+    backend === "docker"
+      ? [
+          ...args,
+          "run",
+          "--rm",
+          "--init",
+          "--name",
+          containerName,
+          "--publish",
+          `127.0.0.1:${selected}:9222`,
+          "--env",
+          "BLOOD_BROWSER_TOKEN",
+          `ghcr.io/context-dot-dev/blood-browser:${version}`,
+          "serve",
+          playwright ? "--cdp" : "--mcp",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "9222",
+          ...(playwright ? [] : ["--tools", "goto,tabs,tree,screenshot"]),
+        ]
+      : [
+          ...args,
+          "serve",
+          playwright ? "--cdp" : "--mcp",
+          "--host",
+          host,
+          "--port",
+          String(selected),
+          ...(playwright ? [] : ["--tools", "goto,tabs,tree,screenshot"]),
+        ];
+  const child = spawn(executable, launchArgs, {
+    env: { ...process.env, BLOOD_BROWSER_TOKEN: token },
+    detached: process.platform !== "win32",
+    stdio: ["ignore", "ignore", "pipe"],
+  });
   const service = {
     child,
     token,
+    stderr: "",
+    containerName,
     url: `http://${host}:${selected}${playwright ? "/json/version" : "/mcp"}`,
     controller: new AbortController(),
   };
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (chunk) => {
+    service.stderr = `${service.stderr}${chunk}`.slice(-2000);
+  });
   browser = service;
-  const exited = () => {
-    if (browser === service) stop();
+  const exited = (error, signal) => {
+    if (browser !== service) return;
+    service.failure =
+      error instanceof Error
+        ? error
+        : new Error(
+            `process exited ${error === null ? `from signal ${signal}` : `with code ${error}`}${
+              service.stderr.trim()
+                ? `: ${service.stderr.trim().replaceAll(token, "[redacted]")}`
+                : ""
+            }`,
+          );
+    stop();
   };
   child.once("error", exited);
   child.once("exit", exited);
   const { signal } = service.controller;
-  for (let attempt = 0; attempt < 300; attempt++) {
-    await delay(100, undefined, { signal });
-    let response;
-    try {
-      response = playwright
-        ? await fetch(service.url, { signal, redirect: "error" })
-        : await post(service, initialize, false);
-    } catch (error) {
-      if (error.cause?.code === "ECONNREFUSED") continue;
-      throw error;
+  try {
+    for (let attempt = 0; attempt < 300; attempt++) {
+      await delay(100, undefined, { signal });
+      let response;
+      try {
+        response = playwright
+          ? await fetch(service.url, { signal, redirect: "error" })
+          : await post(service, initialize, false);
+      } catch (error) {
+        if (["ECONNREFUSED", "ECONNRESET"].includes(error.cause?.code)) continue;
+        throw error;
+      }
+      await response.body?.cancel();
+      if (response.status !== 401) throw new Error("Blood Browser requires authentication");
+      if (playwright) {
+        const authorization = `Bearer ${token}`;
+        const discovery = await fetch(service.url, {
+          signal,
+          redirect: "error",
+          headers: { Authorization: authorization },
+        });
+        const endpoint = new URL((await discovery.json()).webSocketDebuggerUrl);
+        if (endpoint.protocol !== "ws:" || endpoint.host !== `${host}:${selected}`)
+          throw new Error("Unexpected CDP endpoint");
+        const client = spawn(
+          "npx",
+          ["-y", "@playwright/mcp@0.0.88", "--cdp-endpoint", endpoint.href],
+          {
+            env: { ...process.env, PLAYWRIGHT_MCP_CDP_HEADERS: `Authorization: ${authorization}` },
+            detached: process.platform !== "win32",
+            stdio: ["pipe", "pipe", "ignore"],
+          },
+        );
+        service.client = client;
+        service.lines = createInterface({ input: client.stdout })[Symbol.asyncIterator]();
+        client.once("error", exited);
+        client.stdin.once("error", exited);
+        client.once("exit", exited);
+      }
+      return send(service, initialize);
     }
-    await response.body?.cancel();
-    if (response.status !== 401) throw new Error("Blood Browser requires authentication");
-    if (playwright) {
-      const authorization = `Bearer ${token}`;
-      const discovery = await fetch(service.url, {
-        signal,
-        redirect: "error",
-        headers: { Authorization: authorization },
-      });
-      const endpoint = new URL((await discovery.json()).webSocketDebuggerUrl);
-      if (endpoint.protocol !== "ws:" || endpoint.host !== `${host}:${selected}`)
-        throw new Error("Unexpected CDP endpoint");
-      const client = spawn(
-        "npx",
-        ["-y", "@playwright/mcp@0.0.88", "--cdp-endpoint", endpoint.href],
-        {
-          env: { ...process.env, PLAYWRIGHT_MCP_CDP_HEADERS: `Authorization: ${authorization}` },
-          detached: process.platform !== "win32",
-          stdio: ["pipe", "pipe", "ignore"],
-        },
-      );
-      service.client = client;
-      service.lines = createInterface({ input: client.stdout })[Symbol.asyncIterator]();
-      client.once("error", exited);
-      client.stdin.once("error", exited);
-      client.once("exit", exited);
-    }
-    return send(service, initialize);
+    throw new Error("Blood Browser startup timed out");
+  } catch (error) {
+    throw service.failure ?? error;
   }
-  throw new Error("Blood Browser startup timed out");
 }
 
 // Restore the MCP handshake after a crash, never replay a tool call.
@@ -210,7 +264,7 @@ for await (const line of input) {
     message = JSON.parse(line);
     const reply = await handle(message);
     if (reply && message.id !== undefined) console.log(JSON.stringify(reply));
-  } catch {
+  } catch (error) {
     if (closing) break;
     if (message) stop();
     if (message?.id !== undefined || !message) {
@@ -221,7 +275,7 @@ for await (const line of input) {
           error: message
             ? {
                 code: -32000,
-                message: `Blood Browser ${version} unavailable; check the Unix backend and port`,
+                message: `Blood Browser ${version} unavailable; check the Unix backend and port${error?.message ? ` (${error.message})` : ""}`,
               }
             : { code: -32700, message: "Invalid JSON" },
         }),
