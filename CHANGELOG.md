@@ -2,11 +2,13 @@
 
 ## Unreleased
 
+## 2.4.0 — 2027-01-01
+
 - Relocate heartbeat reporting, closed-task worktree cleanup and chat pruning under the maintenance scheduler; chat pruning now follows maintenance startup, enablement and dry-run settings (#34).
-
-## Unreleased
-
 - Pin `codebase-memory-mcp` to a controlled version and orchestrate its lifecycle per session: resolve the real checkout root (monorepos and worktrees), create or verify the index through the host tool catalog, degrade to native tools without retry loops, keep aggregated counters, and restrict read-only agents to graph queries (#47).
+- Add a maintenance subsystem that parallelizes bundled plugin setup and exposes a task inventory producer CLI, publishing complete inventories, rolling back failed starts, serializing updates across processes and matching closed states case-insensitively (#50).
+- Add a Google Trends view to the frontend package (#44).
+- Manage authenticated Blood Browser sessions without Chromium and drive them through authenticated Playwright CDP (#46).
 
 ## 2.3.0 — 2026-12-29
 
