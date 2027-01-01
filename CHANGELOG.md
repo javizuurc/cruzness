@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Relocate heartbeat reporting, closed-task worktree cleanup and chat pruning under the maintenance scheduler; chat pruning now follows maintenance startup, enablement and dry-run settings (#34).
+
 ## Unreleased
 
 - Pin `codebase-memory-mcp` to a controlled version and orchestrate its lifecycle per session: resolve the real checkout root (monorepos and worktrees), create or verify the index through the host tool catalog, degrade to native tools without retry loops, keep aggregated counters, and restrict read-only agents to graph queries (#47).
