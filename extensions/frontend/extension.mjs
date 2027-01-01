@@ -1,11 +1,6 @@
 ﻿import { fileURLToPath } from "node:url";
 import { createExtensionPackage, validateLocalCommand } from "../../src/extension-package.mjs";
 
-const playwrightBase = {
-  type: "local",
-  command: ["npx", "-y", "@playwright/mcp@latest"],
-};
-
 const chromeDevtools = {
   type: "local",
   command: [
@@ -70,7 +65,7 @@ function browserDisabled(settings, label, defaultDisabled, options = []) {
   return enabled === undefined ? (disabled ?? defaultDisabled) : !enabled;
 }
 
-function bloodBrowser(settings = {}) {
+function bloodBrowser(settings = {}, playwrightSettings) {
   const label = "extensions.frontend.blood-browser";
   const disabled = browserDisabled(settings, label, false, [
     "backend",
@@ -93,13 +88,17 @@ function bloodBrowser(settings = {}) {
     throw new TypeError(`${label}.port must be an integer from 1 to 65535`);
   }
   validateLocalCommand(command, `${label}.command`);
+  const playwright = playwrightSettings !== undefined;
+  const clientDisabled =
+    playwright && browserDisabled(playwrightSettings, "extensions.frontend.playwright", false);
   return {
     type: "local",
-    disabled,
+    disabled: disabled || clientDisabled,
     command: [
       "node",
       fileURLToPath(new URL("./blood-browser.mjs", import.meta.url)),
-      JSON.stringify({ backend, command, version, port }),
+      JSON.stringify({ backend, command, version, port: playwright ? undefined : port }),
+      ...(playwright ? ["playwright"] : []),
     ],
   };
 }
@@ -157,11 +156,9 @@ function imagetoolingConfig(settings, projectRoot) {
 }
 
 const builtinServers = {
-  "blood-browser": bloodBrowser,
-  playwright: (settings = {}) => ({
-    ...playwrightBase,
-    disabled: browserDisabled(settings, "extensions.frontend.playwright", true),
-  }),
+  "blood-browser": (settings) => bloodBrowser(settings),
+  playwright: (settings = {}, _directory, frontend) =>
+    bloodBrowser(frontend["blood-browser"], settings),
   "chrome-devtools": (settings = {}) => ({
     ...chromeDevtools,
     disabled: browserDisabled(settings, "extensions.frontend.chrome-devtools", true),

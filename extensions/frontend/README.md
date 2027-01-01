@@ -16,8 +16,8 @@ extensions:
 ### Por agente (`extensions.frontend.tools`)
 
 Sin `extensions.frontend.tools` se registran Blood Browser, `imagetooling`,
-`storybook`, `open-pencil` y `osp-marketing-tools`. `playwright` y
-`chrome-devtools` son opt-in.
+`playwright`, `storybook`, `open-pencil` y `osp-marketing-tools`.
+`chrome-devtools` es opcional.
 Para aÃ±adir MCPs propios, declÃ¡ralos bajo el Ãºnico rol `frontend`:
 
 ```yaml
@@ -47,9 +47,9 @@ activado, CruzNess elige el modelo para cada tarea delegada.
 `frontend/frontend` reÃºne UI, SEO y analytics con todas las herramientas del
 paquete: no hay especialistas separados ni MCPs disjuntos.
 
-| Agente              | Fichero                                  | MCPs                                                                                                                       | Skills                                                                                                                                    |
-| ------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `frontend/frontend` | `extensions/frontend/agents/frontend.md` | `blood-browser`, `imagetooling`, `storybook`, `open-pencil`, `osp-marketing-tools` y los MCPs que declares bajo `frontend` | `frontend-design`, `design-taste-frontend`, `impeccable`, `make-interfaces-feel-better`, `transitions-dev`, `transitions-polish`, GSAP x8 |
+| Agente              | Fichero                                  | MCPs                                                                                                                                     | Skills                                                                                                                                    |
+| ------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `frontend/frontend` | `extensions/frontend/agents/frontend.md` | `blood-browser`, `playwright`, `imagetooling`, `storybook`, `open-pencil`, `osp-marketing-tools` y los MCPs que declares bajo `frontend` | `frontend-design`, `design-taste-frontend`, `impeccable`, `make-interfaces-feel-better`, `transitions-dev`, `transitions-polish`, GSAP x8 |
 
 `modern-web-guidance`, Impeccable, GSAP y Transitions son skills incluidas en
 este paquete y se registran solo cuando `extensions.frontend.enabled` es `true`.
@@ -63,7 +63,7 @@ Los MCPs integrados se cargan sin declararlos en `extensions.frontend.tools`.
 | Servidor              | Rol                                       | Notas                                                                                                                                                                                |
 | --------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `blood-browser`       | `frontend` (navegación y capturas)        | Predeterminado. Requiere Unix y funciona sin Chromium.                                                                                                                               |
-| `playwright`          | `frontend` (automatización)               | Opcional: `playwright: { enabled: true }` en `extensions.frontend`.                                                                                                                  |
+| `playwright`          | `frontend` (automatización)               | Controla Blood Browser mediante CDP. Para desactivarlo, usa `playwright: { enabled: false }` en `extensions.frontend`.                                                               |
 | `chrome-devtools`     | `frontend` (rendimiento y trazas)         | Opcional: `chrome-devtools: { enabled: true }` en `extensions.frontend`. Requiere Chrome estable.                                                                                    |
 | `imagetooling`        | `frontend` (transformaciÃ³n de imagen)    | por defecto monta el proyecto en `/workspace`; se puede sustituir o desactivar en `extensions.frontend.imagetooling`                                                                 |
 | `storybook`           | `frontend` (componentes y documentaciÃ³n) | CruzNess arranca `storybook-mcp` como proceso local; Storybook debe estar sirviendo su Ã­ndice en `http://localhost:6006/index.json`. El MCP puede descargar Chromium la primera vez. |
@@ -99,7 +99,12 @@ Usa `enabled: false` o `disabled: true` para desactivarlo. `backend` admite `npx
 o `local`; `command` es un array de prefijo y por defecto es `["npx"]` para
 `npx` o `["blood-browser"]` para `local`. `version` debe ser exacta y por
 defecto es `0.1.14`. `port` es un entero opcional que debe estar libre; si se
-omite, se elige automáticamente.
+omite, se elige automáticamente. Este puerto corresponde al MCP directo.
+
+Playwright MCP se ejecuta con `npx` y controla otra instancia de Blood Browser
+por CDP autenticado en un puerto automático. Hereda `backend`, `command` y
+`version`. Cada instancia mantiene sus propias pestañas. Desactivar
+`blood-browser` desactiva también Playwright.
 
 CruzNess adapta el MCP stdio a `serve --mcp` en `127.0.0.1` y usa un token
 aleatorio efímero. Comprueba la disponibilidad antes de conectar, limita los
@@ -159,8 +164,6 @@ pareados) vive en su entorno y no se commitea:
   proceso de OpenCode o autentica cada servidor segÃºn sus instrucciones.
 - CruzNess pasa las definiciones personalizadas a OpenCode sin comprobar
   credenciales. Si el servidor no debe conectarse, aÃ±ade `disabled: true`.
-- Playwright puede necesitar descargar un navegador en el primer uso; sus
-  perfiles y sesiones no se comparten con el navegador habitual.
 
 ## Skills
 

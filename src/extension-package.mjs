@@ -92,7 +92,9 @@ export function createExtensionPackage({
     // Resolve once so registration and permissions use the same set of servers.
     for (const [name, builtin] of Object.entries(builtinServers)) {
       const config =
-        typeof builtin === "function" ? builtin(settings[name], directory) : { ...builtin };
+        typeof builtin === "function"
+          ? builtin(settings[name], directory, settings)
+          : { ...builtin };
       if (config !== null) servers.push({ role: builtinRoles[name] ?? builtinRole, name, config });
     }
     return servers;

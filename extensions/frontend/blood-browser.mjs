@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 
 const { backend, command, version, port } = JSON.parse(process.argv[2]);
+const playwright = process.argv[3] === "playwright";
 const host = "127.0.0.1";
 const input = createInterface({ input: process.stdin });
 let browser;
@@ -23,9 +24,14 @@ async function availablePort() {
 
 function stop() {
   if (!browser) return;
-  const { child, controller } = browser;
+  const { child, controller, client } = browser;
   browser = undefined;
   controller.abort();
+  if (client) terminate(client);
+  terminate(child);
+}
+
+function terminate(child) {
   if (!child.pid) return;
   // npx and the npm launcher can both have descendants.
   if (process.platform === "win32") child.kill();
@@ -67,6 +73,17 @@ async function post(service, message, authenticated = true) {
 }
 
 async function send(service, message) {
+  if (playwright) {
+    service.client.stdin.write(`${JSON.stringify(message)}\n`);
+    if (message.id === undefined) return;
+    for (;;) {
+      const { value, done } = await service.lines.next();
+      if (done) throw new Error("Playwright disconnected");
+      const reply = JSON.parse(value.replaceAll(service.token, "[redacted]"));
+      if (reply.id === message.id) return reply;
+      if (reply.method && reply.id === undefined) console.log(JSON.stringify(reply));
+    }
+  }
   const response = await post(service, message);
   if (!response.ok) throw new Error("Blood Browser request failed");
   if (response.status === 202) return;
@@ -90,13 +107,12 @@ async function start() {
     [
       ...args,
       "serve",
-      "--mcp",
+      playwright ? "--cdp" : "--mcp",
       "--host",
       host,
       "--port",
       String(selected),
-      "--tools",
-      "goto,tabs,tree,screenshot",
+      ...(playwright ? [] : ["--tools", "goto,tabs,tree,screenshot"]),
     ],
     {
       env: { ...process.env, BLOOD_BROWSER_TOKEN: token },
@@ -107,7 +123,7 @@ async function start() {
   const service = {
     child,
     token,
-    url: `http://${host}:${selected}/mcp`,
+    url: `http://${host}:${selected}${playwright ? "/json/version" : "/mcp"}`,
     controller: new AbortController(),
   };
   browser = service;
@@ -121,13 +137,40 @@ async function start() {
     await delay(100, undefined, { signal });
     let response;
     try {
-      response = await post(service, initialize, false);
+      response = playwright
+        ? await fetch(service.url, { signal, redirect: "error" })
+        : await post(service, initialize, false);
     } catch (error) {
       if (error.cause?.code === "ECONNREFUSED") continue;
       throw error;
     }
     await response.body?.cancel();
     if (response.status !== 401) throw new Error("Blood Browser requires authentication");
+    if (playwright) {
+      const authorization = `Bearer ${token}`;
+      const discovery = await fetch(service.url, {
+        signal,
+        redirect: "error",
+        headers: { Authorization: authorization },
+      });
+      const endpoint = new URL((await discovery.json()).webSocketDebuggerUrl);
+      if (endpoint.protocol !== "ws:" || endpoint.host !== `${host}:${selected}`)
+        throw new Error("Unexpected CDP endpoint");
+      const client = spawn(
+        "npx",
+        ["-y", "@playwright/mcp@0.0.88", "--cdp-endpoint", endpoint.href],
+        {
+          env: { ...process.env, PLAYWRIGHT_MCP_CDP_HEADERS: `Authorization: ${authorization}` },
+          detached: process.platform !== "win32",
+          stdio: ["pipe", "pipe", "ignore"],
+        },
+      );
+      service.client = client;
+      service.lines = createInterface({ input: client.stdout })[Symbol.asyncIterator]();
+      client.once("error", exited);
+      client.stdin.once("error", exited);
+      client.once("exit", exited);
+    }
     return send(service, initialize);
   }
   throw new Error("Blood Browser startup timed out");

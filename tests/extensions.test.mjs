@@ -237,7 +237,7 @@ test("legacy frontend tool groups remain aliases for the frontend agent", () => 
   );
 });
 
-test("frontend defaults to managed blood-browser and keeps Chromium servers opt-in", () => {
+test("frontend defaults to managed blood-browser and Playwright, with Chromium opt-in", () => {
   const servers = frontend.normalize();
   const server = (name) => servers.find(({ name: serverName }) => serverName === name).config;
   const browser = server("blood-browser");
@@ -250,7 +250,13 @@ test("frontend defaults to managed blood-browser and keeps Chromium servers opt-
     command: ["npx"],
     version: "0.1.14",
   });
-  assert.equal(server("playwright").disabled, true);
+  assert.equal(server("playwright").disabled, false);
+  assert.deepEqual(server("playwright").command, [
+    "node",
+    browser.command[1],
+    JSON.stringify({ backend: "npx", command: ["npx"], version: "0.1.14" }),
+    "playwright",
+  ]);
   assert.equal(server("chrome-devtools").disabled, true);
   const alternatives = frontend.normalize({
     "blood-browser": { disabled: true },
@@ -258,8 +264,14 @@ test("frontend defaults to managed blood-browser and keeps Chromium servers opt-
     "chrome-devtools": { disabled: false },
   });
   const actions = frontend.agentPermissions(alternatives).frontend.map(({ action }) => action);
-  assert.ok(actions.includes("playwright_*") && actions.includes("chrome-devtools_*"));
+  assert.ok(actions.includes("chrome-devtools_*"));
   assert.ok(!actions.includes("blood-browser_*"));
+  assert.ok(!actions.includes("playwright_*"));
+  assert.ok(
+    frontend
+      .agentPermissions(frontend.normalize({ playwright: { enabled: true } }))
+      .frontend.some(({ action }) => action === "playwright_*"),
+  );
   assert.ok(
     frontend.agentPermissions(servers).frontend.some(({ action }) => action === "blood-browser_*"),
   );
@@ -281,6 +293,31 @@ test("frontend defaults to managed blood-browser and keeps Chromium servers opt-
     version: "0.1.14",
     port: 4321,
   });
+  const inherited = frontend.normalize({
+    "blood-browser": { backend: "local", version: "0.2.0", command: ["bb"], port: 4321 },
+  });
+  const playwright = inherited.find(({ name }) => name === "playwright").config;
+  assert.equal(playwright.disabled, false);
+  assert.deepEqual(playwright.command, [
+    "node",
+    inherited.find(({ name }) => name === "blood-browser").config.command[1],
+    JSON.stringify({ backend: "local", command: ["bb"], version: "0.2.0" }),
+    "playwright",
+  ]);
+  assert.equal(
+    frontend
+      .normalize({
+        "blood-browser": { disabled: true },
+        playwright: { enabled: true },
+      })
+      .find(({ name }) => name === "playwright").config.disabled,
+    true,
+  );
+  assert.equal(
+    frontend.normalize({ playwright: { disabled: true } }).find(({ name }) => name === "playwright")
+      .config.disabled,
+    true,
+  );
   for (const invalid of [
     { enabled: "yes" },
     { enabled: true, disabled: true },

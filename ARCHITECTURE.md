@@ -233,7 +233,10 @@ CruzNess has no standalone runtime. Execution behaviour belongs to OpenCode; its
    it registers none of the optional package. External frontend skills download
    into `.cruzness/cache/extensions/frontend/`, which OpenCode discovers without a second copy.
    Blood Browser is the default frontend browser MCP on Unix-like systems;
-   Playwright and Chrome DevTools are opt-in. CruzNess adapts Blood Browser's
+   Playwright MCP runs by default against a separate Blood Browser `serve --cdp`
+   instance on a dynamic loopback port. It receives the bearer header through
+   its environment. The two transports have independent tabs and lifetimes.
+   Chrome DevTools is opt-in. CruzNess adapts Blood Browser's
    stdio MCP to a loopback `serve --mcp` endpoint (`127.0.0.1`) with an
    ephemeral random token, checks availability before connecting, performs
    bounded restarts after failure (browser tabs are lost), and cleans up the
