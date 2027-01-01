@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2.4.1 — 2027-01-01
+
+- Add an opt-in Docker backend for Blood Browser on Alpine/musl, bind its versioned MCP container to loopback, and surface startup/port errors.
+
 ## 2.4.0 — 2027-01-01
 
 - Relocate heartbeat reporting, closed-task worktree cleanup and chat pruning under the maintenance scheduler; chat pruning now follows maintenance startup, enablement and dry-run settings (#34).
